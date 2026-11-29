@@ -70,7 +70,7 @@ class BaseService:
 
     @property
     def logic_kwargs(self):
-        return {'is_admin':self.is_admin, 'request_id':self.kwargs.get('request_id'), 'chat_id':self.chat.id, 'purpose_tg_id':self.purpose.id} | self.add_logic_kwargs
+        return {'is_admin':self.is_admin, 'request_id':self.kwargs.get('request_id'), 'chat_id':self.chat.id, 'purpose_tg_id':self.purpose_tg_id} | self.add_logic_kwargs
 
     @property
     def purpose(self):

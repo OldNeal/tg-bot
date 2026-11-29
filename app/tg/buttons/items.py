@@ -1,11 +1,15 @@
 from aiogram.types import DisabledButton, InlineKeyboardButton
 
 from app.tg.buttons.base import BotIKB, MenuCall
+from app.tg.callback.base import PageCall
 from app.tg.callback.main import MainInfoCall
 from app.tg.callback.items import (
     ItemInfoCall,
     ItemInventoryPageCall,
     ItemQuantityCall,
+    ItemTransferCall,
+    ItemTransferPageCall,
+    ItemTransferSelectCall,
     ItemsPageCall,
     ItemActionCall
 )
@@ -14,10 +18,14 @@ from app.validate.core import AnswerInventory, AnswerItems, ItemInfo, Page
 ACTIVITY_POINTS_TAG = 'activity_point'
 
 class ItemIKB(BotIKB):
-    def _item(self, item: ItemInfo, source: str, page: int):
+    @staticmethod
+    def _item_label(item: ItemInfo):
         quantity = f' ({item.quantity} шт.)' if item.quantity and item.quantity > 1 else ''
+        return f'{item.emodzi or "📦"} {item.name[:30]}{quantity}'
+
+    def _item(self, item: ItemInfo, source: str, page: int):
         self.builder.button(
-            text=f'{item.emodzi or "📦"} {item.name[:30]}{quantity}',
+            text=self._item_label(item),
             callback_data=ItemInfoCall(
                 item_id=item.item_id,
                 source=source,
@@ -27,7 +35,7 @@ class ItemIKB(BotIKB):
             ),
         )
 
-    def _pages(self, page: Page | None, callback_type: type[ItemInventoryPageCall] | type[ItemsPageCall]):
+    def _pages(self, page: Page | None, callback_type: type[PageCall]):
         if page is None or page.max <= 1:
             return
 
@@ -60,6 +68,17 @@ class ItemIKB(BotIKB):
             text='↩️ К карточке',
             callback_data=MainInfoCall(purpose_tg_id=self.tg_id, tg_id=self.tg_id).pack(),
         ))
+        return self.builder.as_markup()
+
+    def transfer_selection(self, data: AnswerInventory):
+        page = data.page.number if data.page else 0
+        for item in data.items:
+            self.builder.button(
+                text=self._item_label(item),
+                callback_data=ItemTransferSelectCall(item_id=item.item_id, page=page, tg_id=self.tg_id),
+            )
+        self.builder.adjust(1)
+        self._pages(data.page, ItemTransferPageCall)
         return self.builder.as_markup()
 
     def items(self, data: AnswerItems):
@@ -121,6 +140,11 @@ class ItemIKB(BotIKB):
         
         self.builder.adjust(2, 1)
         if source == 'inventory':
+            if item.quantity and item.quantity > 0:
+                self.builder.row(InlineKeyboardButton(
+                    text='🎁 Передать',
+                    callback_data=ItemTransferCall(item_id=item.item_id, page=page, tg_id=self.tg_id).pack(),
+                ))
             back_call = ItemInventoryPageCall(page=page, tg_id=self.tg_id).pack()
             back_text = '↩️ В инвентарь'
         else:

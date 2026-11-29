@@ -1,13 +1,30 @@
 from typing import Literal
 
+from aiogram.enums import ChatType
+from aiogram.exceptions import TelegramBadRequest
+from aiogram.types import MessageOriginUser
+
 from app.exception.base import PermissionError
-from app.exception.items import ItemCommandStateError, ItemCommandValueError
+from app.exception.items import (
+    ItemCommandStateError,
+    ItemCommandValueError,
+    ItemTransferCommandError,
+    ItemTransferInputError,
+    ItemTransferQuantityError,
+    ItemTransferRecipientError,
+    ItemTransferHiddenRecipientError,
+    ItemTransferSelectionError,
+)
 from app.logic.items import ItemLogic
 from app.service.base import AnswerBody, BaseService
 from app.tg.buttons.items import ItemIKB
 from app.tg.fsm.state import ItemState
 from app.tg.fsm.utils import ItemFSM
 from app.tg.text.items import ItemText
+
+
+MAX_ITEM_VALUE = 2_147_483_647
+MAX_TELEGRAM_ID = (1 << 52) - 1
 
 
 class ItemService(BaseService):
@@ -153,6 +170,160 @@ class ItemService(BaseService):
             )
         ])
         await self.bot.delete_message(*prompt_message)
+
+    async def start_transfer_selection(self, recipient_tg_id: int | None, page: int = 0):
+        data = await self.logic.inventory(page=page)
+        messages = await self.answer([
+            AnswerBody(
+                text=self.text.transfer_selection(data, recipient_tg_id),
+                reply_markup=self.IKB.transfer_selection(data),
+            )
+        ])
+        await self.fsm.clear_this_state()
+        await self.fsm.update_data(recipient_tg_id=recipient_tg_id)
+        await self.fsm.save_message(self.chat.id, messages[0].message_id)
+        await self.fsm.set_state(ItemState.transfer_select)
+
+    async def _transfer_selection_recipient(self):
+        if (
+            await self.fsm.get_state() != ItemState.transfer_select.state
+            or await self.fsm.get_message() != (self.chat.id, self.message.message_id)
+        ):
+            raise ItemTransferSelectionError()
+        return await self.fsm.get_value('recipient_tg_id')
+
+    async def transfer_selection_page(self, page: int):
+        recipient_tg_id = await self._transfer_selection_recipient()
+        await self.start_transfer_selection(recipient_tg_id, page=page)
+
+    async def select_transfer_item(self, item_id: int, page: int):
+        recipient_tg_id = await self._transfer_selection_recipient()
+        await self.start_transfer(item_id, page, recipient_tg_id)
+
+    async def start_transfer(
+        self, item_id: int, page: int, recipient_tg_id: int | None = None,
+    ):
+        self._validate_item_context(item_id, 'inventory', page)
+        item = await self.logic.item_info(item_id, source='inventory')
+        if not item.quantity:
+            return await self.item_info(item_id, 'inventory', page)
+        messages = await self.answer([
+            AnswerBody(
+                text=self.text.enter_transfer(),
+                reply_markup=self.IKB.quantity_cancel(item_id, 'inventory', page),
+            )
+        ])
+        await self.fsm.clear_this_state()
+        await self.fsm.update_data(item_id=item_id, page=page, recipient_tg_id=recipient_tg_id)
+        await self.fsm.save_message(self.chat.id, messages[0].message_id)
+        await self.fsm.set_state(ItemState.transfer_quantity if recipient_tg_id is None else ItemState.transfer)
+
+    async def transfer_input(self):
+        values = (self.message.text or '').split()
+        recipient_tg_id = await self.fsm.get_value('recipient_tg_id')
+        if recipient_tg_id is None:
+            if len(values) not in (1, 2):
+                raise ItemTransferInputError()
+            try:
+                recipient_tg_id = int(values.pop(0))
+            except ValueError:
+                raise ItemTransferInputError() from None
+            if not 0 < recipient_tg_id <= MAX_TELEGRAM_ID:
+                raise ItemTransferInputError()
+            values = values or ['1']
+
+        quantity = self._parse_transfer_quantity(values)
+        await self._finish_transfer(quantity, recipient_tg_id)
+
+    @staticmethod
+    def _parse_transfer_quantity(values: list[str]) -> int:
+        if len(values) != 1:
+            raise ItemTransferQuantityError()
+        try:
+            quantity = int(values[0])
+        except ValueError:
+            raise ItemTransferQuantityError() from None
+        if not 0 < quantity <= MAX_ITEM_VALUE:
+            raise ItemTransferQuantityError()
+        return quantity
+
+    async def transfer_quantity_input(self):
+        quantity = self._parse_transfer_quantity((self.message.text or '').split())
+        item_id, page, prompt_id = await self._transfer_context()
+        text = self.text.enter_transfer_recipient(quantity, private=self.chat.type == ChatType.PRIVATE)
+        prompt_id = await self._update_transfer_prompt(text, item_id, page, prompt_id)
+        await self.fsm.save_message(self.chat.id, prompt_id)
+        await self.fsm.update_data(quantity=quantity, thread_id=self.message.message_thread_id)
+        await self.fsm.set_state(ItemState.transfer_recipient)
+
+    async def transfer_recipient_input(self):
+        reply = self.message.reply_to_message
+        chat_id, prompt_id = await self.fsm.get_message()
+        origin = self.message.forward_origin
+        if origin is not None:
+            if not isinstance(origin, MessageOriginUser):
+                raise ItemTransferHiddenRecipientError()
+            user = origin.sender_user
+            if user.is_bot:
+                raise ItemTransferRecipientError()
+            recipient_tg_id = user.id
+        elif reply is not None and (chat_id, prompt_id) != (self.chat.id, reply.message_id):
+            user = reply.from_user if reply.sender_chat is None else None
+            if user is None or user.is_bot:
+                raise ItemTransferRecipientError()
+            recipient_tg_id = user.id
+        else:
+            try:
+                recipient_tg_id = int((self.message.text or '').strip())
+            except ValueError:
+                raise ItemTransferRecipientError() from None
+        if not 0 < recipient_tg_id <= MAX_TELEGRAM_ID:
+            raise ItemTransferRecipientError()
+        quantity = await self.fsm.get_value('quantity')
+        if quantity is None:
+            raise ItemCommandStateError()
+        await self._finish_transfer(quantity, recipient_tg_id)
+
+    async def _transfer_context(self):
+        item_id = await self.fsm.get_value('item_id')
+        page = await self.fsm.get_value('page')
+        chat_id, prompt_id = await self.fsm.get_message()
+        if item_id is None or page is None or chat_id != self.chat.id or prompt_id is None:
+            await self.fsm.set_state()
+            await self.fsm.clear_this_state()
+            raise ItemCommandStateError()
+        return item_id, page, prompt_id
+
+    async def _finish_transfer(self, quantity: int, recipient_tg_id: int):
+        item_id, page, prompt_id = await self._transfer_context()
+        data = await self.logic.transfer(item_id, quantity, recipient_tg_id)
+        await self.fsm.set_state()
+        await self.fsm.clear_this_state()
+        await self._update_transfer_prompt(self.text.item_transferred(data, quantity), item_id, page, prompt_id)
+
+    async def _update_transfer_prompt(self, text: str, item_id: int, page: int, prompt_id: int) -> int:
+        markup = self.IKB.quantity_cancel(item_id, 'inventory', page)
+        try:
+            await self.bot.edit_message_text(text, chat_id=self.chat.id, message_id=prompt_id, reply_markup=markup)
+        except TelegramBadRequest:
+            messages = await self.answer([AnswerBody(text=text, reply_markup=markup)])
+            return messages[0].message_id
+        return prompt_id
+
+    async def transfer(self, item_id: int, recipient_tg_id: int, quantity: int | None = None):
+        quantity = 1 if quantity is None else quantity
+        if not (0 < item_id <= MAX_ITEM_VALUE and 0 < quantity <= MAX_ITEM_VALUE):
+            raise ItemCommandValueError()
+        if not 0 < recipient_tg_id <= MAX_TELEGRAM_ID:
+            raise ItemTransferCommandError()
+        data = await self.logic.transfer(item_id, quantity, recipient_tg_id)
+        if await self.fsm.get_state() in (
+            ItemState.transfer_select.state, ItemState.transfer.state,
+            ItemState.transfer_quantity.state, ItemState.transfer_recipient.state,
+        ):
+            await self.fsm.set_state()
+            await self.fsm.clear_this_state()
+        return await self.answer([AnswerBody(text=self.text.item_transferred(data, quantity), data=data)])
 
     async def change_item(
         self,

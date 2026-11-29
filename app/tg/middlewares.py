@@ -237,6 +237,10 @@ class ServiceMiddleware(BaseMiddleware):
         return await handler(event, data)
 
 class PrivateChatMiddleware(BaseMiddleware):
+    def __init__(self, exception=QuestionPrivateChatError):
+        super().__init__()
+        self.exception = exception
+
     async def __call__(
         self,
         handler: Callable[[Update, Dict[str, Any]], Awaitable[Any]],
@@ -246,7 +250,7 @@ class PrivateChatMiddleware(BaseMiddleware):
         service: BaseService = data.get('service')
         try:
             return await handler(event, data)
-        except QuestionPrivateChatError:
+        except self.exception:
             await service.go_private_chat()
 
 class ButtonUnavailableMiddleware(BaseMiddleware):

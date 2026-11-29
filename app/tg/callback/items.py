@@ -15,6 +15,20 @@ class ItemInfoCall(BaseCall, prefix='item_info'):
 class ItemQuantityCall(ItemInfoCall, prefix='item_quantity'):
     action: str
 
+
+class ItemTransferCall(BaseCall, prefix='item_transfer'):
+    item_id: int
+    page: int
+
+
+class ItemTransferSelectCall(ItemTransferCall, prefix='item_transfer_select'):
+    pass
+
+
+class ItemTransferPageCall(PageCall, prefix='item_transfer_page'):
+    pass
+
+
 class ItemActionCall(ItemInfoCall, prefix='item_action'):
     action: str
 

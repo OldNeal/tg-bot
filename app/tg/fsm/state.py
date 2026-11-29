@@ -34,6 +34,17 @@ class QuestionState(StatesGroup):
 
 class ItemState(StatesGroup):
     quantity = State()
+    transfer_select = State()
+    transfer = State()
+    transfer_quantity = State()
+    transfer_recipient = State()
 
 class BeyonderState(StatesGroup):
     method_action_study = State()
+
+
+class PromoCodeState(StatesGroup):
+    input = State()
+    confirm = State()
+    items = State()
+    quantity = State()

@@ -17,8 +17,8 @@ class MessageHashs(BaseHashs):
 
     @classmethod
     def item(cls, action: str):
-        if action not in {'give', 'take'}:
-            raise ValueError("action must be 'give' or 'take'")
+        if action not in {'give', 'take', 'transfer'}:
+            raise ValueError("action must be 'give', 'take' or 'transfer'")
         return cls.ITEM.format(action=action)
 
 

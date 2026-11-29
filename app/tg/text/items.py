@@ -1,5 +1,6 @@
 from app.tg.text.base import BaseText
 from app.tg.text.utils import TextHTML
+from app.core.schemas import InventoryStackInfo
 from app.validate.core import AnswerInventory, AnswerItemChange, AnswerItems, ItemInfo
 
 
@@ -45,6 +46,31 @@ class ItemText(BaseText):
     def enter_quantity(cls, action: str, item: ItemInfo):
         verb = 'выдать' if action == 'give' else 'забрать'
         return f'✒️ Введите количество предмета «{TextHTML(item.name).escape()}», которое нужно {verb}.'
+
+    @classmethod
+    def transfer_selection(cls, data: AnswerInventory, recipient_tg_id: int | None):
+        if not data.items:
+            return cls.inventory(data)
+
+        recipient = f' получателю <code>{recipient_tg_id}</code>' if recipient_tg_id is not None else ''
+        return f'{cls.inventory(data)}\n\n🎁 Выберите предмет для передачи{recipient}'
+
+    @classmethod
+    def enter_transfer(cls):
+        return '✒️ Введите количество предмета'
+
+    @classmethod
+    def enter_transfer_recipient(cls, quantity: int, private: bool):
+        instruction = 'Введите' if private else 'В ответ на это сообщение введите'
+        return (
+            f'🎁 К передаче {quantity} шт.\n\n'
+            f'✒️ {instruction} Telegram ID получателя\n'
+            'Или ответьте на его сообщение любым текстом либо перешлите его сообщение сюда'
+        )
+
+    @classmethod
+    def item_transferred(cls, data: AnswerItemChange, quantity: int):
+        return f'✅ Передано {quantity} шт. предмета {cls._item_name(data.item)} игроку {cls.user_mention(data.purpose)}'
 
     @classmethod
     def item_changed(cls, data: AnswerItemChange, action: str, quantity: int | None = None):

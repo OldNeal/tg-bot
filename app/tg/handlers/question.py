@@ -115,7 +115,6 @@ async def start_create_call(callback: CallbackQuery, callback_data: QuestionStar
     await service.start_create()
 
 @question_router.callback_query(QuestionStartJsonCreateCall.filter())
-@flags.is_unavailable(True)
 async def start_json_create_call(callback: CallbackQuery, callback_data: QuestionStartJsonCreateCall, service: QuestionService):
     await service.start_json_create()
 

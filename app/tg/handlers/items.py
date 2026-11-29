@@ -1,12 +1,15 @@
 from typing import Literal
 
 from aiogram import F, Router
+from aiogram.enums import ChatType
 from aiogram.filters import Command
 from aiogram.types import CallbackQuery, Message
 from aiogram.fsm.context import FSMContext
+from telegram_click_aio.argument import Argument
 from telegram_click_aio.decorator import command
 
-from app.service.items import ItemService
+from app.exception.items import ItemTransferCommandError
+from app.service.items import MAX_ITEM_VALUE, MAX_TELEGRAM_ID, ItemService
 from app.service.utils import DEFAULT_BOT_ERROR_HANDLER
 from app.tg.args import Optionals, Requireds
 from app.tg.callback.base import MenuCall
@@ -15,9 +18,13 @@ from app.tg.callback.items import (
     ItemInventoryCall,
     ItemInventoryPageCall,
     ItemQuantityCall,
+    ItemTransferCall,
+    ItemTransferPageCall,
+    ItemTransferSelectCall,
     ItemsPageCall,
 )
 from app.tg.fsm.state import ItemState
+from app.tg.fsm.utils import ItemFSM
 from app.tg.middlewares import ServiceMiddleware
 
 items_router = Router()
@@ -43,6 +50,40 @@ async def inventory_command(message: Message, service: ItemService):
 )
 async def items_command(message: Message, service: ItemService):
     await service.items()
+
+
+@items_router.message(Command('transfer'))
+@command(
+    name='transfer',
+    description='Передать предмет по Telegram ID или выбрать его из инвентаря',
+    arguments=[
+        Argument(
+            name=['recipient_tg_id', 'tg_id'], description='Telegram ID получателя',
+            type=int, optional=True, validator=lambda value: 0 < value <= MAX_TELEGRAM_ID,
+            example='123456789',
+        ),
+        Argument(
+            name=['item_id', 'id'], description='ID предмета',
+            type=int, optional=True, validator=lambda value: 0 < value <= MAX_ITEM_VALUE,
+            example='1',
+        ),
+        Optionals.item_quantity,
+    ],
+    error_handler=DEFAULT_BOT_ERROR_HANDLER,
+)
+async def transfer_item_command(
+    message: Message, service: ItemService, recipient_tg_id: int | None = None,
+    item_id: int | None = None, quantity: int | None = None,
+):
+    if item_id is None and quantity is None:
+        await service.start_transfer_selection(recipient_tg_id)
+    elif item_id is not None and recipient_tg_id is not None:
+        if quantity is None:
+            await service.start_transfer(item_id, page=0, recipient_tg_id=recipient_tg_id)
+        else:
+            await service.transfer(item_id, recipient_tg_id, quantity)
+    else:
+        raise ItemTransferCommandError()
 
 
 @items_router.message(Command('item'))
@@ -140,6 +181,61 @@ async def item_quantity_input(
     service: ItemService,
 ):
     await service.change_item_quantity_input()
+
+
+@items_router.callback_query(ItemTransferCall.filter())
+async def item_transfer_call(
+    callback: CallbackQuery, callback_data: ItemTransferCall, service: ItemService,
+):
+    await service.start_transfer(callback_data.item_id, callback_data.page)
+
+
+@items_router.callback_query(ItemTransferPageCall.filter())
+async def item_transfer_page_call(
+    callback: CallbackQuery, callback_data: ItemTransferPageCall, service: ItemService,
+):
+    await service.transfer_selection_page(callback_data.page)
+
+
+@items_router.callback_query(ItemTransferSelectCall.filter())
+async def item_transfer_select_call(
+    callback: CallbackQuery, callback_data: ItemTransferSelectCall, service: ItemService,
+):
+    await service.select_transfer_item(callback_data.item_id, callback_data.page)
+
+
+async def is_transfer_input(message: Message, state: FSMContext):
+    if message.chat.type == ChatType.PRIVATE:
+        return True
+    if message.reply_to_message is None:
+        return False
+    chat_id, message_id = await ItemFSM(state).get_message()
+    return chat_id == message.chat.id and message_id == message.reply_to_message.message_id
+
+
+@items_router.message(ItemState.transfer, F.text, ~F.text.startswith('/'), is_transfer_input)
+async def item_transfer_input(message: Message, service: ItemService):
+    await service.transfer_input()
+
+
+@items_router.message(ItemState.transfer_quantity, F.text, ~F.text.startswith('/'), is_transfer_input)
+async def item_transfer_quantity_input(message: Message, service: ItemService):
+    await service.transfer_quantity_input()
+
+
+async def is_transfer_recipient_input(message: Message, state: FSMContext):
+    fsm = ItemFSM(state)
+    chat_id, _ = await fsm.get_message()
+    if chat_id != message.chat.id or await fsm.get_value('thread_id') != message.message_thread_id:
+        return False
+    if message.chat.type == ChatType.PRIVATE or message.forward_origin is not None:
+        return True
+    return message.reply_to_message is not None
+
+
+@items_router.message(ItemState.transfer_recipient, ~F.text.startswith('/'), is_transfer_recipient_input)
+async def item_transfer_recipient_input(message: Message, service: ItemService):
+    await service.transfer_recipient_input()
 
 
 @items_router.callback_query(MenuCall.filter(F.where == 'items'))

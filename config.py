@@ -50,6 +50,7 @@ class Settings:
     telegram_notify_activity_points = os.getenv('telegram_notify_activity_points', 'true').strip().lower() in {'t', 'true', '1'}
     telegram_notify_item_give = os.getenv('telegram_notify_item_give', 'true').strip().lower() in {'t', 'true', '1'}
     telegram_notify_item_take = os.getenv('telegram_notify_item_take', 'true').strip().lower() in {'t', 'true', '1'}
+    telegram_notify_item_transfer = os.getenv('telegram_notify_item_transfer', 'true').strip().lower() in {'t', 'true', '1'}
     telegram_notify_organ = os.getenv('telegram_notify_organ', 'true').strip().lower() in {'t', 'true', '1'}
 
     docs_url = os.getenv('docs_url')
@@ -116,6 +117,7 @@ cmds = {
     'info':'💳 Получить свою карточку',
     'menu':'🧭 Открыть главное меню',
     'inventory':'🎒 Посмотреть свой инвентарь',
+    'transfer':'🎁 Передать предмет другому игроку',
 
     'beyonder':'🧪 Карточка потустороннего',
     'drink':'🧪 Выпить зелье',
@@ -141,13 +143,22 @@ cmds = {
     
     'user':'👤 Карточка аккаунта',
     'users':'👥 Список пользователей',
+    'promo': '🎁 Активировать промокод',
     
     'items':'📦 Список предметов',
     'stats':'📊 Получить статистику',
     'help':'📚 Получить справку',
 }
 
-admin_cmds = cmds | {
+private_cmds = {
+    'promo_list': '🎟 Посмотреть свои промокоды',
+}
+
+private_admin_cmds = {
+    'promo_create': '🎟 Создать промокод',
+}
+
+admin_cmds = cmds | private_cmds | private_admin_cmds | {
     'ping':'⌛ Проверить задержку Core',
     'downseq':'⬇️ Понизить последовательность',
     'mystate':'🗂️ Ваши куки',
@@ -161,12 +172,18 @@ owner_cmds = admin_cmds | {
 
 async def to_menu_cmds():
     admin_menu = [BotCommand(command=cmd, description=desc) for cmd, desc in admin_cmds.items()]
-    owner_menu = [BotCommand(command=cmd, description=desc) for cmd, desc in owner_cmds.items()]
+    owner_menu = [
+        BotCommand(command=cmd, description=desc) for cmd, desc in owner_cmds.items()
+        if settings.owner in settings.admins or cmd not in private_admin_cmds
+    ]
     user_menu = [BotCommand(command=cmd, description=desc) for cmd, desc in cmds.items()]
+    private_menu = user_menu + [
+        BotCommand(command=cmd, description=desc) for cmd, desc in private_cmds.items()
+    ]
     [await bot.set_my_commands(admin_menu, scope=BotCommandScopeChat(chat_id=admin)) for admin in settings.admins]
     await bot.set_my_commands(owner_menu, scope=BotCommandScopeChat(chat_id=settings.owner))
     await bot.set_my_commands(user_menu, scope=BotCommandScopeAllGroupChats())
-    await bot.set_my_commands(user_menu, scope=BotCommandScopeAllPrivateChats())
+    await bot.set_my_commands(private_menu, scope=BotCommandScopeAllPrivateChats())
     await bot.set_my_commands(user_menu, scope=BotCommandScopeAllChatAdministrators())
     moderation_menu = [
         BotCommand(command='pending_questions', description='❔ Необработанные вопросы')

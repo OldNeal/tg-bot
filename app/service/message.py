@@ -36,6 +36,7 @@ class MessageSender:
             self.store.hashs.GET_ACTIVITY_POINT: self.settings.telegram_notify_activity_points,
             self.store.hashs.item('give'): self.settings.telegram_notify_item_give,
             self.store.hashs.item('take'): self.settings.telegram_notify_item_take,
+            self.store.hashs.item('transfer'): self.settings.telegram_notify_item_transfer,
         }
         enabled_types.update({
             self.store.hashs.organ(action): self.settings.telegram_notify_organ
@@ -56,6 +57,8 @@ class MessageSender:
                     item_name=payload.get('item_name'),
                     item_emodzi=payload.get('item_emodzi'),
                 )
+        if key == self.store.hashs.item('transfer'):
+            return MessageText.item_transfer(payload)
         for action in ('rank', 'titul', 'kick', 'give'):
             if key == self.store.hashs.organ(action):
                 return MessageText.organ(action, payload)

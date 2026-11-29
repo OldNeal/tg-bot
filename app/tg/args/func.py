@@ -99,6 +99,17 @@ def parse_duration(s):
     
     return total
 
+
+def parse_positive_duration(value: str) -> int:
+    """Parse an unsigned duration into a positive number of seconds."""
+    if not re.fullmatch(r'(?:\d+[ywdhms])+', value):
+        raise DurationFormatError('Введите положительный промежуток, например 7d8h6m1s')
+    units = {'y': 365 * 86400, 'w': 7 * 86400, 'd': 86400, 'h': 3600, 'm': 60, 's': 1}
+    seconds = sum(int(amount) * units[unit] for amount, unit in re.findall(r'(\d+)([ywdhms])', value))
+    if not 0 < seconds <= 2_147_483_647:
+        raise DurationFormatError('Промежуток должен быть больше нуля и не превышать 2147483647 секунд')
+    return seconds
+
 def check_path_name(path: str | None):
     if path is None:
         raise DrinkPathNameError('Не указал путь нужного зелья')

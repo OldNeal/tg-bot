@@ -3,6 +3,18 @@ from html import escape
 
 class MessageText:
     @classmethod
+    def item_transfer(cls, payload: dict[str, str]):
+        sender = escape(payload.get('sender_name') or f"#{int(payload['sender_id'])}")
+        name = escape(payload.get('item_name') or f"#{int(payload['item_id'])}")
+        emodzi = escape(payload.get('item_emodzi') or '📦')
+        quantity = int(payload['quantity'])
+        remaining = int(payload['remaining'])
+        return (
+            f'🎁 {sender} передал вам {quantity} шт. предмета {emodzi} {name}. '
+            f'В инвентаре: {remaining}'
+        )
+
+    @classmethod
     def organ(cls, action: str, payload: dict[str, str]):
         organ = escape(payload['organ_name'])
         actor = escape(payload.get('actor_name') or f"#{payload['actor_id']}")

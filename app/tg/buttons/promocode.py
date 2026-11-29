@@ -1,0 +1,55 @@
+from app.tg.buttons.base import BotIKB
+from app.tg.callback.promocode import PromoCodeCall
+from app.tg.deep.base import PromoCodeDeep
+
+
+class PromoCodeIKB(BotIKB):
+    def deep_menu(self, message_id=None, chat_id=None):
+        self.builder.button(text='🗨️ Перейти в лс', url=PromoCodeDeep(message_id=message_id, chat_id=chat_id).url())
+        return self.builder.as_markup()
+
+    def inventory(self, data, selected):
+        page = data.page.number if data.page else 0
+        for item in data.items:
+            if not item.quantity:
+                continue
+            chosen = next((reward['quantity'] for reward in selected if reward['item_id'] == item.item_id), None)
+            marker = f'✅ {chosen} × ' if chosen else ''
+            self.builder.button(
+                text=f'{marker}{item.emodzi or "📦"} {item.name[:30]} ({item.quantity} шт.)',
+                callback_data=PromoCodeCall(tg_id=self.tg_id, action='pick', page=page, item_id=item.item_id),
+            )
+        if page > 0:
+            self.builder.button(text='⬅️', callback_data=PromoCodeCall(tg_id=self.tg_id, action='inventory', page=page - 1))
+        if data.page and page < data.page.max - 1:
+            self.builder.button(text='➡️', callback_data=PromoCodeCall(tg_id=self.tg_id, action='inventory', page=page + 1))
+        if selected:
+            self.builder.button(text='✅ Готово', callback_data=PromoCodeCall(tg_id=self.tg_id, action='done'))
+        self.builder.button(text='❌ Отменить', callback_data=PromoCodeCall(tg_id=self.tg_id, action='cancel'))
+        return self.builder.adjust(1).as_markup()
+
+    def quantity(self, page, item_id):
+        self.builder.button(text='↩️ К предметам', callback_data=PromoCodeCall(tg_id=self.tg_id, action='inventory', page=page))
+        self.builder.button(text='🗑 Убрать из промокода', callback_data=PromoCodeCall(tg_id=self.tg_id, action='remove', page=page, item_id=item_id))
+        return self.builder.adjust(1).as_markup()
+
+    def controls(self, *, confirm=False, cancel=False, no_cooldown=False, menu=False, page=None, has_next=False):
+        if no_cooldown:
+            self.builder.button(
+                text='⏳ Без интервала',
+                callback_data=PromoCodeCall(tg_id=self.tg_id, action='no_cooldown'),
+            )
+        if confirm:
+            self.builder.button(text='✅ Подтвердить', callback_data=PromoCodeCall(tg_id=self.tg_id, action='confirm'))
+        if page is not None:
+            if page > 0:
+                self.builder.button(text='⬅️', callback_data=PromoCodeCall(tg_id=self.tg_id, action='list', page=page - 1))
+            if has_next:
+                self.builder.button(text='➡️', callback_data=PromoCodeCall(tg_id=self.tg_id, action='list', page=page + 1))
+            self.builder.button(text='🎟 Активировать', callback_data=PromoCodeCall(tg_id=self.tg_id, action='activate'))
+        if cancel or confirm:
+            self.builder.button(text='❌ Отменить', callback_data=PromoCodeCall(tg_id=self.tg_id, action='cancel'))
+        if menu:
+            self.builder.button(text='↩️ В главное меню', callback_data=PromoCodeCall(tg_id=self.tg_id, action='menu'))
+        markup = self.builder.adjust(2).as_markup()
+        return markup if markup.inline_keyboard else None

@@ -44,3 +44,6 @@ class MenuDeep(BaseDeep, prefix='menu'):
 
 class QuestionDeep(MenuDeep, prefix='question'):
     pass
+
+class PromoCodeDeep(MenuDeep, prefix='promo'):
+    pass

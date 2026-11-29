@@ -306,6 +306,25 @@ class AnswerPathSearchInfo(pydantic.BaseModel):
     count: int = 0
 
 
+class AnswerPromoCodeActivation(pydantic.BaseModel):
+    promo_code: "PromoCodeInfo"
+    items: list["ItemInfo"]
+    activation_count: int
+    last_activated_at: str
+
+
+class AnswerPromoCodeExists(pydantic.BaseModel):
+    exists: bool
+
+
+class AnswerPromoCodes(pydantic.BaseModel):
+    items: list["PromoCodeInfo"]
+    has_next: bool
+    count: int = 0
+    page: typing.Optional[typing.Union["Page", None]] = None
+    per_page: int = 5
+
+
 class AnswerQuestion(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
@@ -501,6 +520,11 @@ class HTTPValidationError(pydantic.BaseModel):
     detail: list["ValidationError"]
 
 
+class InventoryStackInfo(pydantic.BaseModel):
+    id: int
+    quantity: int
+
+
 class ItemInfo(pydantic.BaseModel):
     item_id: int
     name: str
@@ -511,6 +535,7 @@ class ItemInfo(pydantic.BaseModel):
     custom_emodzi_id: typing.Optional[str | None] = None
     data: dict[str, typing.Any]
     quantity: typing.Optional[int | None] = None
+    stacks: typing.Optional[list["InventoryStackInfo"] | None] = None
 
 
 class MemberInfo(pydantic.BaseModel):
@@ -568,12 +593,42 @@ class Points(pydantic.BaseModel):
     study_method_action: float
 
 
+class PromoCodeInfo(pydantic.BaseModel):
+    id: int
+    code: str
+    owner_id: int | None
+    total_activation_limit: int | None
+    user_activation_limit: int | None
+    activation_cooldown_seconds: int
+    total_activation_count: int
+    items: list["PromoCodeItemInfo"]
+
+
+class PromoCodeItemInfo(pydantic.BaseModel):
+    sketch_id: int
+    quantity: int
+    data: dict[str, typing.Any]
+
+
+class PromoCodeReward(pydantic.BaseModel):
+    item_id: int
+    quantity: int
+
+
 class QueryBody(pydantic.BaseModel):
     user_id: int
     is_admin: bool = False
 
 
 class QueryItemChange(pydantic.BaseModel):
+    user_id: int
+    is_admin: bool = False
+    purpose_user_id: int
+    item_id: int
+    quantity: int = 1
+
+
+class QueryItemTransfer(pydantic.BaseModel):
     user_id: int
     is_admin: bool = False
     purpose_user_id: int
@@ -603,6 +658,36 @@ class QueryOrganSettingDefault(pydantic.BaseModel):
     user_id: int
     is_admin: bool = False
     to_default: "OrganSettingDefault"
+
+
+class QueryPromoCodeActivate(pydantic.BaseModel):
+    user_id: int
+    is_admin: bool = False
+    code: str
+
+
+class QueryPromoCodeCreate(pydantic.BaseModel):
+    user_id: int
+    is_admin: bool = False
+    code: str
+    items: list["PromoCodeReward"]
+    total_activation_limit: int = 1
+    user_activation_limit: int | None = 1
+    activation_cooldown_seconds: int = 0
+
+
+class QueryPromoCodeExists(pydantic.BaseModel):
+    user_id: int
+    is_admin: bool = False
+    code: str
+
+
+class QueryPromoCodeSettings(pydantic.BaseModel):
+    user_id: int
+    is_admin: bool = False
+    total_activation_limit: typing.Optional[int | None] = None
+    user_activation_limit: typing.Optional[int | None] = None
+    activation_cooldown_seconds: typing.Optional[int | None] = None
 
 
 class QueryQuestionCreate(pydantic.BaseModel):
@@ -858,6 +943,7 @@ class UserSettingValidate(pydantic.BaseModel):
     notify_activity_points: bool = True
     notify_item_give: bool = True
     notify_item_take: bool = True
+    notify_item_transfer: bool = True
     notify_organ: bool = True
     notify_platform: str
     notify_type: str

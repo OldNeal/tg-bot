@@ -36,6 +36,7 @@ from app.tg.handlers.news_paper import news_paper_router
 from app.tg.handlers.question import question_router
 from app.tg.handlers.activity import activity_router
 from app.tg.handlers.items import items_router
+from app.tg.handlers.promocode import promocode_router
 
 main_router = Router()
 main_router.message.middleware(ServiceMiddleware(MainService))
@@ -49,6 +50,7 @@ main_router.include_routers(
     question_router,
     activity_router,
     items_router,
+    promocode_router,
 )
 
 

@@ -1,3 +1,5 @@
+from aiogram.enums import ChatType
+
 from app.service.base import BaseService, AnswerBody
 from app.logic.main import MainLogic
 from app.tg.text.help import HelpText
@@ -22,9 +24,10 @@ class HelpService(BaseService):
         ])
 
     async def cmds(self):
+        private = self.chat.type == ChatType.PRIVATE
         return await self.answer([
             AnswerBody(
-                text=self.text.cmds(),
+                text=self.text.cmds(private=private, admin=private and self.tg_id_in_admins),
                 reply_markup=self.IKB.cmds(),
             )
         ])

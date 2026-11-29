@@ -23,6 +23,7 @@ from app.tg.callback.main import (
 )
 from app.tg.callback.organ import OrganMemberCall
 from app.tg.callback.items import ItemInventoryCall
+from app.tg.callback.promocode import PromoCodeCall
 from app.tg.text.base import BaseText
 from app.validate.core import AnswerBaseInfo, AnswerUserBody
 from app.tg.settings import is_setting_available, selected_setting_group, values_by_tag
@@ -44,8 +45,9 @@ class MainIKB(BotIKB):
         self.builder.button(text='📦 Предметы', callback_data=MenuCall(where='items', tg_id=self.tg_id))
         self.builder.button(text='👥 Пользователи', callback_data=MenuCall(where='users', tg_id=self.tg_id))
         self.builder.button(text='📊 Статистика', callback_data=MenuCall(where='stats', tg_id=self.tg_id))
+        self.builder.button(text='🎟 Активировать промокод', callback_data=PromoCodeCall(action='activate_menu', tg_id=self.tg_id))
         self.builder.button(text='❔ Справка', callback_data=MenuCall(where='help', tg_id=self.tg_id))
-        return self.builder.adjust(1, 2, 2, 2, 2).as_markup()
+        return self.builder.adjust(1, 2, 2, 2, 2, 1).as_markup()
 
     def info(self, data: AnswerBaseInfo):
         purpose = data.purpose

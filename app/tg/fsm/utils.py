@@ -98,3 +98,7 @@ class QuestionFSM(FSMUtils):
 
 class ItemFSM(FSMUtils):
     prefixs = ['item']
+
+
+class PromoCodeFSM(FSMUtils):
+    prefixs = ['promocode']

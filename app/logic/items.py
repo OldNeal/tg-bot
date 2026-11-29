@@ -3,6 +3,7 @@ from typing import Literal
 from app.exception.items import ItemUnknownActionError
 from app.logic.base import BaseLogic
 from app.logic.utils import class_decor
+from app.validate.core import BaseExceptionResponse
 
 
 @class_decor
@@ -17,6 +18,16 @@ class ItemLogic(BaseLogic):
 
     async def items(self, page: int | None = None):
         return await self.client.item_list(page=page)
+
+    async def transfer(self, item_id: int, quantity: int, recipient_tg_id: int):
+        return await self.client.item_transfer(
+            self.schemas.QueryItemTransfer(
+                user_id=await self.user_id,
+                purpose_user_id=await self.get_user_id(recipient_tg_id),
+                item_id=item_id,
+                quantity=quantity,
+            )
+        )
 
     async def change_item(
         self,
