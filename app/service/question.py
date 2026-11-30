@@ -76,17 +76,30 @@ class QuestionService(BaseService):
     def question_moderation_topic_id(self):
         return self.settings.question_create_topic_id
 
-    async def pending_questions(self):
+    async def pending_questions(self, operation: str = ''):
         await self.require_moderator()
+        if not operation:
+            topic_id = self.message.message_thread_id
+            if topic_id and topic_id == self.settings.question_create_topic_id:
+                operation = 'create'
+            elif topic_id and topic_id == self.settings.question_update_topic_id:
+                operation = 'update'
+        if operation not in ('create', 'update'):
+            return await self.answer([
+                AnswerBody(
+                    text=self.text.pending_questions_menu(),
+                    reply_markup=self.IKB.new.pending_questions_refresh(),
+                )
+            ])
+        namespace = self.question_update_namespace if operation == 'update' else self.question_create_namespace
         payloads = await self.store.question.pending_moderation(
             self.settings.question_moderation_chat_id,
-            (self.question_create_namespace, self.question_update_namespace),
+            (namespace,),
         )
-        print(payloads)
         return await self.answer([
             AnswerBody(
-                text=self.text.pending_questions(payloads, self.settings.question_moderation_chat_id),
-                reply_markup=self.IKB.new.pending_questions_refresh()
+                text=self.text.pending_questions(payloads, self.settings.question_moderation_chat_id, operation),
+                reply_markup=self.IKB.new.pending_questions_refresh(operation)
             )
         ])
 

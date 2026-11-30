@@ -67,6 +67,7 @@ class QuestionModerationCall(BaseCall, prefix='question_moderation'):
 
 class PendingQuestionsRefreshCall(BaseCall, prefix='pending_questions_refresh'):
     is_check: bool = False
+    operation: str = ''
 
 
 class QuestionPageCall(PageCall, prefix='question_page'):

@@ -90,7 +90,7 @@ async def pending_questions_refresh_call(
     callback_data: PendingQuestionsRefreshCall,
     service: QuestionService,
 ):
-    await service.pending_questions()
+    await service.pending_questions(callback_data.operation)
     await callback.answer('Список обновлён')
 
 

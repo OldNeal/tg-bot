@@ -25,12 +25,18 @@ from app.validate.core import Question, QuestionAnswer
 
 
 class QuestionIKB(BotIKB):
-    def pending_questions_refresh(self):
-        self.builder.button(
-            text='🔄 Обновить список',
-            callback_data=PendingQuestionsRefreshCall(tg_id=self.tg_id),
-        )
-        return self.builder.as_markup()
+    def pending_questions_refresh(self, operation: str = ''):
+        for value, label in (('create', '➕ Создания'), ('update', '✏️ Изменения')):
+            self.builder.button(
+                text=label,
+                callback_data=PendingQuestionsRefreshCall(tg_id=self.tg_id, operation=value),
+            )
+        if operation:
+            self.builder.button(
+                text='🔄 Обновить список',
+                callback_data=PendingQuestionsRefreshCall(tg_id=self.tg_id, operation=operation),
+            )
+        return self.builder.adjust(2, 1).as_markup()
 
     def menu(self):
         self.builder.button(
