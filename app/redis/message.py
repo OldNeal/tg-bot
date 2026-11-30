@@ -10,6 +10,10 @@ class MessageHashs(BaseHashs):
     ORGAN = 'message:telegram:notify:organ:{action}'
 
     @classmethod
+    def is_activity_points(cls, key: str) -> bool:
+        return key == cls.GET_ACTIVITY_POINT or key.startswith(f'{cls.GET_ACTIVITY_POINT}:')
+
+    @classmethod
     def organ(cls, action: str):
         if action not in {'rank', 'titul', 'kick', 'give'}:
             raise ValueError('Unknown organization notification action')

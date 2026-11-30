@@ -294,7 +294,10 @@ class QuestionText(BaseText):
 
     @classmethod
     def moderation_author_approved(cls, question: str, activity_points: int):
-        return f'✅ Ваш вопрос "{cls.html(question).escape()}" прошёл модерацию и создан. Вы получили {activity_points} {Emodzi.activity_point_emodzi()}'
+        message = f'✅ Ваш вопрос "{cls.html(question).escape()}" прошёл модерацию и создан.'
+        if activity_points:
+            return f'{message} Вы получили {activity_points} {Emodzi.activity_point_emodzi()}'
+        return f'{message} Награда за правильные ответы других игроков будет накапливаться до выплаты.'
 
     @classmethod
     def moderation_author_updated(cls, question: str):

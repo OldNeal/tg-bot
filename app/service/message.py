@@ -32,8 +32,9 @@ class MessageSender:
         )
 
     def notification_enabled(self, key: str) -> bool:
+        if self.store.hashs.is_activity_points(key):
+            return self.settings.telegram_notifications_enabled and self.settings.telegram_notify_activity_points
         enabled_types = {
-            self.store.hashs.GET_ACTIVITY_POINT: self.settings.telegram_notify_activity_points,
             self.store.hashs.item('give'): self.settings.telegram_notify_item_give,
             self.store.hashs.item('take'): self.settings.telegram_notify_item_take,
             self.store.hashs.item('transfer'): self.settings.telegram_notify_item_transfer,
@@ -45,7 +46,7 @@ class MessageSender:
         return self.settings.telegram_notifications_enabled and enabled_types.get(key, True)
 
     def notification_text(self, key: str, payload: dict[str, str]) -> str | None:
-        if key == self.store.hashs.GET_ACTIVITY_POINT:
+        if self.store.hashs.is_activity_points(key):
             return MessageText.activity_points(int(payload['points']), payload['reason'])
         for action in ('give', 'take'):
             if key == self.store.hashs.item(action):
