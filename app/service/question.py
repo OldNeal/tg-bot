@@ -5,7 +5,7 @@ from apscheduler.jobstores.base import JobLookupError
 
 from config import scheduler
 from aiogram.enums import ChatMemberStatus, ChatType
-from aiogram.exceptions import TelegramForbiddenError
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from pydantic import ValidationError
 from app.service.base import BaseService, AnswerBody, Answer
 from app.logic.question import QuestionLogic
@@ -36,6 +36,19 @@ class QuestionService(BaseService):
     IKB: QuestionIKB
     fsm_class: type[QuestionFSM] = QuestionFSM
     fsm: QuestionFSM
+
+    async def answer_question_step(self, bodies: list[AnswerBody]):
+        previous = await self.fsm.get_message()
+        messages = await self.answer(bodies)
+        current = messages[-1]
+        await self.fsm.save_message(current.chat.id, current.message_id)
+        if not self.callback and all(previous) and previous != (current.chat.id, current.message_id):
+            try:
+                await self.bot.delete_message(*previous)
+            except TelegramBadRequest as error:
+                if 'message to delete not found' not in error.message.lower():
+                    raise
+        return messages
 
     async def require_private_chat(self):
         if self.chat.type != ChatType.PRIVATE:
@@ -335,8 +348,7 @@ class QuestionService(BaseService):
             values['tags'] = question.tags or []
         await self.fsm.update_data(edit_question=values, edit_step='confirm', edit_id=question_id)
         await self.fsm.set_state(QuestionState.edit)
-        await self.fsm.save_message(self.chat.id, self.message.message_id)
-        return await self.answer([AnswerBody(text=self.text.edit_confirmation(values), reply_markup=self.IKB.edit_confirmation(question_id))])
+        return await self.answer_question_step([AnswerBody(text=self.text.edit_confirmation(values), reply_markup=self.IKB.edit_confirmation(question_id))])
 
     async def edit_field(self, question_id: int, field: str):
         values = await self.fsm.get_value('edit_question', {})
@@ -344,14 +356,14 @@ class QuestionService(BaseService):
             return await self.start_edit(question_id)
         await self.fsm.update_data(edit_step=field)
         step = {'correct_answers': 'correct', 'incorrect_answers': 'incorrect'}.get(field, field)
-        return await self.answer([AnswerBody(text=self.text.create_prompt(step, values.get(field)), reply_markup=self.IKB.edit_prompt(question_id, True))])
+        return await self.answer_question_step([AnswerBody(text=self.text.create_prompt(step, values.get(field)), reply_markup=self.IKB.edit_prompt(question_id, True))])
 
     async def edit_review(self, question_id: int):
         values = await self.fsm.get_value('edit_question', {})
         if not values:
             return await self.start_edit(question_id)
         await self.fsm.update_data(edit_step='confirm')
-        return await self.answer([AnswerBody(text=self.text.edit_confirmation(values), reply_markup=self.IKB.edit_confirmation(question_id))])
+        return await self.answer_question_step([AnswerBody(text=self.text.edit_confirmation(values), reply_markup=self.IKB.edit_confirmation(question_id))])
 
     async def edit_input(self):
         await self.require_private_chat()
@@ -449,8 +461,7 @@ class QuestionService(BaseService):
             create_editing=False,
         )
         await self.fsm.set_state(QuestionState.create)
-        await self.fsm.save_message(chat_id=self.chat.id, message_id=self.message.message_id)
-        return await self.answer([
+        return await self.answer_question_step([
             AnswerBody(
                 text=self.text.create_prompt('body'),
                 reply_markup=self.IKB.create_edit_prompt(),
@@ -581,7 +592,6 @@ class QuestionService(BaseService):
     async def create_input(self):
         value = self.message.text
         await self.require_private_chat()
-        await self.fsm.save_message(chat_id=self.chat.id, message_id=self.message.message_id)
         question_data = await self.fsm.get_value('create_question', {})
         step = await self.fsm.get_value('create_step', 'body')
 
@@ -627,7 +637,7 @@ class QuestionService(BaseService):
         await self.fsm.update_data(create_question=question_data, create_step=step)
         if step == 'confirm':
             return await self.review_create()
-        return await self.answer([
+        return await self.answer_question_step([
             AnswerBody(
                 text=self.text.create_prompt(step),
                 reply_markup=self.IKB.create_edit_prompt(
@@ -647,7 +657,7 @@ class QuestionService(BaseService):
         }.get(field, field)
         question_data = await self.fsm.get_value('create_question', {})
         current_value = question_data.get(field)
-        return await self.answer([
+        return await self.answer_question_step([
             AnswerBody(
                 text=self.text.create_prompt(step_name, current_value),
                 reply_markup=self.IKB.create_edit_prompt(show_review=True),
@@ -683,7 +693,7 @@ class QuestionService(BaseService):
                 'correct_answers': 'correct',
                 'incorrect_answers': 'incorrect',
             }.get(missing_step, missing_step)
-            return await self.answer([
+            return await self.answer_question_step([
                 AnswerBody(
                     text=self.text.create_prompt(
                         step_name,
@@ -695,7 +705,7 @@ class QuestionService(BaseService):
                 )
             ])
         await self.fsm.update_data(create_step='confirm', create_editing=False)
-        return await self.answer([
+        return await self.answer_question_step([
             AnswerBody(
                 text=self.text.create_confirmation(question_data),
                 reply_markup=self.IKB.create_confirmation(),

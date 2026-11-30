@@ -1,6 +1,7 @@
 from telegram_click_aio.decorator import command
 from aiogram.types import Message, CallbackQuery
 from aiogram import Router, F
+from aiogram.enums import ChatType
 from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.fsm.context import FSMContext
 
@@ -57,6 +58,21 @@ main_router.include_routers(
 @main_router.message(Command('menu'))
 async def menu(message: Message, service: MainService):
     await service.menu()
+
+
+@main_router.message(Command('settings'))
+@command(
+    name='settings',
+    description='Открыть настройки аккаунта (только в личном чате)',
+    arguments=[],
+    error_handler=DEFAULT_BOT_ERROR_HANDLER
+)
+async def user_settings_command(message: Message, service: MainService):
+    if message.chat.type != ChatType.PRIVATE:
+        await message.answer('⚙️ Отправьте /settings в личном чате с ботом.')
+        return
+    await service.get_user_settings()
+
 
 @main_router.message(CommandStart(deep_link=True), MenuDeep.filter())
 async def menu(message: Message, service: MainService, message_id: int | None = None, chat_id: int | None = None):
