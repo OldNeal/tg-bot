@@ -9,10 +9,55 @@ client = clientele_api.APIClient(config=config.Config())
 
 
 
-@client.get("/settings/name", response_map={200: schemas.SettingParametrMetadata, 403: schemas.BaseExceptionResponse, 409: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 429: schemas.BaseExceptionResponse, 432: schemas.BaseExceptionResponse, 433: schemas.BaseExceptionResponse, 434: schemas.BaseExceptionResponse, 435: schemas.BaseExceptionResponse, 436: schemas.BaseExceptionResponse, 437: schemas.BaseExceptionResponse, 438: schemas.BaseExceptionResponse, 439: schemas.BaseExceptionResponse, 453: schemas.BaseExceptionResponse, 454: schemas.BaseExceptionResponse, 455: schemas.BaseExceptionResponse, 456: schemas.BaseExceptionResponse, 457: schemas.BaseExceptionResponse, 458: schemas.BaseExceptionResponse, 459: schemas.BaseExceptionResponse, 460: schemas.BaseExceptionResponse, 461: schemas.BaseExceptionResponse, 462: schemas.BaseExceptionResponse, 463: schemas.BaseExceptionResponse, 464: schemas.BaseExceptionResponse, 465: schemas.BaseExceptionResponse, 466: schemas.BaseExceptionResponse, 467: schemas.BaseExceptionResponse, 468: schemas.BaseExceptionResponse, 469: schemas.BaseExceptionResponse, 470: schemas.BaseExceptionResponse, 471: schemas.BaseExceptionResponse, 472: schemas.BaseExceptionResponse, 473: schemas.BaseExceptionResponse, 474: schemas.BaseExceptionResponse, 476: schemas.BaseExceptionResponse, 477: schemas.BaseExceptionResponse, 481: schemas.BaseExceptionResponse, 482: schemas.BaseExceptionResponse, 483: schemas.BaseExceptionResponse, 484: schemas.BaseExceptionResponse, 485: schemas.BaseExceptionResponse, 486: schemas.BaseExceptionResponse, 487: schemas.BaseExceptionResponse, 488: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+@client.get("/settings", response_map={200: schemas.AnswerSettingsMetadata, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 409: schemas.BaseExceptionResponse, 429: schemas.BaseExceptionResponse, 432: schemas.BaseExceptionResponse, 433: schemas.BaseExceptionResponse, 434: schemas.BaseExceptionResponse, 435: schemas.BaseExceptionResponse, 436: schemas.BaseExceptionResponse, 437: schemas.BaseExceptionResponse, 438: schemas.BaseExceptionResponse, 439: schemas.BaseExceptionResponse, 453: schemas.BaseExceptionResponse, 454: schemas.BaseExceptionResponse, 455: schemas.BaseExceptionResponse, 456: schemas.BaseExceptionResponse, 457: schemas.BaseExceptionResponse, 458: schemas.BaseExceptionResponse, 459: schemas.BaseExceptionResponse, 460: schemas.BaseExceptionResponse, 461: schemas.BaseExceptionResponse, 462: schemas.BaseExceptionResponse, 463: schemas.BaseExceptionResponse, 464: schemas.BaseExceptionResponse, 465: schemas.BaseExceptionResponse, 466: schemas.BaseExceptionResponse, 467: schemas.BaseExceptionResponse, 468: schemas.BaseExceptionResponse, 469: schemas.BaseExceptionResponse, 470: schemas.BaseExceptionResponse, 471: schemas.BaseExceptionResponse, 472: schemas.BaseExceptionResponse, 473: schemas.BaseExceptionResponse, 474: schemas.BaseExceptionResponse, 476: schemas.BaseExceptionResponse, 477: schemas.BaseExceptionResponse, 481: schemas.BaseExceptionResponse, 482: schemas.BaseExceptionResponse, 483: schemas.BaseExceptionResponse, 484: schemas.BaseExceptionResponse, 485: schemas.BaseExceptionResponse, 486: schemas.BaseExceptionResponse, 487: schemas.BaseExceptionResponse, 488: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
 
-async def setting_name(result: schemas.BaseExceptionResponse | schemas.HTTPValidationError | schemas.SettingParametrMetadata, type_: typing.Annotated[str, clientele_api.Query(alias="type")], tag: str) -> schemas.BaseExceptionResponse | schemas.HTTPValidationError | schemas.SettingParametrMetadata:
-    """Setting Name
+async def settings_metadata(result: schemas.AnswerSettingsMetadata | schemas.BaseExceptionResponse) -> schemas.AnswerSettingsMetadata | schemas.BaseExceptionResponse:
+    """Справка по всем настройкам
+    """
+    return result
+
+
+
+@client.get("/settings/types", response_map={200: schemas.AnswerSettingTypes, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 409: schemas.BaseExceptionResponse, 429: schemas.BaseExceptionResponse, 432: schemas.BaseExceptionResponse, 433: schemas.BaseExceptionResponse, 434: schemas.BaseExceptionResponse, 435: schemas.BaseExceptionResponse, 436: schemas.BaseExceptionResponse, 437: schemas.BaseExceptionResponse, 438: schemas.BaseExceptionResponse, 439: schemas.BaseExceptionResponse, 453: schemas.BaseExceptionResponse, 454: schemas.BaseExceptionResponse, 455: schemas.BaseExceptionResponse, 456: schemas.BaseExceptionResponse, 457: schemas.BaseExceptionResponse, 458: schemas.BaseExceptionResponse, 459: schemas.BaseExceptionResponse, 460: schemas.BaseExceptionResponse, 461: schemas.BaseExceptionResponse, 462: schemas.BaseExceptionResponse, 463: schemas.BaseExceptionResponse, 464: schemas.BaseExceptionResponse, 465: schemas.BaseExceptionResponse, 466: schemas.BaseExceptionResponse, 467: schemas.BaseExceptionResponse, 468: schemas.BaseExceptionResponse, 469: schemas.BaseExceptionResponse, 470: schemas.BaseExceptionResponse, 471: schemas.BaseExceptionResponse, 472: schemas.BaseExceptionResponse, 473: schemas.BaseExceptionResponse, 474: schemas.BaseExceptionResponse, 476: schemas.BaseExceptionResponse, 477: schemas.BaseExceptionResponse, 481: schemas.BaseExceptionResponse, 482: schemas.BaseExceptionResponse, 483: schemas.BaseExceptionResponse, 484: schemas.BaseExceptionResponse, 485: schemas.BaseExceptionResponse, 486: schemas.BaseExceptionResponse, 487: schemas.BaseExceptionResponse, 488: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+
+async def setting_types(result: schemas.AnswerSettingTypes | schemas.BaseExceptionResponse) -> schemas.AnswerSettingTypes | schemas.BaseExceptionResponse:
+    """Список типов настроек
+    """
+    return result
+
+
+
+@client.get("/settings/groups", response_map={200: schemas.AnswerSettingGroups, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 409: schemas.BaseExceptionResponse, 429: schemas.BaseExceptionResponse, 432: schemas.BaseExceptionResponse, 433: schemas.BaseExceptionResponse, 434: schemas.BaseExceptionResponse, 435: schemas.BaseExceptionResponse, 436: schemas.BaseExceptionResponse, 437: schemas.BaseExceptionResponse, 438: schemas.BaseExceptionResponse, 439: schemas.BaseExceptionResponse, 453: schemas.BaseExceptionResponse, 454: schemas.BaseExceptionResponse, 455: schemas.BaseExceptionResponse, 456: schemas.BaseExceptionResponse, 457: schemas.BaseExceptionResponse, 458: schemas.BaseExceptionResponse, 459: schemas.BaseExceptionResponse, 460: schemas.BaseExceptionResponse, 461: schemas.BaseExceptionResponse, 462: schemas.BaseExceptionResponse, 463: schemas.BaseExceptionResponse, 464: schemas.BaseExceptionResponse, 465: schemas.BaseExceptionResponse, 466: schemas.BaseExceptionResponse, 467: schemas.BaseExceptionResponse, 468: schemas.BaseExceptionResponse, 469: schemas.BaseExceptionResponse, 470: schemas.BaseExceptionResponse, 471: schemas.BaseExceptionResponse, 472: schemas.BaseExceptionResponse, 473: schemas.BaseExceptionResponse, 474: schemas.BaseExceptionResponse, 476: schemas.BaseExceptionResponse, 477: schemas.BaseExceptionResponse, 481: schemas.BaseExceptionResponse, 482: schemas.BaseExceptionResponse, 483: schemas.BaseExceptionResponse, 484: schemas.BaseExceptionResponse, 485: schemas.BaseExceptionResponse, 486: schemas.BaseExceptionResponse, 487: schemas.BaseExceptionResponse, 488: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+
+async def setting_groups(result: schemas.AnswerSettingGroups | schemas.BaseExceptionResponse) -> schemas.AnswerSettingGroups | schemas.BaseExceptionResponse:
+    """Список групп настроек
+    """
+    return result
+
+
+
+@client.get("/settings/type", response_map={200: schemas.AnswerSettingTypeMetadata, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 409: schemas.BaseExceptionResponse, 429: schemas.BaseExceptionResponse, 432: schemas.BaseExceptionResponse, 433: schemas.BaseExceptionResponse, 434: schemas.BaseExceptionResponse, 435: schemas.BaseExceptionResponse, 436: schemas.BaseExceptionResponse, 437: schemas.BaseExceptionResponse, 438: schemas.BaseExceptionResponse, 439: schemas.BaseExceptionResponse, 453: schemas.BaseExceptionResponse, 454: schemas.BaseExceptionResponse, 455: schemas.BaseExceptionResponse, 456: schemas.BaseExceptionResponse, 457: schemas.BaseExceptionResponse, 458: schemas.BaseExceptionResponse, 459: schemas.BaseExceptionResponse, 460: schemas.BaseExceptionResponse, 461: schemas.BaseExceptionResponse, 462: schemas.BaseExceptionResponse, 463: schemas.BaseExceptionResponse, 464: schemas.BaseExceptionResponse, 465: schemas.BaseExceptionResponse, 466: schemas.BaseExceptionResponse, 467: schemas.BaseExceptionResponse, 468: schemas.BaseExceptionResponse, 469: schemas.BaseExceptionResponse, 470: schemas.BaseExceptionResponse, 471: schemas.BaseExceptionResponse, 472: schemas.BaseExceptionResponse, 473: schemas.BaseExceptionResponse, 474: schemas.BaseExceptionResponse, 476: schemas.BaseExceptionResponse, 477: schemas.BaseExceptionResponse, 481: schemas.BaseExceptionResponse, 482: schemas.BaseExceptionResponse, 483: schemas.BaseExceptionResponse, 484: schemas.BaseExceptionResponse, 485: schemas.BaseExceptionResponse, 486: schemas.BaseExceptionResponse, 487: schemas.BaseExceptionResponse, 488: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+
+async def setting_type_metadata(result: schemas.AnswerSettingTypeMetadata | schemas.BaseExceptionResponse, type_: typing.Annotated[str, clientele_api.Query(alias="type")]) -> schemas.AnswerSettingTypeMetadata | schemas.BaseExceptionResponse:
+    """Справка по типу настроек
+    """
+    return result
+
+
+
+@client.get("/settings/name", response_map={200: schemas.SettingParametrMetadata, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 404: schemas.BaseExceptionResponse, 409: schemas.BaseExceptionResponse, 429: schemas.BaseExceptionResponse, 432: schemas.BaseExceptionResponse, 433: schemas.BaseExceptionResponse, 434: schemas.BaseExceptionResponse, 435: schemas.BaseExceptionResponse, 436: schemas.BaseExceptionResponse, 437: schemas.BaseExceptionResponse, 438: schemas.BaseExceptionResponse, 439: schemas.BaseExceptionResponse, 453: schemas.BaseExceptionResponse, 454: schemas.BaseExceptionResponse, 455: schemas.BaseExceptionResponse, 456: schemas.BaseExceptionResponse, 457: schemas.BaseExceptionResponse, 458: schemas.BaseExceptionResponse, 459: schemas.BaseExceptionResponse, 460: schemas.BaseExceptionResponse, 461: schemas.BaseExceptionResponse, 462: schemas.BaseExceptionResponse, 463: schemas.BaseExceptionResponse, 464: schemas.BaseExceptionResponse, 465: schemas.BaseExceptionResponse, 466: schemas.BaseExceptionResponse, 467: schemas.BaseExceptionResponse, 468: schemas.BaseExceptionResponse, 469: schemas.BaseExceptionResponse, 470: schemas.BaseExceptionResponse, 471: schemas.BaseExceptionResponse, 472: schemas.BaseExceptionResponse, 473: schemas.BaseExceptionResponse, 474: schemas.BaseExceptionResponse, 476: schemas.BaseExceptionResponse, 477: schemas.BaseExceptionResponse, 481: schemas.BaseExceptionResponse, 482: schemas.BaseExceptionResponse, 483: schemas.BaseExceptionResponse, 484: schemas.BaseExceptionResponse, 485: schemas.BaseExceptionResponse, 486: schemas.BaseExceptionResponse, 487: schemas.BaseExceptionResponse, 488: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+
+async def setting_name(result: schemas.BaseExceptionResponse | schemas.SettingParametrMetadata, type_: typing.Annotated[str, clientele_api.Query(alias="type")], tag: str) -> schemas.BaseExceptionResponse | schemas.SettingParametrMetadata:
+    """Справка по параметру настройки
+    """
+    return result
+
+
+
+@client.get("/settings/group", response_map={200: schemas.AnswerSettingGroupMetadata, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 404: schemas.BaseExceptionResponse, 409: schemas.BaseExceptionResponse, 429: schemas.BaseExceptionResponse, 432: schemas.BaseExceptionResponse, 433: schemas.BaseExceptionResponse, 434: schemas.BaseExceptionResponse, 435: schemas.BaseExceptionResponse, 436: schemas.BaseExceptionResponse, 437: schemas.BaseExceptionResponse, 438: schemas.BaseExceptionResponse, 439: schemas.BaseExceptionResponse, 453: schemas.BaseExceptionResponse, 454: schemas.BaseExceptionResponse, 455: schemas.BaseExceptionResponse, 456: schemas.BaseExceptionResponse, 457: schemas.BaseExceptionResponse, 458: schemas.BaseExceptionResponse, 459: schemas.BaseExceptionResponse, 460: schemas.BaseExceptionResponse, 461: schemas.BaseExceptionResponse, 462: schemas.BaseExceptionResponse, 463: schemas.BaseExceptionResponse, 464: schemas.BaseExceptionResponse, 465: schemas.BaseExceptionResponse, 466: schemas.BaseExceptionResponse, 467: schemas.BaseExceptionResponse, 468: schemas.BaseExceptionResponse, 469: schemas.BaseExceptionResponse, 470: schemas.BaseExceptionResponse, 471: schemas.BaseExceptionResponse, 472: schemas.BaseExceptionResponse, 473: schemas.BaseExceptionResponse, 474: schemas.BaseExceptionResponse, 476: schemas.BaseExceptionResponse, 477: schemas.BaseExceptionResponse, 481: schemas.BaseExceptionResponse, 482: schemas.BaseExceptionResponse, 483: schemas.BaseExceptionResponse, 484: schemas.BaseExceptionResponse, 485: schemas.BaseExceptionResponse, 486: schemas.BaseExceptionResponse, 487: schemas.BaseExceptionResponse, 488: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+
+async def setting_group_metadata(result: schemas.AnswerSettingGroupMetadata | schemas.BaseExceptionResponse, tag: str) -> schemas.AnswerSettingGroupMetadata | schemas.BaseExceptionResponse:
+    """Справка по группе настроек
     """
     return result
 
@@ -65,6 +110,64 @@ async def user_list(result: schemas.AnswerUsersBody | schemas.BaseExceptionRespo
 
 async def user_delete(result: schemas.AnswerUserBody | schemas.BaseExceptionResponse | schemas.HTTPValidationError, data: schemas.QueryBody, user_id: int) -> schemas.AnswerUserBody | schemas.BaseExceptionResponse | schemas.HTTPValidationError:
     """User Delete
+    """
+    return result
+
+
+@client.put("/chat/update", response_map={200: schemas.AnswerChatBody, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 404: schemas.BaseExceptionResponse, 409: schemas.BaseExceptionResponse, 422: schemas.BaseExceptionResponse, 429: schemas.BaseExceptionResponse, 432: schemas.BaseExceptionResponse, 433: schemas.BaseExceptionResponse, 434: schemas.BaseExceptionResponse, 435: schemas.BaseExceptionResponse, 436: schemas.BaseExceptionResponse, 437: schemas.BaseExceptionResponse, 438: schemas.BaseExceptionResponse, 439: schemas.BaseExceptionResponse, 453: schemas.BaseExceptionResponse, 454: schemas.BaseExceptionResponse, 455: schemas.BaseExceptionResponse, 456: schemas.BaseExceptionResponse, 457: schemas.BaseExceptionResponse, 458: schemas.BaseExceptionResponse, 459: schemas.BaseExceptionResponse, 460: schemas.BaseExceptionResponse, 461: schemas.BaseExceptionResponse, 462: schemas.BaseExceptionResponse, 463: schemas.BaseExceptionResponse, 464: schemas.BaseExceptionResponse, 465: schemas.BaseExceptionResponse, 466: schemas.BaseExceptionResponse, 467: schemas.BaseExceptionResponse, 468: schemas.BaseExceptionResponse, 469: schemas.BaseExceptionResponse, 470: schemas.BaseExceptionResponse, 471: schemas.BaseExceptionResponse, 472: schemas.BaseExceptionResponse, 473: schemas.BaseExceptionResponse, 474: schemas.BaseExceptionResponse, 476: schemas.BaseExceptionResponse, 477: schemas.BaseExceptionResponse, 481: schemas.BaseExceptionResponse, 482: schemas.BaseExceptionResponse, 483: schemas.BaseExceptionResponse, 484: schemas.BaseExceptionResponse, 485: schemas.BaseExceptionResponse, 486: schemas.BaseExceptionResponse, 487: schemas.BaseExceptionResponse, 488: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+
+async def chat_update(result: schemas.AnswerChatBody | schemas.BaseExceptionResponse, data: schemas.QueryChatUpdate) -> schemas.AnswerChatBody | schemas.BaseExceptionResponse:
+    """Chat Update
+    """
+    return result
+
+
+
+@client.get("/chat", response_map={200: schemas.AnswerChatBody, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 404: schemas.BaseExceptionResponse, 409: schemas.BaseExceptionResponse, 422: schemas.BaseExceptionResponse, 429: schemas.BaseExceptionResponse, 432: schemas.BaseExceptionResponse, 433: schemas.BaseExceptionResponse, 434: schemas.BaseExceptionResponse, 435: schemas.BaseExceptionResponse, 436: schemas.BaseExceptionResponse, 437: schemas.BaseExceptionResponse, 438: schemas.BaseExceptionResponse, 439: schemas.BaseExceptionResponse, 453: schemas.BaseExceptionResponse, 454: schemas.BaseExceptionResponse, 455: schemas.BaseExceptionResponse, 456: schemas.BaseExceptionResponse, 457: schemas.BaseExceptionResponse, 458: schemas.BaseExceptionResponse, 459: schemas.BaseExceptionResponse, 460: schemas.BaseExceptionResponse, 461: schemas.BaseExceptionResponse, 462: schemas.BaseExceptionResponse, 463: schemas.BaseExceptionResponse, 464: schemas.BaseExceptionResponse, 465: schemas.BaseExceptionResponse, 466: schemas.BaseExceptionResponse, 467: schemas.BaseExceptionResponse, 468: schemas.BaseExceptionResponse, 469: schemas.BaseExceptionResponse, 470: schemas.BaseExceptionResponse, 471: schemas.BaseExceptionResponse, 472: schemas.BaseExceptionResponse, 473: schemas.BaseExceptionResponse, 474: schemas.BaseExceptionResponse, 476: schemas.BaseExceptionResponse, 477: schemas.BaseExceptionResponse, 481: schemas.BaseExceptionResponse, 482: schemas.BaseExceptionResponse, 483: schemas.BaseExceptionResponse, 484: schemas.BaseExceptionResponse, 485: schemas.BaseExceptionResponse, 486: schemas.BaseExceptionResponse, 487: schemas.BaseExceptionResponse, 488: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+
+async def chat_telegram(result: schemas.AnswerChatBody | schemas.BaseExceptionResponse, tg_id: typing.Optional[int] = None) -> schemas.AnswerChatBody | schemas.BaseExceptionResponse:
+    """Chat Telegram
+    """
+    return result
+
+
+
+@client.delete("/chat", response_map={200: schemas.AnswerChatBody, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 404: schemas.BaseExceptionResponse, 409: schemas.BaseExceptionResponse, 422: schemas.BaseExceptionResponse, 429: schemas.BaseExceptionResponse, 432: schemas.BaseExceptionResponse, 433: schemas.BaseExceptionResponse, 434: schemas.BaseExceptionResponse, 435: schemas.BaseExceptionResponse, 436: schemas.BaseExceptionResponse, 437: schemas.BaseExceptionResponse, 438: schemas.BaseExceptionResponse, 439: schemas.BaseExceptionResponse, 453: schemas.BaseExceptionResponse, 454: schemas.BaseExceptionResponse, 455: schemas.BaseExceptionResponse, 456: schemas.BaseExceptionResponse, 457: schemas.BaseExceptionResponse, 458: schemas.BaseExceptionResponse, 459: schemas.BaseExceptionResponse, 460: schemas.BaseExceptionResponse, 461: schemas.BaseExceptionResponse, 462: schemas.BaseExceptionResponse, 463: schemas.BaseExceptionResponse, 464: schemas.BaseExceptionResponse, 465: schemas.BaseExceptionResponse, 466: schemas.BaseExceptionResponse, 467: schemas.BaseExceptionResponse, 468: schemas.BaseExceptionResponse, 469: schemas.BaseExceptionResponse, 470: schemas.BaseExceptionResponse, 471: schemas.BaseExceptionResponse, 472: schemas.BaseExceptionResponse, 473: schemas.BaseExceptionResponse, 474: schemas.BaseExceptionResponse, 476: schemas.BaseExceptionResponse, 477: schemas.BaseExceptionResponse, 481: schemas.BaseExceptionResponse, 482: schemas.BaseExceptionResponse, 483: schemas.BaseExceptionResponse, 484: schemas.BaseExceptionResponse, 485: schemas.BaseExceptionResponse, 486: schemas.BaseExceptionResponse, 487: schemas.BaseExceptionResponse, 488: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+
+async def chat_delete(result: schemas.AnswerChatBody | schemas.BaseExceptionResponse, tg_id: typing.Optional[int] = None) -> schemas.AnswerChatBody | schemas.BaseExceptionResponse:
+    """Удалить сохранённые данные чата
+    """
+    return result
+
+
+@client.post("/chat/settings", response_map={200: schemas.AnswerChatSetting, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 404: schemas.BaseExceptionResponse, 422: schemas.BaseExceptionResponse, 432: schemas.BaseExceptionResponse, 470: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+
+async def chat_settings(result: schemas.AnswerChatSetting | schemas.BaseExceptionResponse) -> schemas.AnswerChatSetting | schemas.BaseExceptionResponse:
+    """Chat Settings
+    """
+    return result
+
+
+@client.post("/chat/settings/values", response_map={200: schemas.AnswerChatSettingValues, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 404: schemas.BaseExceptionResponse, 422: schemas.BaseExceptionResponse, 432: schemas.BaseExceptionResponse, 470: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+
+async def chat_settings_values(result: schemas.AnswerChatSettingValues | schemas.BaseExceptionResponse) -> schemas.AnswerChatSettingValues | schemas.BaseExceptionResponse:
+    """Chat Settings Values
+    """
+    return result
+
+
+@client.patch("/chat/settings/redact", response_map={200: schemas.AnswerChatSetting, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 404: schemas.BaseExceptionResponse, 422: schemas.BaseExceptionResponse, 432: schemas.BaseExceptionResponse, 470: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+
+async def chat_settings_redact(result: schemas.AnswerChatSetting | schemas.BaseExceptionResponse, data: schemas.QueryChatSetting) -> schemas.AnswerChatSetting | schemas.BaseExceptionResponse:
+    """Chat Settings Redact
+    """
+    return result
+
+
+@client.patch("/chat/settings/default", response_map={200: schemas.AnswerChatSetting, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 404: schemas.BaseExceptionResponse, 422: schemas.BaseExceptionResponse, 432: schemas.BaseExceptionResponse, 470: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+
+async def chat_settings_default(result: schemas.AnswerChatSetting | schemas.BaseExceptionResponse, data: schemas.QueryChatSettingDefault) -> schemas.AnswerChatSetting | schemas.BaseExceptionResponse:
+    """Chat Settings Default
     """
     return result
 
@@ -177,9 +280,9 @@ async def beyonder_dowseq(result: schemas.AnswerRedactSeq | schemas.BaseExceptio
 
 
 
-@client.get("/beyonder/sistem/info", response_map={200: schemas.AnswerBeyonderSistemInfo, 403: schemas.BaseExceptionResponse, 432: schemas.BaseExceptionResponse, 433: schemas.BaseExceptionResponse, 434: schemas.BaseExceptionResponse, 437: schemas.BaseExceptionResponse, 439: schemas.BaseExceptionResponse, 453: schemas.BaseExceptionResponse, 454: schemas.BaseExceptionResponse, 455: schemas.BaseExceptionResponse, 456: schemas.BaseExceptionResponse, 457: schemas.BaseExceptionResponse, 471: schemas.BaseExceptionResponse, 472: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+@client.get("/beyonder/sistem/info", response_map={200: schemas.AnswerBeyonderSistemInfo, 403: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 432: schemas.BaseExceptionResponse, 433: schemas.BaseExceptionResponse, 434: schemas.BaseExceptionResponse, 437: schemas.BaseExceptionResponse, 439: schemas.BaseExceptionResponse, 453: schemas.BaseExceptionResponse, 454: schemas.BaseExceptionResponse, 455: schemas.BaseExceptionResponse, 456: schemas.BaseExceptionResponse, 457: schemas.BaseExceptionResponse, 471: schemas.BaseExceptionResponse, 472: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
 
-async def beyonder_sistem_info(result: schemas.AnswerBeyonderSistemInfo | schemas.BaseExceptionResponse) -> schemas.AnswerBeyonderSistemInfo | schemas.BaseExceptionResponse:
+async def beyonder_sistem_info(result: schemas.AnswerBeyonderSistemInfo | schemas.BaseExceptionResponse | schemas.HTTPValidationError) -> schemas.AnswerBeyonderSistemInfo | schemas.BaseExceptionResponse | schemas.HTTPValidationError:
     """Beyonder Sistem Info
     """
     return result
@@ -930,9 +1033,9 @@ async def get_group(result: schemas.AnswerGroupInfo | schemas.BaseExceptionRespo
 
 
 
-@client.get("/stats/all", response_map={200: schemas.AnswerAllStats, 403: schemas.BaseExceptionResponse, 432: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+@client.get("/stats/all", response_map={200: schemas.AnswerAllStats, 403: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 432: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
 
-async def stats_all(result: schemas.AnswerAllStats | schemas.BaseExceptionResponse) -> schemas.AnswerAllStats | schemas.BaseExceptionResponse:
+async def stats_all(result: schemas.AnswerAllStats | schemas.BaseExceptionResponse | schemas.HTTPValidationError) -> schemas.AnswerAllStats | schemas.BaseExceptionResponse | schemas.HTTPValidationError:
     """Stats All
     """
     return result
@@ -941,7 +1044,7 @@ async def stats_all(result: schemas.AnswerAllStats | schemas.BaseExceptionRespon
 
 @client.get("/logs/file/get/{category}/{file_name}", response_map={200: schemas.LogsFileGet200Response, 403: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 432: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
 
-async def logs_file_get(result: schemas.BaseExceptionResponse | schemas.HTTPValidationError | schemas.LogsFileGet200Response, category: typing.Any, file_name: typing.Any) -> schemas.BaseExceptionResponse | schemas.HTTPValidationError | schemas.LogsFileGet200Response:
+async def logs_file_get(result: schemas.BaseExceptionResponse | schemas.HTTPValidationError | schemas.LogsFileGet200Response, category: str, file_name: str) -> schemas.BaseExceptionResponse | schemas.HTTPValidationError | schemas.LogsFileGet200Response:
     """Logs File Get
     """
     return result
@@ -950,7 +1053,7 @@ async def logs_file_get(result: schemas.BaseExceptionResponse | schemas.HTTPVali
 
 @client.get("/logs/file/names", response_map={200: schemas.AnswerLogFileNames, 403: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 432: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
 
-async def logs_file_names(result: schemas.AnswerLogFileNames | schemas.BaseExceptionResponse | schemas.HTTPValidationError, mask: typing.Optional[typing.Any] = None, type_: typing.Annotated[typing.Optional[typing.Any], clientele_api.Query(alias="type")] = None) -> schemas.AnswerLogFileNames | schemas.BaseExceptionResponse | schemas.HTTPValidationError:
+async def logs_file_names(result: schemas.AnswerLogFileNames | schemas.BaseExceptionResponse | schemas.HTTPValidationError, mask: typing.Optional[str] = None, type_: typing.Annotated[typing.Optional[str], clientele_api.Query(alias="type")] = None) -> schemas.AnswerLogFileNames | schemas.BaseExceptionResponse | schemas.HTTPValidationError:
     """Logs File Names
     """
     return result

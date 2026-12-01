@@ -1,10 +1,13 @@
 import uuid
 from typing import Callable, Dict, Any, Awaitable
 from datetime import datetime
+from time import time
 from aiogram import BaseMiddleware
-from aiogram.types import Message, CallbackQuery, User, Update
+from aiogram.enums import ChatType
+from aiogram.types import Chat, Message, CallbackQuery, User, Update
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from aiogram.dispatcher.flags import get_flag
+from redis.exceptions import RedisError
 from telegram_click_aio.parser import (
     is_argument_key,
     parse_command_args,
@@ -30,6 +33,37 @@ from app.exception.question import QuestionPrivateChatError
 from app.logic.base import BaseLogic
 from app.redis.store import store
 from app.service.base import BaseService
+from app.validate.tg import Answer
+
+class GroupMessageInteractionMiddleware(BaseMiddleware):
+    async def __call__(
+        self,
+        handler: Callable[[Message | CallbackQuery, Dict[str, Any]], Awaitable[Any]],
+        event: Message | CallbackQuery,
+        data: Dict[str, Any],
+    ) -> Any:
+        message = event.message if isinstance(event, CallbackQuery) else event.reply_to_message
+        if isinstance(message, Message) and message.chat.type in (ChatType.GROUP, ChatType.SUPERGROUP):
+            ephemeral_id = message.ephemeral_message_id
+            receiver = event.from_user
+            if ephemeral_id is None or receiver is not None:
+                try:
+                    await store.group_message.refresh(
+                        data['bot'].id,
+                        message.chat.id,
+                        message.message_id if ephemeral_id is None else ephemeral_id,
+                        time(),
+                        settings.telegram_group_message_ttl,
+                        receiver.id if ephemeral_id is not None else None,
+                    )
+                except RedisError:
+                    botlog.logger.exception(
+                        'Не удалось продлить срок удаления сообщения',
+                        chat_id=message.chat.id,
+                        message_id=message.message_id,
+                    )
+        return await handler(event, data)
+
 
 class UserUpdateMiddleware(BaseMiddleware):
     async def __call__(
@@ -41,12 +75,13 @@ class UserUpdateMiddleware(BaseMiddleware):
         is_user_update = get_flag(data, 'is_user_update', default=True)
         if is_user_update:
             user: User | None = data.get('event_from_user')
+            chat: Chat | None = data.get('event_chat')
             is_manual_update = (
                 isinstance(event, Message)
                 and bool(event.text)
                 and event.text.split(maxsplit=1)[0].split('@', 1)[0] == '/update'
             )
-            if user is not None and not user.is_bot and not is_manual_update:
+            if user is not None and chat is not None and not user.is_bot and not is_manual_update:
                 lock_token = uuid.uuid4().hex
 
                 if not await store.user.is_user_updated(user.id):
@@ -55,9 +90,8 @@ class UserUpdateMiddleware(BaseMiddleware):
                         try:
                             if not await store.user.is_user_updated(user.id):
                                 logic = BaseLogic(
-                                    tg_id=user.id,
-                                    username=user.username,
-                                    fullname=user.full_name,
+                                    user=user,
+                                    chat=chat,
                                     request_id=data.get('request_id'),
                                 )
                                 await logic.update_user()
@@ -118,11 +152,21 @@ class ExceptionMessageMiddleware(BaseMiddleware):
         event: Message,
         data: Dict[str, Any]
     ) -> Any:
+        async def answer(text: str) -> Message:
+            [message] = await BaseService.text_broadcast([
+                Answer(
+                    chat_tg_id=event.chat.id,
+                    message_thread_id=event.message_thread_id if event.is_topic_message else None,
+                    text=text,
+                ),
+            ], bot=data['bot'])
+            return message
+
         is_send_dowload_sticker = get_flag(data, 'is_send_dowload_sticker', default=True)
         is_send_exception = get_flag(data, 'is_send_exception', default=True)
         is_message_delete = True
         if is_send_dowload_sticker:
-            dowload = await event.answer('⏳')
+            dowload = await answer('⏳')
         try:
             result = await handler(event, data)
             return result
@@ -130,7 +174,7 @@ class ExceptionMessageMiddleware(BaseMiddleware):
             is_message_delete = bote.is_delete_user_message
             botlog.logger.trace(f'AioPartPath: {bote}', tg_id=event.from_user.id, chat_id=event.chat.id)
             if is_send_exception:
-                await event.answer((TextHTML(bote.to_msg).escape())[:4000])
+                await answer((TextHTML(bote.to_msg).escape())[:4000])
         except (TelegramBadRequest, TelegramForbiddenError) as e:
             botlog.logger.warning(f'AioPartPath: {e}', tg_id=event.from_user.id, chat_id=event.chat.id)
         except Exception as e:
@@ -138,13 +182,17 @@ class ExceptionMessageMiddleware(BaseMiddleware):
             botlog.logger.error(f'AioPartPath: {e}', tg_id=event.from_user.id, chat_id=event.chat.id)
             if is_send_exception:
                 if event.from_user.id == settings.owner:
-                    await event.answer(f'{PythonError.msg}: {(TextHTML(str_e).escape())[:4000]}')
+                    await answer(f'{PythonError.msg}: {(TextHTML(str_e).escape())[:4000]}')
                 else:
-                    await event.answer(f'{PythonError.msg}')
+                    await answer(f'{PythonError.msg}')
             raise e
         finally:
             if is_send_dowload_sticker:
-                await dowload.delete()
+                try:
+                    await dowload.delete()
+                except TelegramBadRequest as error:
+                    if 'message to delete not found' not in error.message.lower():
+                        raise
             try:
                 is_message_delete = get_flag(data, 'is_message_delete', default=is_message_delete)
                 if is_message_delete:

@@ -3,6 +3,7 @@ from aiogram.enums import ButtonStyle
 
 from app.tg.buttons.base import BotIKB, MenuCall
 from app.tg.callback.beyonder import BeyonderInfoCall
+from app.tg.callback.chat import ChatInfoCall
 from app.tg.callback.main import (
     MainBackCall,
     MainInfoCall,
@@ -36,7 +37,7 @@ class MainIKB(BotIKB):
         'username': '🔗 Username',
     }
 
-    def menu(self):
+    def menu(self, show_chat: bool = False):
         self.builder.button(text='👤 Аккаунт', callback_data=MenuCall(where='user', tg_id=self.tg_id))
         self.builder.button(text='🏛️ Организации', callback_data=MenuCall(where='organ', tg_id=self.tg_id))
         self.builder.button(text='📰 Газеты', callback_data=MenuCall(where='newspaper', tg_id=self.tg_id))
@@ -45,9 +46,11 @@ class MainIKB(BotIKB):
         self.builder.button(text='📦 Предметы', callback_data=MenuCall(where='items', tg_id=self.tg_id))
         self.builder.button(text='👥 Пользователи', callback_data=MenuCall(where='users', tg_id=self.tg_id))
         self.builder.button(text='📊 Статистика', callback_data=MenuCall(where='stats', tg_id=self.tg_id))
+        if show_chat:
+            self.builder.button(text='💬 Чат', callback_data=ChatInfoCall(tg_id=self.tg_id))
         self.builder.button(text='🎟 Активировать промокод', callback_data=PromoCodeCall(action='activate_menu', tg_id=self.tg_id))
         self.builder.button(text='❔ Справка', callback_data=MenuCall(where='help', tg_id=self.tg_id))
-        return self.builder.adjust(1, 2, 2, 2, 2, 1).as_markup()
+        return self.builder.adjust(1, 2, 2, 2, 2 if show_chat else 1, 1, 1).as_markup()
 
     def info(self, data: AnswerBaseInfo):
         purpose = data.purpose
@@ -116,7 +119,7 @@ class MainIKB(BotIKB):
             lambda tag: MainUserSettingsGroupCall(tag=tag, tg_id=self.tg_id),
             reset_callback=MainUserSettingsGroupDefaultCall(tag=selected.tag, tg_id=self.tg_id) if selected else None,
         )
-        self.builder.row(InlineKeyboardButton(text='🔩 Сбросить по умолчанию', callback_data=MainUserSettingsDefaultCall(is_all=True, tg_id=self.tg_id).pack()))
+        self.builder.row(InlineKeyboardButton(text='🔩 Сбросить все настройки', callback_data=MainUserSettingsDefaultCall(is_all=True, tg_id=self.tg_id).pack()))
         self.builder.row(InlineKeyboardButton(text='🧾 Редактировать через JSON', callback_data=MainUserSettingsModeCall(is_json=True, tg_id=self.tg_id).pack()))
         self.builder.row(InlineKeyboardButton(text='↩️ К аккаунту', callback_data=MenuCall(where='user', tg_id=self.tg_id).pack()))
         return self.builder.as_markup()

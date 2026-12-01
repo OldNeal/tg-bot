@@ -12,6 +12,7 @@ from clientele.schemas import ListResponse  # noqa
 class AnswerActivityPoints(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     activity_points: int = 0
     get_activity_points: int = 0
 
@@ -23,6 +24,7 @@ class AnswerActivityPointsGlobalLimitReset(pydantic.BaseModel):
 class AnswerActivityPointsLimit(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     used: int = 0
     limit: int = 0
     remaining: int = 0
@@ -33,6 +35,7 @@ class AnswerActivityPointsLimit(pydantic.BaseModel):
 class AnswerActivityPointsLimitReset(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     activity_points: int = 0
 
 
@@ -96,6 +99,7 @@ class AnswerAllStats(pydantic.BaseModel):
 class AnswerBaseInfo(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     beyonder: typing.Optional[typing.Union["BeyonderInfo", None]] = None
     member: typing.Optional[typing.Union["MemberInfo", None]] = None
 
@@ -103,6 +107,7 @@ class AnswerBaseInfo(pydantic.BaseModel):
 class AnswerBeyonderInfo(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     beyonder: typing.Optional[typing.Union["BeyonderInfo", None]] = None
     points: typing.Optional[typing.Union["Points", None]] = None
     for_buttons: typing.Optional[typing.Union["ForButtons", None]] = None
@@ -124,6 +129,25 @@ class AnswerBeyonderSistemInfo(pydantic.BaseModel):
 class AnswerBody(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
+
+
+class AnswerChatBody(pydantic.BaseModel):
+    chat_id: int
+    owner_id: typing.Optional[int | None] = None
+    is_ban: bool
+    telegram: typing.Optional[typing.Union["TelegramChatBody", None]] = None
+    settings: "ChatSettingValues"
+
+
+class AnswerChatSetting(pydantic.BaseModel):
+    chat: "AnswerChatBody"
+    settings: "OrganSettingValidate"
+
+
+class AnswerChatSettingValues(pydantic.BaseModel):
+    chat: "AnswerChatBody"
+    values: dict[str, typing.Any]
 
 
 class AnswerGAFullInfo(pydantic.BaseModel):
@@ -158,6 +182,7 @@ class AnswerGroupInfo(pydantic.BaseModel):
 class AnswerInventory(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     items: list["ItemInfo"]
     page: typing.Optional[typing.Union["Page", None]] = None
     count: int = 0
@@ -166,6 +191,7 @@ class AnswerInventory(pydantic.BaseModel):
 class AnswerItemChange(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     item: "ItemInfo"
 
 
@@ -187,6 +213,7 @@ class AnswerMain(pydantic.BaseModel):
 class AnswerMemberInfo(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     member: typing.Optional[typing.Union["MemberInfo", None]] = None
     for_buttons: typing.Optional[typing.Union["ForButtons", None]] = None
 
@@ -200,11 +227,13 @@ class AnswerMyQuestions(pydantic.BaseModel):
 class AnswerNewsPaperGive(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
 
 
 class AnswerNewsPaperInfo(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     news_paper: "NewsPaperInfo"
     for_buttons: typing.Optional[typing.Union["ForButtons", None]] = None
 
@@ -212,6 +241,7 @@ class AnswerNewsPaperInfo(pydantic.BaseModel):
 class AnswerNewsPaperInfoDescription(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     id: int
     name: str
     description: typing.Optional[str | None] = None
@@ -220,6 +250,7 @@ class AnswerNewsPaperInfoDescription(pydantic.BaseModel):
 class AnswerNewsPaperInfoReaders(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     id: int
     name: str
     readers: list["AnswerReaderInfo"]
@@ -230,23 +261,27 @@ class AnswerNewsPaperInfoReaders(pydantic.BaseModel):
 class AnswerNewsPaperSetting(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     settings: "OrganSettingValidate"
 
 
 class AnswerNewsPaperSettingValues(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     values: dict[str, typing.Any]
 
 
 class AnswerOrganGive(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
 
 
 class AnswerOrganInfo(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     organ: "OrganInfo"
     for_buttons: typing.Optional[typing.Union["ForButtons", None]] = None
 
@@ -254,6 +289,7 @@ class AnswerOrganInfo(pydantic.BaseModel):
 class AnswerOrganInfoDescription(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     id: int
     name: str
     description: typing.Optional[str | None] = None
@@ -262,6 +298,7 @@ class AnswerOrganInfoDescription(pydantic.BaseModel):
 class AnswerOrganInfoMembers(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     id: int
     name: str
     members: list["AnswerMemberInfo"]
@@ -272,12 +309,14 @@ class AnswerOrganInfoMembers(pydantic.BaseModel):
 class AnswerOrganSetting(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     settings: "OrganSettingValidate"
 
 
 class AnswerOrganSettingValues(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     values: dict[str, typing.Any]
 
 
@@ -328,6 +367,7 @@ class AnswerPromoCodes(pydantic.BaseModel):
 class AnswerQuestion(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     question: "Question"
     activity_points: int = 0
 
@@ -335,6 +375,7 @@ class AnswerQuestion(pydantic.BaseModel):
 class AnswerQuestionAnswer(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     answer_id: int
     is_correct: bool
     question: "Question"
@@ -358,6 +399,7 @@ class AnswerQuestionSearch(pydantic.BaseModel):
 class AnswerQuestionStatistics(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     question_id: int
     difficulty: int
     tags: typing.Optional[list[str]] = None
@@ -372,6 +414,7 @@ class AnswerRandomQuestion(pydantic.BaseModel):
 class AnswerReaderInfo(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     reader: typing.Optional[typing.Union["ReaderInfo", None]] = None
     for_buttons: typing.Optional[typing.Union["ForButtons", None]] = None
 
@@ -379,6 +422,7 @@ class AnswerReaderInfo(pydantic.BaseModel):
 class AnswerRedactSeq(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     old: typing.Optional[typing.Union["Sequence", None]] = None
     new: typing.Optional[typing.Union["Sequence", None]] = None
     operation: str
@@ -387,6 +431,7 @@ class AnswerRedactSeq(pydantic.BaseModel):
 class AnswerRedactTitul(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     new_titul: typing.Optional[str | None] = None
     old_titul: typing.Optional[str | None] = None
 
@@ -413,9 +458,43 @@ class AnswerSeqSearchInfo(pydantic.BaseModel):
     count: int = 0
 
 
+class AnswerSettingGroupMetadata(pydantic.BaseModel):
+    tag: str
+    name: str
+    emodzi: typing.Optional[str | None] = None
+    custom_emodzi_id: typing.Optional[str | None] = None
+    description: typing.Optional[str | None] = None
+    parametrs: list["SettingParametrMetadata"]
+
+
+class AnswerSettingGroups(pydantic.BaseModel):
+    groups: list["SettingGroupMetadata"]
+
+
+class AnswerSettingTypeMetadata(pydantic.BaseModel):
+    type_: str = pydantic.Field(alias="type")
+    type_info: "SettingTypeMetadata"
+    groups: dict[str, typing.Any]
+    parametrs: dict[str, typing.Any]
+
+    model_config = pydantic.ConfigDict(populate_by_name=True)
+
+
+class AnswerSettingTypes(pydantic.BaseModel):
+    types: list[str]
+    type_info: dict[str, typing.Any]
+
+
+class AnswerSettingsMetadata(pydantic.BaseModel):
+    groups: dict[str, typing.Any]
+    types: dict[str, typing.Any]
+    type_info: dict[str, typing.Any]
+
+
 class AnswerStudyMethodAction(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     beyonder: typing.Optional[typing.Union["BeyonderInfo", None]] = None
     points: typing.Optional[typing.Union["Points", None]] = None
     for_buttons: typing.Optional[typing.Union["ForButtons", None]] = None
@@ -425,6 +504,7 @@ class AnswerStudyMethodAction(pydantic.BaseModel):
 class AnswerTimeInfo(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     beyonder: typing.Optional[typing.Union["BeyonderInfo", None]] = None
     points: typing.Optional[typing.Union["Points", None]] = None
     for_buttons: typing.Optional[typing.Union["ForButtons", None]] = None
@@ -441,6 +521,7 @@ class AnswerTimeRedact(pydantic.BaseModel):
     operator: str
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
 
 
 class AnswerTimeReplace(pydantic.BaseModel):
@@ -448,6 +529,7 @@ class AnswerTimeReplace(pydantic.BaseModel):
     new_time: str
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
 
 
 class AnswerUserBody(pydantic.BaseModel):
@@ -463,18 +545,21 @@ class AnswerUserBody(pydantic.BaseModel):
 class AnswerUserQuestionStatistics(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     statistics: "UserQuestionStatistics"
 
 
 class AnswerUserSetting(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     settings: "OrganSettingValidate"
 
 
 class AnswerUserSettingValues(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     values: dict[str, typing.Any]
 
 
@@ -499,6 +584,18 @@ class BeyonderInfo(pydantic.BaseModel):
     seq_name: str | None
     emodzi: str | None
     custom_emodzi_id: str | None
+
+
+class ChatSettingDefault(pydantic.BaseModel):
+    parametr: str | None = None
+    group: str | None = None
+    is_all: bool = False
+
+
+class ChatSettingValues(pydantic.BaseModel):
+    redact_setting: typing.Literal['owner', 'admin', 'member'] = 'admin'
+    auto_delete_messages: bool = False
+    message_ttl_minutes: int | None = pydantic.Field(default=None, ge=0, le=1440)
 
 
 class ForButtons(pydantic.BaseModel):
@@ -618,6 +715,26 @@ class PromoCodeReward(pydantic.BaseModel):
 class QueryBody(pydantic.BaseModel):
     user_id: int
     is_admin: bool = False
+
+
+class QueryChatSetting(pydantic.BaseModel):
+    parametrs: dict[str, typing.Any]
+
+
+class QueryChatSettingDefault(pydantic.BaseModel):
+    to_default: "ChatSettingDefault"
+
+
+class QueryChatUpdate(pydantic.BaseModel):
+    telegram: "TelegramChatBody"
+    owner_id: int | None = pydantic.Field(default=None, gt=0, le=2_147_483_647)
+
+    @pydantic.model_serializer(mode="wrap")
+    def serialize(self, handler: pydantic.SerializerFunctionWrapHandler):
+        data = handler(self)
+        if "owner_id" not in self.model_fields_set:
+            data.pop("owner_id", None)
+        return data
 
 
 class QueryItemChange(pydantic.BaseModel):
@@ -809,6 +926,14 @@ class SettingDependency(pydantic.BaseModel):
     description: typing.Optional[str | None] = None
 
 
+class SettingGroupMetadata(pydantic.BaseModel):
+    tag: str
+    name: str
+    emodzi: typing.Optional[str | None] = None
+    custom_emodzi_id: typing.Optional[str | None] = None
+    description: typing.Optional[str | None] = None
+
+
 class SettingGroupValidate(pydantic.BaseModel):
     tag: str
     name: str
@@ -911,10 +1036,26 @@ class SettingSubparameterValidate(pydantic.BaseModel):
     model_config = pydantic.ConfigDict(populate_by_name=True)
 
 
+class SettingTypeMetadata(pydantic.BaseModel):
+    name: str
+    description: str
+    emodzi: str
+    custom_emodzi_id: typing.Optional[str | None] = None
+
+
 class TelegramBody(pydantic.BaseModel):
     tg_id: int
     username: typing.Optional[str | None] = None
     fullname: typing.Optional[str | None] = None
+
+
+class TelegramChatBody(pydantic.BaseModel):
+    tg_id: int = pydantic.Field(ge=-(2**63), le=2**63 - 1)
+    username: typing.Optional[str | None] = None
+    fullname: str
+    type_: str = pydantic.Field(alias="type")
+
+    model_config = pydantic.ConfigDict(populate_by_name=True, serialize_by_alias=True)
 
 
 class TimeRedact(pydantic.BaseModel):
@@ -966,6 +1107,7 @@ class ValidationError(pydantic.BaseModel):
 class AppValidateApiNewspaperAnswerredactrank(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     news_paper: "NewsPaperInfo"
     new_rank: int
     old_rank: int
@@ -974,21 +1116,400 @@ class AppValidateApiNewspaperAnswerredactrank(pydantic.BaseModel):
 class AppValidateApiOrganAnswerredactrank(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
+    chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     new_rank: int
     old_rank: int
 
 
+class SettingsMetadataHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class SettingTypesHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class SettingGroupsHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class SettingTypeMetadataHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class SettingNameHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class SettingGroupMetadataHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class GetInfoHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class UserNewHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class UserTelegramHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class UserSearchHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class UserListHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class UserDeleteHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class ChatUpdateHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class ChatTelegramHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class ChatDeleteHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class ChatSettingsHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class ChatSettingsValuesHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class ChatSettingsRedactHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class ChatSettingsDefaultHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class UserSettingsHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class UserSettingsValuesHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class UserSettingsRedactHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class UserSettingsDefaultHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class ActivityPointsHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class ActivityPointsCountHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class ActivityPointsLimitHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class ActivityPointsLimitResetHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class ActivityPointsLimitResetGlobalHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class BeyonderInfoHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class BeyonderDrinkHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class BeyonderUpseqHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class BeyonderDowseqHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class BeyonderSistemInfoHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class BeyonderTimeInfoHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class BeyonderTimeReplaceHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class BeyonderTimeRedactHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class BeyonderKillHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class BeyonderStudyMethodActionHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class BeyonderListHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class OrganMemberHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class OrganSearchHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class OrganInfoHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class OrganInfoMembersHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class OrganInfoDescriptionHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class OrganListHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class OrganTopMembersHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class OrganTopDaysHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class OrganLoginHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class OrganExitHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class OrganCreateHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
 class ResponseOrganDeleteOrganDeletePatch(pydantic.BaseModel):
     pass
+
+class OrganDeleteHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class OrganSettingsHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class OrganSettingsValuesHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class OrganSettingsRedactHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class OrganSettingsDefaultHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class OrganCaptureHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class OrganUprankHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class OrganDownrankHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class OrganKickHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class OrganTitulRedactHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class OrganTitulDeleteHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class OrganGiveHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class QuestionCreateHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class QuestionUpdateHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class ResponseQuestionDeletePlayerQuestionDeletePatch(pydantic.BaseModel):
     pass
 
+class QuestionDeleteHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class QuestionAnswerHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class QuestionAnswerIncorrectHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class QuestionSearchHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class QuestionListHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class QuestionRandomHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class QuestionMyHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class QuestionStatisticsHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class QuestionUserStatisticsHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class QuestionLimitHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class ItemGiveHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class ItemTakeHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class ItemTransferHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class ItemInventoryHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class ItemListHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class ItemInfoHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class ItemInventoryInfoHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class PromocodeExistsHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class PromocodeCreateHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class PromocodeListHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class PromocodeInfoHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class PromocodeSettingsRedactHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class PromocodeActivateHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class NewsPaperSearchHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class NewsPaperAllHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class NewsPaperListHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class NewsPaperListWhereEditorHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class NewsPaperForSubscribeHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class NewsPaperInfoHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class NewsPaperInfoDescriptionHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class NewsPaperReadersHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class NewsPaperReaderHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class NewsPaperCreateHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
 class ResponseNewsPaperDeleteNewspaperDeletePatch(pydantic.BaseModel):
     pass
 
+class NewsPaperDeleteHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class NewsPaperSubscribeHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class NewsPaperUnsubscribeHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class NewsPaperNotifyHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class NewsPaperMakeEditorHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class NewsPaperFireEditorHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class NewsPaperCaptureHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class NewsPaperGiveHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class NewsPaperSettingsHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class NewsPaperSettingsValuesHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class NewsPaperSettingsRedactHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class NewsPaperSettingsDefaultHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class SearchSeqHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class GetSeqsHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class GetSeqHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class SearchPathHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class GetPathsHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class GetPathHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class GetSeqByPathIdHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class GetSeqsByPathIdHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class SearchGaHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class GetGasHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class GetGaHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class GetPathByGaIdHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class GetGroupsHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class GetGroupHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class StatsAllHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
 class LogsFileGet200Response(pydantic.BaseModel):
     pass
+
+class LogsFileGetHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class LogsFileNamesHeaders(pydantic.BaseModel):
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 def get_subclasses_from_same_file() -> list[typing.Type[pydantic.BaseModel]]:
     """

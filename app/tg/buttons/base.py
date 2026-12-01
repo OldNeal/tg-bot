@@ -17,7 +17,7 @@ class BotIKB:
     def setting_groups(self, groups, group_tag: str | None, callback_factory, reset_callback=None):
         if reset_callback is not None:
             self.builder.row(InlineKeyboardButton(
-                text='🔩 Сбросить группу',
+                text='🔩 Сбросить группу параметров',
                 callback_data=reset_callback.pack(),
             ))
         buttons = []

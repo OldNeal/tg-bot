@@ -1,5 +1,6 @@
 from telegram_click_aio.decorator import command
 from aiogram import F, Router, flags
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command, CommandStart
 from aiogram.types import CallbackQuery, Message
 
@@ -19,6 +20,7 @@ from app.tg.callback.question import (
     QuestionPageCall,
     QuestionQuizAnswerCall,
     QuestionSelectCall,
+    PendingQuestionsPageCall,
     PendingQuestionsRefreshCall,
 )
 from app.tg.deep.base import QuestionDeep
@@ -85,13 +87,23 @@ async def pending_questions_command(message: Message, service: QuestionService):
 
 
 @question_router.callback_query(PendingQuestionsRefreshCall.filter())
+@question_router.callback_query(PendingQuestionsPageCall.filter())
 async def pending_questions_refresh_call(
     callback: CallbackQuery,
     callback_data: PendingQuestionsRefreshCall,
     service: QuestionService,
 ):
-    await service.pending_questions(callback_data.operation)
-    await callback.answer('Список обновлён')
+    has_page = isinstance(callback_data, PendingQuestionsPageCall)
+    page = callback_data.page if has_page else 0
+    try:
+        await service.pending_questions(callback_data.operation, page)
+    except TelegramBadRequest as error:
+        if 'message is not modified' not in error.message:
+            raise
+    if not has_page or callback_data.refresh:
+        await callback.answer('Список обновлён')
+    else:
+        await callback.answer()
 
 
 @question_router.callback_query(QuestionMineCall.filter())

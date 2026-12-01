@@ -6,6 +6,7 @@ from app.tg.deep.base import QuestionDeep
 from app.tg.callback.question import (
     QuestionCreateCall,
     QuestionModerationCall,
+    PendingQuestionsPageCall,
     PendingQuestionsRefreshCall,
     QuestionMenuCall,
     QuestionMineCall,
@@ -25,7 +26,7 @@ from app.validate.core import Question, QuestionAnswer
 
 
 class QuestionIKB(BotIKB):
-    def pending_questions_refresh(self, operation: str = ''):
+    def pending_questions_refresh(self, operation: str = '', page: int = 0, page_count: int = 1):
         for value, label in (('create', '➕ Создания'), ('update', '✏️ Изменения')):
             self.builder.button(
                 text=label,
@@ -34,9 +35,23 @@ class QuestionIKB(BotIKB):
         if operation:
             self.builder.button(
                 text='🔄 Обновить список',
-                callback_data=PendingQuestionsRefreshCall(tg_id=self.tg_id, operation=operation),
+                callback_data=PendingQuestionsPageCall(
+                    tg_id=self.tg_id, operation=operation, page=page, refresh=True,
+                ),
             )
-        return self.builder.adjust(2, 1).as_markup()
+        self.builder.adjust(2, 1)
+        navigation = []
+        for label, target in (('⬅️ Назад', page - 1), ('➡️ Вперёд', page + 1)):
+            if 0 <= target < page_count:
+                navigation.append(InlineKeyboardButton(
+                    text=label,
+                    callback_data=PendingQuestionsPageCall(
+                        tg_id=self.tg_id, operation=operation, page=target,
+                    ).pack(),
+                ))
+        if navigation:
+            self.builder.row(*navigation)
+        return self.builder.as_markup()
 
     def menu(self):
         self.builder.button(

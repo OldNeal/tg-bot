@@ -70,5 +70,10 @@ class PendingQuestionsRefreshCall(BaseCall, prefix='pending_questions_refresh'):
     operation: str = ''
 
 
+class PendingQuestionsPageCall(PendingQuestionsRefreshCall, prefix='pending_questions_page'):
+    page: int
+    refresh: bool = False
+
+
 class QuestionPageCall(PageCall, prefix='question_page'):
     pass

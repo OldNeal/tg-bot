@@ -49,10 +49,15 @@ class FSMUtils:
         return await self._state.set_data({self.prefix + k: v for k, v in data.items() if not v is None})
 
     async def remove_value(self, key: str):
-        data = await self.get_data()
-        state_keys = data.get('state_keys', [])
-        data['state_keys'] = [k for k in state_keys if key not in k]
-        return await self.set_data({k: v for k, v in data.items() if key != k})
+        data = await self._state.get_data()
+        full_key = self.prefix + key
+        data.pop(full_key, None)
+        state_keys_key = self.prefix + 'state_keys'
+        if state_keys_key in data:
+            data[state_keys_key] = [
+                saved_key for saved_key in data[state_keys_key] if saved_key != full_key
+            ]
+        return await self._state.set_data(data)
 
     async def save_message(self, chat_id: int, message_id: int):
         return await self.update_data(chat_id=chat_id, message_id=message_id)
@@ -102,3 +107,7 @@ class ItemFSM(FSMUtils):
 
 class PromoCodeFSM(FSMUtils):
     prefixs = ['promocode']
+
+
+class ChatFSM(FSMUtils):
+    prefixs = ['chat_settings']

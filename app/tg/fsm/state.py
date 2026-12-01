@@ -48,3 +48,8 @@ class PromoCodeState(StatesGroup):
     confirm = State()
     items = State()
     quantity = State()
+
+
+class ChatState(StatesGroup):
+    settings = State()
+    setting_text = State()

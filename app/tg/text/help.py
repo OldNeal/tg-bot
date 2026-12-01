@@ -1,5 +1,6 @@
+from app.core.schemas import SettingGroupMetadata, SettingParametrMetadata, SettingTypeMetadata
 from config import cmds, private_admin_cmds, private_cmds
-from app.tg.text.base import Templates, BaseText
+from app.tg.text.base import BaseText
 from app.validate.core import AnswerBeyonderSistemInfo
 from app.tg.text.emodzi import Emodzi
 
@@ -21,6 +22,67 @@ class HelpText(BaseText):
     @classmethod
     def main(self):
         return '📚 Меню справки'
+
+    @classmethod
+    def settings_help(
+        cls,
+        type_info: SettingTypeMetadata | None,
+        group: SettingGroupMetadata | None,
+        parameters: list[SettingParametrMetadata],
+    ) -> str:
+        sections = ['⚙️ Параметры настроек']
+        if type_info:
+            title = cls.html(f'{type_info.emodzi} {type_info.name}').escape().bold()
+            sections.append(f'{title}\n{cls.html(type_info.description).escape()}')
+        if group:
+            title = cls.html(f'{group.emodzi or "⚙️"} {group.name}').escape().bold()
+            sections.append(f'{title}\n{cls.html(group.description).escape()}' if group.description else title)
+        sections.extend(cls.setting_parameter(parameter) for parameter in parameters)
+        if not parameters:
+            sections.append('Нет параметров для отображения.')
+        return '\n\n'.join(sections)
+
+    @classmethod
+    def setting_parameter(cls, parameter: SettingParametrMetadata) -> str:
+        title = ' '.join(filter(None, (parameter.emodzi, parameter.name)))
+        tag = cls.html(parameter.tag).escape().code()
+        lines = [f'{cls.html(title).escape().bold()} ({tag})']
+        if parameter.description:
+            lines.append(cls.html(parameter.description).escape())
+        if not parameter.is_redact:
+            lines.append('Только для просмотра.')
+        choices = parameter.choises or {}
+        values = parameter.allowed_values or choices
+        if values:
+            options = []
+            for value in values:
+                code = cls.html(str(value)).escape().code()
+                label = choices.get(str(value))
+                options.append(f'{code} ({cls.html(str(label)).escape()})' if label else code)
+            lines.append('Допустимые значения — ' + ', '.join(options))
+        constraints = (
+            ('Тип значения', parameter.value_type),
+            ('Минимум', parameter.min_value),
+            ('Максимум', parameter.max_value),
+            ('Минимальная длина', parameter.min_length),
+            ('Максимальная длина', parameter.max_length),
+            ('Минимальный ключ', parameter.key_min_value),
+            ('Максимальный ключ', parameter.key_max_value),
+            ('Шаблон', parameter.pattern),
+        )
+        lines.extend(
+            f'{label} — {cls.html(str(value)).escape().code()}'
+            for label, value in constraints if value is not None
+        )
+        for dependency in parameter.depends_on or []:
+            condition = dependency.description or f'{dependency.tag} {dependency.operator} {dependency.value}'
+            lines.append(f'Условие — {cls.html(condition).escape()}')
+        for subparameter in parameter.subparameters or []:
+            if not subparameter.is_hidden:
+                label = cls.html(subparameter.name).escape()
+                description = f' — {cls.html(subparameter.description).escape()}' if subparameter.description else ''
+                lines.append(f'• {label}{description}')
+        return '\n'.join(lines)
 
     @classmethod
     def beyonder_sistem(self, data: AnswerBeyonderSistemInfo):

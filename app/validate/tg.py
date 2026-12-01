@@ -12,14 +12,16 @@ class AnswerBody(BaseValidate):
     edit_message: bool | None = None
     is_ephemeral: bool = False
     is_replace_callback_query_message: bool | None = None
+    delete_after: int | None = None
     is_send_to_private: bool = False    
 
 class Answer(AnswerBody):
     chat_tg_id: int
-    user_tg_id: int
-    message_id: int
+    user_tg_id: int | None = None
+    message_id: int | None = None
     message_thread_id: int | None = None
     callback_id: str | None = None
+    auto_delete: bool = True
 
     @property
     def send_tg_id(self):
@@ -33,4 +35,3 @@ class Answer(AnswerBody):
                 callback_query_id=self.callback_id,
                 replace_callback_query_message=self.is_replace_callback_query_message
             )
-        

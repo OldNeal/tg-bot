@@ -1,5 +1,6 @@
 from aiogram.enums import ChatType
 
+from app.core.schemas import SettingGroupMetadata, SettingParametrMetadata, SettingTypeMetadata
 from app.service.base import BaseService, AnswerBody
 from app.logic.main import MainLogic
 from app.tg.text.help import HelpText
@@ -39,5 +40,39 @@ class HelpService(BaseService):
                 text=self.text.beyonder_sistem(data),
                 data=data,
                 reply_markup=self.IKB.beyonder_sistem(),
+            )
+        ])
+
+    async def settings_help(self, setting_type: str | None = None, group_tag: str | None = None):
+        data = await self.logic.settings_metadata()
+        types = {
+            tag: SettingTypeMetadata.model_validate(data.type_info[tag])
+            for tag in data.types
+        }
+        if setting_type not in types:
+            setting_type = next(iter(types), None)
+
+        parameters = [
+            SettingParametrMetadata.model_validate(parameter)
+            for parameter in data.types.get(setting_type, {}).values()
+            if not parameter['is_hidden']
+        ]
+        used_groups = {parameter.group for parameter in parameters}
+        groups = {
+            tag: SettingGroupMetadata.model_validate(group)
+            for tag, group in data.groups.items()
+            if tag in used_groups
+        }
+        if group_tag not in groups:
+            group_tag = next(iter(groups), None)
+
+        return await self.answer([
+            AnswerBody(
+                text=self.text.settings_help(
+                    types.get(setting_type),
+                    groups.get(group_tag),
+                    [parameter for parameter in parameters if parameter.group == group_tag],
+                ),
+                reply_markup=self.IKB.settings_help(types, groups, setting_type, group_tag),
             )
         ])

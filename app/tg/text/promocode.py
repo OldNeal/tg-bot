@@ -62,12 +62,7 @@ class PromoCodeText(BaseText):
     def duration(cls, seconds):
         if not seconds:
             return cls.html('без интервала')
-        parts = []
-        for size, unit in ((86400, 'д'), (3600, 'ч'), (60, 'мин'), (1, 'сек')):
-            count, seconds = divmod(seconds, size)
-            if count:
-                parts.append(f'{count} {unit}')
-        return cls.html.separator(sep=' ').join(parts)
+        return cls.format_duration(seconds)
 
     @classmethod
     def confirmation(cls, values, rewards):

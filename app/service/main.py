@@ -1,3 +1,4 @@
+from aiogram.enums import ChatType
 from aiogram.filters import CommandObject
 import json5
 
@@ -28,7 +29,9 @@ class MainService(BaseService):
         return await self.answer([
             AnswerBody(
                 text=self.text.menu(),
-                reply_markup=self.IKB.menu(),
+                reply_markup=self.IKB.menu(
+                    show_chat=self.chat.type in (ChatType.GROUP, ChatType.SUPERGROUP),
+                ),
             )
         ])
 

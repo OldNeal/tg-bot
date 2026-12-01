@@ -3,6 +3,9 @@ from app.logic.utils import class_decor
 
 @class_decor
 class MainLogic(BaseLogic):
+    async def settings_metadata(self):
+        return await self.client.settings_metadata()
+
     async def user_settings(self):
         return await self.client.user_settings(await self.body)
 

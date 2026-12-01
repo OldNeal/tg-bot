@@ -45,6 +45,7 @@ class Settings:
     redis_host = os.getenv('redis_host', 'localhost')   
     redis_port = int(os.getenv('redis_port', 6379))
     redis_password = os.getenv('redis_password')
+    telegram_group_message_ttl = int(os.getenv('telegram_group_message_ttl', '300'))
 
     telegram_notifications_enabled = os.getenv('telegram_notifications_enabled', 'true').strip().lower() in {'t', 'true', '1'}
     telegram_notify_activity_points = os.getenv('telegram_notify_activity_points', 'true').strip().lower() in {'t', 'true', '1'}
@@ -143,6 +144,7 @@ cmds = {
     
     'user':'👤 Карточка аккаунта',
     'users':'👥 Список пользователей',
+    'chat': '💬 Карточка текущего чата',
     'promo': '🎁 Активировать промокод',
     
     'items':'📦 Список предметов',

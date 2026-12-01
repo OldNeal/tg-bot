@@ -3,6 +3,8 @@ import random
 from app.validate.core import AnswerUserBody
 from app.tg.text.utils import TextHTML
 
+_DURATION_UNITS = ((86400, 'д'), (3600, 'ч'), (60, 'мин'), (1, 'сек'))
+
 class Templates:
     directory_path = './app/tg/text/templates'
 
@@ -25,6 +27,30 @@ class Templates:
 
 class BaseText:
     html = TextHTML
+
+    @classmethod
+    def format_duration(cls, seconds: int) -> TextHTML:
+        parts = []
+        for size, unit in _DURATION_UNITS:
+            count, seconds = divmod(seconds, size)
+            if count:
+                parts.append(f'{count} {unit}')
+        return cls.html(' '.join(parts) or '0 сек')
+
+    @classmethod
+    def duration_info(cls, seconds: int) -> TextHTML:
+        title = cls.html('⏳ Длительность').bold() + ' ' + cls.format_duration(seconds)
+        lines = [cls.html('Всего в каждой единице').bold()]
+        for size, unit in _DURATION_UNITS:
+            total = cls.html.float_format(seconds / size, decimals=6).replace('.', ',')
+            approximate = '≈ ' if (seconds * 1_000_000) % size else ''
+            lines.append(f'{approximate}{total} {unit}')
+        return cls.html.joined([title, cls.html.joined(lines).blockquote()])
+
+    @classmethod
+    def duration_error(cls, reason: str) -> TextHTML:
+        example = cls.html('/duration 2d3h7s').code()
+        return cls.html.joined([f'❌ {cls.html(reason).escape()}', f'💡 Пример команды {example}'])
 
     @classmethod
     def answer_user_name(cls, user: AnswerUserBody) -> str:

@@ -1,11 +1,19 @@
 import asyncio, functools
 from datetime import datetime
+from time import time
 from typing import TypeVar
+from aiogram import Bot
+from aiogram.enums import ChatType
 from aiogram.fsm.context import FSMContext
-from aiogram.types import Message, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, InputRichMessage, User, Chat
+from aiogram.types import Message, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, InputRichMessage, ReplyParameters, User, Chat
 from aiogram.filters import CommandStart, Command, CommandObject
+from clientele.api.exceptions import APIException
+from httpx2 import HTTPError
+from pydantic import ValidationError
+from redis.exceptions import RedisError
 
 from config import settings, bot
+from app.exception.base import CoreError
 from app.tg.buttons.base import BotIKB
 from app.tg.fsm.utils import FSMUtils
 from app.tg.text.base import BaseText
@@ -58,9 +66,8 @@ class BaseService:
         self.IKB = self.ikb_class(self.tg_id)
         self.text = self.text_class
         self.logic = self.logic_class(
-            tg_id=self.tg_id,
-            username=self.user.username,
-            fullname=self.user.full_name,
+            user=self.user,
+            chat=self.chat,
             **self.logic_kwargs
         )
 
@@ -70,7 +77,7 @@ class BaseService:
 
     @property
     def logic_kwargs(self):
-        return {'is_admin':self.is_admin, 'request_id':self.kwargs.get('request_id'), 'chat_id':self.chat.id, 'purpose_tg_id':self.purpose_tg_id} | self.add_logic_kwargs
+        return {'is_admin':self.is_admin, 'request_id':self.kwargs.get('request_id'), 'purpose_tg_id':self.purpose_tg_id} | self.add_logic_kwargs
 
     @property
     def purpose(self):
@@ -97,25 +104,77 @@ class BaseService:
     def tg_id_in_admins(self):
         return self.tg_id in self.settings.admins
 
-    async def text_boardcast(self, answer_body_list: list[Answer], delay: int = 20):
-        k = 0
+    @classmethod
+    async def group_message_ttl(cls, chat: Chat) -> int | None:
+        try:
+            chat_settings = (await BaseLogic.fetch_chat(chat.id, chat=chat)).settings
+        except (CoreError, HTTPError, APIException, ValidationError) as error:
+            cls.botlog.logger.warning(
+                'Не удалось прочитать настройки автоудаления чата',
+                chat_id=chat.id,
+                error=str(error),
+            )
+            return None
+
+        minutes = chat_settings.message_ttl_minutes
+        if not chat_settings.auto_delete_messages or minutes == 0:
+            return None
+        return settings.telegram_group_message_ttl if minutes is None else minutes * 60
+
+    @classmethod
+    async def text_broadcast(cls, answer_body_list: list[Answer], delay: int = 20, *, bot: Bot = bot):
         results: list[Message] = []
-        for body in answer_body_list:
-            k += 1
-            if body.is_reply_answer:
-                msg = await self.bot.send_message(text=body.text, reply_markup=body.reply_markup, reply_to_message_id=body.message_id, chat_id=body.send_tg_id, message_thread_id=body.message_thread_id, ephemeral_message_parameters=body.ephemeral_message_parameters)
-            if body.reply_message_id:
-                msg = await self.bot.send_message(text=body.text, reply_markup=body.reply_markup, reply_to_message_id=body.reply_message_id, chat_id=body.send_tg_id, message_thread_id=body.message_thread_id, ephemeral_message_parameters=body.ephemeral_message_parameters)
-            elif body.is_rich_text and body.edit_message:
-                msg = await self.bot.edit_message_text(rich_message=InputRichMessage(html=body.text), reply_markup=body.reply_markup, chat_id=body.send_tg_id, message_id=body.message_id)
-            elif body.is_rich_text:
-                msg = await self.bot.send_rich_message(rich_message=InputRichMessage(html=body.text), reply_markup=body.reply_markup, chat_id=body.send_tg_id, message_thread_id=body.message_thread_id, ephemeral_message_parameters=body.ephemeral_message_parameters)
-            elif body.edit_message:
-                msg = await self.bot.edit_message_text(text=body.text, reply_markup=body.reply_markup, chat_id=body.send_tg_id, message_id=body.message_id)
+        chat_ttls: dict[int, int | None] = {}
+        for index, body in enumerate(answer_body_list, start=1):
+            reply_id = body.reply_message_id
+            if body.is_reply_answer and reply_id is None:
+                reply_id = body.message_id
+            content = {'rich_message': InputRichMessage(html=body.text)} if body.is_rich_text else {'text': body.text}
+            if body.edit_message and reply_id is None and not body.is_send_to_private:
+                msg = await bot.edit_message_text(
+                    chat_id=body.send_tg_id,
+                    message_id=body.message_id,
+                    reply_markup=body.reply_markup,
+                    **content,
+                )
             else:
-                msg = await self.bot.send_message(text=body.text, reply_markup=body.reply_markup, chat_id=body.send_tg_id, message_thread_id=body.message_thread_id, ephemeral_message_parameters=body.ephemeral_message_parameters)
+                send = bot.send_rich_message if body.is_rich_text else bot.send_message
+                ephemeral = body.ephemeral_message_parameters
+                msg = await send(
+                    chat_id=body.send_tg_id,
+                    message_thread_id=None if body.is_send_to_private else body.message_thread_id,
+                    reply_parameters=(
+                        ReplyParameters(message_id=reply_id)
+                        if reply_id is not None and not body.is_send_to_private else None
+                    ),
+                    reply_markup=body.reply_markup,
+                    ephemeral_message_parameters=ephemeral,
+                    **content,
+                )
+                if body.auto_delete and msg.chat.type in (ChatType.GROUP, ChatType.SUPERGROUP):
+                    message_id = msg.ephemeral_message_id if ephemeral else msg.message_id
+                    if message_id and msg.chat.id not in chat_ttls:
+                        chat_ttls[msg.chat.id] = await cls.group_message_ttl(msg.chat)
+                    chat_ttl = chat_ttls.get(msg.chat.id)
+                    if message_id and chat_ttl is not None:
+                        ttl = chat_ttl if body.delete_after is None else body.delete_after
+                        try:
+                            await cls.store.group_message.schedule(
+                                bot.id,
+                                msg.chat.id,
+                                message_id,
+                                time() + ttl,
+                                ephemeral.receiver_user_id if ephemeral else None,
+                                ttl=ttl,
+                            )
+                        except RedisError:
+                            cls.botlog.logger.exception(
+                                'Не удалось запланировать удаление сообщения',
+                                chat_id=msg.chat.id,
+                                message_id=message_id,
+                            )
             results.append(msg)
-            if k%delay == 0:
+            if index % delay == 0:
                 await asyncio.sleep(2)
         return results
 
@@ -123,12 +182,12 @@ class BaseService:
         return [tuple(datas[i:i+value_in_page]) for i in range(0, len(datas), value_in_page)] if datas else []
 
     async def answer(self, answer_body_list: list[AnswerBody]):
-        return await self.text_boardcast([
+        return await self.text_broadcast([
             Answer(
                 chat_tg_id=self.chat.id,
                 user_tg_id=self.tg_id,
                 message_id=self.message.message_id,
-                edit_message=self.to_edit_message if body.edit_message is None else None,
+                edit_message=self.to_edit_message if body.edit_message is None else body.edit_message,
                 message_thread_id=self.message.message_thread_id,
                 callback_id=self.callback.id if self.callback else None,
 
@@ -138,10 +197,11 @@ class BaseService:
                 is_reply_answer=body.is_reply_answer,
                 reply_message_id=body.reply_message_id,
                 is_ephemeral=body.is_ephemeral,
+                delete_after=body.delete_after,
                 is_replace_callback_query_message=body.is_replace_callback_query_message,
                 is_send_to_private=body.is_send_to_private
                 ) for body in answer_body_list
-                ])
+                ], bot=self.bot)
 
     async def delete_callback_message(self):
         return await self.callback.message.delete()

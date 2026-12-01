@@ -26,6 +26,7 @@ from app.exception.question import (
 from app.validate.core import QueryQuestionCreate, QueryQuestionUpdate, QuestionCreate, QuestionUpdate, QuestionAnswerUpdate
 
 ANSWER_QUESTION_TIME_LIMIT_MIN = 1
+PENDING_QUESTIONS_PAGE_SIZE = 10
 
 class QuestionService(BaseService):
     logic_class: type[QuestionLogic] = QuestionLogic
@@ -76,7 +77,7 @@ class QuestionService(BaseService):
     def question_moderation_topic_id(self):
         return self.settings.question_create_topic_id
 
-    async def pending_questions(self, operation: str = ''):
+    async def pending_questions(self, operation: str = '', page: int = 0):
         await self.require_moderator()
         if not operation:
             topic_id = self.message.message_thread_id
@@ -96,10 +97,22 @@ class QuestionService(BaseService):
             self.settings.question_moderation_chat_id,
             (namespace,),
         )
+        total = len(payloads)
+        page_count = max(1, (total + PENDING_QUESTIONS_PAGE_SIZE - 1) // PENDING_QUESTIONS_PAGE_SIZE)
+        page = min(max(page, 0), page_count - 1)
+        start = page * PENDING_QUESTIONS_PAGE_SIZE
         return await self.answer([
             AnswerBody(
-                text=self.text.pending_questions(payloads, self.settings.question_moderation_chat_id, operation),
-                reply_markup=self.IKB.new.pending_questions_refresh(operation)
+                text=self.text.pending_questions(
+                    payloads[start:start + PENDING_QUESTIONS_PAGE_SIZE],
+                    self.settings.question_moderation_chat_id,
+                    operation,
+                    total=total,
+                    start=start,
+                    page=page,
+                    page_count=page_count,
+                ),
+                reply_markup=self.IKB.new.pending_questions_refresh(operation, page, page_count),
             )
         ])
 
@@ -187,7 +200,7 @@ class QuestionService(BaseService):
     ):
         await self.logic.answer_incorrect(question_id)
         try:
-            return await self.text_boardcast([
+            return await self.text_broadcast([
                 Answer(
                     text=self.text.quiz_timeout(),
                     reply_markup=self.IKB.new.quiz_result(),
@@ -196,7 +209,7 @@ class QuestionService(BaseService):
                     message_id=message_id,
                     user_tg_id=tg_id,
                 )
-            ])
+            ], bot=self.bot)
         except Exception as e:
             self.botlog.logger.warning(e)
         finally:
@@ -773,16 +786,17 @@ class QuestionService(BaseService):
             message_thread_id = self.settings.question_create_topic_id
         else:
             message_thread_id = None
-        message = await self.bot.send_message(
-            chat_id=self.settings.question_moderation_chat_id,
+        [message] = await self.text_broadcast([Answer(
+            chat_tg_id=self.settings.question_moderation_chat_id,
             text=self.text.moderation_payload(payload),
             reply_markup=self.ikb_class(self.tg_id).moderation_request(
                 int(payload['author_tg_id']),
                 self.tg_id,
                 operation,
             ),
-            message_thread_id=message_thread_id
-        )
+            message_thread_id=message_thread_id,
+            auto_delete=False,
+        )], bot=self.bot)
         payload['moderation_message_id'] = message.message_id
         namespace = self.question_update_namespace if operation == 'update' else self.question_create_namespace
         await self.store.question.save_moderation(
@@ -838,11 +852,10 @@ class QuestionService(BaseService):
             )
             await self.fsm.set_state(QuestionState.moderation_edit)
             current_value = getattr(request.question, field)
-            prompt = await self.bot.send_message(
-                chat_id=self.chat.id,
-                reply_to_message_id=self.message.message_id,
+            [prompt] = await self.answer([AnswerBody(
+                is_reply_answer=True,
                 text=self.text.moderation_edit_prompt(field, current_value),
-            )
+            )])
             await self.fsm.save_message(chat_id=self.chat.id, message_id=prompt.message_id)
             await self.fsm.update_data(moderation_prompt_id=prompt.message_id)
             return prompt
@@ -853,11 +866,10 @@ class QuestionService(BaseService):
                 moderation_chat_id=self.chat.id,
             )
             await self.fsm.set_state(QuestionState.moderation_reason)
-            prompt = await self.bot.send_message(
-                chat_id=self.chat.id,
-                reply_to_message_id=self.message.message_id,
+            [prompt] = await self.answer([AnswerBody(
+                is_reply_answer=True,
                 text=self.text.moderation_reason_prompt(),
-            )
+            )])
             await self.fsm.save_message(chat_id=self.chat.id, message_id=prompt.message_id)
             await self.fsm.update_data(moderation_prompt_id=prompt.message_id)
             return prompt
@@ -893,10 +905,10 @@ class QuestionService(BaseService):
             payload['question_id'] = getattr(created.question, 'question_id', payload.get('question_id'))
             await self.update_moderation_message(payload)
             try:
-                await self.bot.send_message(
-                    chat_id=author_tg_id,
+                await self.text_broadcast([Answer(
+                    chat_tg_id=author_tg_id,
                     text=author_message,
-                )
+                )], bot=self.bot)
             except TelegramForbiddenError:
                 payload['author_notification_delivered'] = False
                 await self.update_moderation_message(payload)
@@ -989,10 +1001,10 @@ class QuestionService(BaseService):
         payload['moderation_message_id'] = int(message_id)
         await self.store.question.save_moderation(namespace, self.settings.question_moderation_chat_id, payload, self.settings.data_ttl)
         try:
-            await self.bot.send_message(
-                chat_id=int(payload['author_tg_id']),
+            await self.text_broadcast([Answer(
+                chat_tg_id=int(payload['author_tg_id']),
                 text=self.text.moderation_author_rejected(payload['request']['question']['body'], reason.strip()),
-            )
+            )], bot=self.bot)
         except TelegramForbiddenError:
             payload['author_notification_delivered'] = False
         await self.bot.edit_message_text(

@@ -16,14 +16,24 @@ class QuestionText(BaseText):
         return cls.html('❔ Необработанные вопросы').bold() + '\n\nВыберите список заявок: создания или изменения.'
 
     @classmethod
-    def pending_questions(cls, payloads: list[dict], moderation_chat_id: int, operation: str = 'create'):
+    def pending_questions(
+        cls, payloads: list[dict], moderation_chat_id: int, operation: str,
+        *, total: int, start: int, page: int, page_count: int,
+    ):
         lines = []
-        for index, payload in enumerate(payloads, start=1):
+        for index, payload in enumerate(payloads, start=start + 1):
             question = payload['request']['question']['body']
-            author_name = payload.get('author_name') or f'Пользователь'
-            lines.append(cls.html(f'{index}. {question}').escape().message_href(int(payload['moderation_message_id']), chat_id=moderation_chat_id))
+            if len(question) > 180:
+                question = question[:179] + '…'
+            lines.append(
+                cls.html(f'{index}. {question}').escape()
+                .message_href(int(payload['moderation_message_id']), chat_id=moderation_chat_id)
+            )
         title = '✏️ Изменения вопросов' if operation == 'update' else '➕ Создания вопросов'
-        return cls.html(f'{title} ({len(payloads)} шт.)').bold() + cls.html.separator(n=2).join(lines or ['Необработанных заявок нет.']).blockquote(expandable=True)
+        heading = cls.html(f'{title} ({total} шт.)').bold()
+        if page_count > 1:
+            heading += cls.html.separator() + f'Страница {page + 1} из {page_count}'
+        return heading + cls.html.separator(n=2).join(lines or ['Необработанных заявок нет.']).blockquote(expandable=True)
 
     @classmethod
     def menu(cls):

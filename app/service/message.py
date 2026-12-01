@@ -5,7 +5,9 @@ from config import bot, scheduler, settings
 from app.logging.base import botlog
 from app.redis.message import MessageStore
 from app.redis.store import store
+from app.service.base import BaseService
 from app.tg.text.message import MessageText
+from app.validate.tg import Answer
 
 
 class MessageSender:
@@ -76,7 +78,9 @@ class MessageSender:
                 if text is None:
                     botlog.logger.warning('Неизвестный тип Telegram-уведомления', key=key)
                     continue
-                await self.bot.send_message(chat_id=int(payload['tg_id']), text=text)
+                await BaseService.text_broadcast([
+                    Answer(chat_tg_id=int(payload['tg_id']), text=text),
+                ], bot=self.bot)
                 await self.store.delete_if_unchanged(key, payload)
             except Exception:
                 botlog.logger.exception('Не удалось отправить Telegram-уведомление', key=key)

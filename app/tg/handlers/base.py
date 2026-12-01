@@ -1,64 +1,82 @@
-from aiogram.types import InputRichMessage, Message, CallbackQuery, EphemeralMessageParameters
+from aiogram.types import InputRichMessage, Message, CallbackQuery
 from aiogram import Router
-from aiogram.filters import Command
+from aiogram.filters import Command, CommandObject
 from aiogram.fsm.context import FSMContext
 
 from config import settings, bot
+from app.exception.args import DurationFormatError
+from app.service.base import BaseService
+from app.tg.args.func import parse_positive_duration
 from app.tg.handlers.main import main_router
 from app.tg.handlers.help import help_router
+from app.tg.text.base import BaseText
 from app.tg.text.utils import TextHTML
 from app.tg.callback.base import CancelCall, MessageDeleteCall
 from app.tg.buttons.text import TextKeyboardMarkup, TextKeyboardButton
+from app.tg.middlewares import ServiceMiddleware
+from app.validate.tg import AnswerBody
 
 import asyncio
 
 base_router = Router()
-base_router.include_routers(main_router, help_router)
+command_router = Router()
+command_router.message.middleware(ServiceMiddleware(BaseService))
+base_router.include_routers(command_router, main_router, help_router)
 
-@base_router.message(Command('chat_id'))
-@base_router.message(Command('topic_id'))
-async def cmd(message: Message):
-    await message.answer(f'Chat id: {message.chat.id}')
+@command_router.message(Command('chat_id'))
+@command_router.message(Command('topic_id'))
+async def cmd(message: Message, service: BaseService):
+    answers = [AnswerBody(text=f'Chat id: {message.chat.id}')]
     if message.is_topic_message:
-        await message.answer(f'\nTopic id: {message.message_thread_id}')    
+        answers.append(AnswerBody(text=f'\nTopic id: {message.message_thread_id}'))
+    await service.answer(answers)
 
-@base_router.message(Command('cancel'))
-async def cmd(message: Message, state: FSMContext):
+
+@command_router.message(Command('duration'))
+async def duration_command(message: Message, command: CommandObject, service: BaseService):
+    try:
+        seconds = parse_positive_duration(command.args or '')
+    except DurationFormatError as error:
+        reason = error.args[0] if error.args else error.msg
+        text = BaseText.duration_error(reason)
+    else:
+        text = BaseText.duration_info(seconds)
+    await service.answer([AnswerBody(text=text)])
+
+
+@command_router.message(Command('cancel'))
+async def cmd(state: FSMContext, service: BaseService):
     await state.set_state()
-    await message.answer('✅ Отмена произошла успешно')
+    await service.answer([AnswerBody(text='✅ Отмена произошла успешно')])
 
-@base_router.message(Command('emodzi'))
-@base_router.message(Command('emoji'))
-async def cmd(message: Message):
+@command_router.message(Command('emodzi'))
+@command_router.message(Command('emoji'))
+async def cmd(message: Message, service: BaseService):
     text = []
     if message.entities:
         for entity in message.entities:
             if entity.type == "custom_emoji":
                 custom_emoji_id = entity.custom_emoji_id
                 text.append(f"ID эмодзи: {TextHTML(custom_emoji_id).code()}, эмодзи {TextHTML('🃏').custom_emoji(f'{custom_emoji_id}')}")
-        await message.answer('\n'.join(text))
+        await service.answer([AnswerBody(text='\n'.join(text))])
 
-@base_router.message(Command("shutdown"))
-async def cmd(message: Message):
+@command_router.message(Command("shutdown"))
+async def cmd(message: Message, service: BaseService):
     if message.from_user.id != settings.owner:
         return
     
-    await message.answer("🛑 Бот останавливается...")
+    await service.answer([AnswerBody(text='🛑 Бот останавливается...')])
     await bot.session.close()        
     asyncio.get_running_loop().stop()
 
-@base_router.message(Command('rich'))
-async def cmd(message: Message):
-    await message.answer_rich(InputRichMessage(html=TextHTML.example()))
+@command_router.message(Command('rich'))
+async def cmd(service: BaseService):
+    await service.answer([AnswerBody(text=TextHTML.example(), is_rich_text=True)])
 
-@base_router.message(Command('test'))
-async def cmd(message: Message):
-    await message.answer_rich(
-        InputRichMessage(
-            html=TextHTML('Кнопка') + TextKeyboardMarkup([TextKeyboardButton(text='Первая', url=settings.docs_url)]).as_makrup() + TextHTML('Текст после кнопки')
-            ),
-            ephemeral_message_parameters=EphemeralMessageParameters(receiver_user_id=message.from_user.id)
-        )
+@command_router.message(Command('test'))
+async def cmd(service: BaseService):
+    text = TextHTML('Кнопка') + TextKeyboardMarkup([TextKeyboardButton(text='Первая', url=settings.docs_url)]).as_makrup() + TextHTML('Текст после кнопки')
+    await service.answer([AnswerBody(text=text, is_rich_text=True, is_ephemeral=True)])
 
 @base_router.callback_query(CancelCall.filter())     
 async def call(

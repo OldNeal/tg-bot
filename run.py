@@ -8,6 +8,7 @@ from app.tg.middlewares import (BotLogMessageMiddleware,
                                 BotLogCallbackQueryMiddleware,
                                 ExceptionMessageMiddleware,
                                 ExceptionCallbackQueryMiddleware,
+                                GroupMessageInteractionMiddleware,
                                 UserUpdateMiddleware,
                                 ButtonUnavailableMiddleware,
                                 CommandUnavailableMiddleware)
@@ -15,6 +16,7 @@ from app.logic.base import BaseLogic as logic
 from app.logging.base import botlog
 from app.redis.store import store
 from app.service.message import message_sender
+from app.service.group_message import group_message_cleaner
 
 async def update_bot_info():
     try:
@@ -35,6 +37,9 @@ async def main():
         await logic.test_core_connect(True)
         await store.ping()
         if bot_info:
+            interaction_middleware = GroupMessageInteractionMiddleware()
+            dp.message.outer_middleware(interaction_middleware)
+            dp.callback_query.outer_middleware(interaction_middleware)
             dp.message.middleware(BotLogMessageMiddleware())
             dp.callback_query.middleware(BotLogCallbackQueryMiddleware())
             dp.message.middleware(UserUpdateMiddleware())
@@ -46,6 +51,7 @@ async def main():
             await Sentinel().setup(dp, sentinel_config, base_router)
             botlog.start()
             message_sender.start()
+            group_message_cleaner.start()
             if not scheduler.running:
                 scheduler.start()
             await bot.delete_webhook(drop_pending_updates=True)

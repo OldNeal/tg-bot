@@ -6,6 +6,7 @@ from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.fsm.context import FSMContext
 
 from app.service.main import MainService
+from app.validate.tg import AnswerBody
 from app.service.utils import DEFAULT_BOT_ERROR_HANDLER
 from app.tg.args import Optionals, Requireds
 from app.tg.middlewares import ServiceMiddleware
@@ -37,12 +38,14 @@ from app.tg.handlers.news_paper import news_paper_router
 from app.tg.handlers.question import question_router
 from app.tg.handlers.activity import activity_router
 from app.tg.handlers.items import items_router
+from app.tg.handlers.chat import chat_router
 from app.tg.handlers.promocode import promocode_router
 
 main_router = Router()
 main_router.message.middleware(ServiceMiddleware(MainService))
 main_router.callback_query.middleware(ServiceMiddleware(MainService))
 main_router.include_routers(
+    chat_router,
     beyonder_router,
     organ_router,
     wiki_router,
@@ -68,9 +71,6 @@ async def menu(message: Message, service: MainService):
     error_handler=DEFAULT_BOT_ERROR_HANDLER
 )
 async def user_settings_command(message: Message, service: MainService):
-    if message.chat.type != ChatType.PRIVATE:
-        await message.answer('⚙️ Отправьте /settings в личном чате с ботом.')
-        return
     await service.get_user_settings()
 
 

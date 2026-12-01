@@ -206,7 +206,7 @@ class OrganIKB(BotIKB):
             lambda tag: OrganSettingGroupCall(tag=tag, tg_id=self.tg_id),
             reset_callback=OrganSettingGroupDefaultCall(tag=selected.tag, tg_id=self.tg_id) if selected else None,
         )
-        self.builder.row(InlineKeyboardButton(text='🔩 Сбросить по умолчанию', callback_data=OrganSettingParametrDefaultCall(is_all=True, tg_id=self.tg_id).pack()))
+        self.builder.row(InlineKeyboardButton(text='🔩 Сбросить все настройки', callback_data=OrganSettingParametrDefaultCall(is_all=True, tg_id=self.tg_id).pack()))
         self.builder.row(InlineKeyboardButton(text='🧾 Редактировать через JSON', callback_data=OrganSettingModeCall(is_json=True, tg_id=self.tg_id).pack()))
         if is_back:
             self.builder.row(InlineKeyboardButton(text='↩️ Назад', callback_data=OrganInfoCall(purpose_tg_id=self.tg_id, tg_id=self.tg_id).pack()))
@@ -215,7 +215,7 @@ class OrganIKB(BotIKB):
     def settings_json(self, is_back: bool = False):
         self.builder.button(text='⚙️ Редактировать кнопками', callback_data=OrganSettingModeCall(is_json=False, tg_id=self.tg_id))
         self.builder.button(text='✏️ Изменить через JSON', callback_data=OrganSettingRedactCall(tg_id=self.tg_id))
-        self.builder.button(text='🔩 Сбросить по умолчанию', callback_data=OrganSettingParametrDefaultCall(is_all=True, tg_id=self.tg_id))
+        self.builder.button(text='🔩 Сбросить все настройки', callback_data=OrganSettingParametrDefaultCall(is_all=True, tg_id=self.tg_id))
         if is_back:
             self.builder.button(text='↩️ К организации', callback_data=OrganInfoCall(purpose_tg_id=self.tg_id, tg_id=self.tg_id))
         else:
