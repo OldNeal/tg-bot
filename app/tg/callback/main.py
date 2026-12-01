@@ -52,3 +52,7 @@ class MainUserSettingsGroupDefaultCall(MainUserSettingsGroupCall, prefix='user_g
 
 class MainUserSettingEditCall(MainCall, prefix='main_user_setting_edit'):
     tag: str
+
+
+class MainInfoByIdCall(MainCall, prefix='main_info_id'):
+    user_id: int

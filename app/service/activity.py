@@ -59,8 +59,7 @@ class ActivityService(BaseService):
     async def activity_reset(self, purpose_tg_id: int | None = None):
         if not self.is_admin:
             raise PermissionError()
-        target_tg_id = purpose_tg_id or self.purpose_tg_id or self.tg_id
-        data = await self.logic.activity_reset(target_tg_id)
+        data = await self.logic.activity_reset(purpose_tg_id or self.purpose_tg_id)
         return await self.answer([AnswerBody(text=self.text.limit_reset(data))])
 
     async def activity_reset_global(self):

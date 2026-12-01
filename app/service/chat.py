@@ -71,7 +71,7 @@ class ChatService(BaseService):
         if chat.owner_id is None:
             is_owner = member.status == ChatMemberStatus.CREATOR
         else:
-            is_owner = await self.logic.user_id == chat.owner_id
+            is_owner = self.user_id == chat.owner_id
         if not is_owner:
             raise PermissionError()
 

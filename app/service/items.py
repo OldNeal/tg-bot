@@ -150,7 +150,7 @@ class ItemService(BaseService):
             action=action,
             item_id=item_id,
             quantity=quantity,
-            purpose_tg_id=self.tg_id,
+            purpose_user_id=self.user_id,
         )
         await self.fsm.set_state()
         await self.fsm.clear_this_state()

@@ -13,6 +13,7 @@ from pydantic import ValidationError
 from redis.exceptions import RedisError
 
 from config import settings, bot
+from app.core.schemas import AnswerChatBody, ChatSettingValidate
 from app.exception.base import CoreError
 from app.tg.buttons.base import BotIKB
 from app.tg.fsm.utils import FSMUtils
@@ -48,6 +49,8 @@ class BaseService:
                  callback: CallbackQuery | None = None,
                  command: CommandObject | None = None,
                  add_logic_kwargs: dict = {}, 
+                 *,
+                 user_id: int,
                  **kwargs):
         self.settings = settings
         self.bot = bot
@@ -60,6 +63,7 @@ class BaseService:
         self.user = user
         self.chat = chat
         self.tg_id = self.user.id
+        self.user_id = user_id
         self.add_logic_kwargs = add_logic_kwargs
 
         self.fsm = self.fsm_class(self.state)
@@ -68,6 +72,7 @@ class BaseService:
         self.logic = self.logic_class(
             user=self.user,
             chat=self.chat,
+            user_id=self.user_id,
             **self.logic_kwargs
         )
 
@@ -105,7 +110,9 @@ class BaseService:
         return self.tg_id in self.settings.admins
 
     @classmethod
-    async def group_message_ttl(cls, chat: Chat) -> int | None:
+    async def group_message_ttl(cls, chat: Chat, chat_settings: ChatSettingValidate | None = None) -> int | None:
+        if chat_settings is not None:
+            return cls.message_ttl(chat_settings)
         try:
             chat_settings = (await BaseLogic.fetch_chat(chat.id, chat=chat)).settings
         except (CoreError, HTTPError, APIException, ValidationError) as error:
@@ -116,15 +123,24 @@ class BaseService:
             )
             return None
 
+        return cls.message_ttl(chat_settings)
+
+    @staticmethod
+    def message_ttl(chat_settings: ChatSettingValidate) -> int | None:
         minutes = chat_settings.message_ttl_minutes
         if not chat_settings.auto_delete_messages or minutes == 0:
             return None
         return settings.telegram_group_message_ttl if minutes is None else minutes * 60
 
     @classmethod
-    async def text_broadcast(cls, answer_body_list: list[Answer], delay: int = 20, *, bot: Bot = bot):
+    async def text_broadcast(
+        cls, answer_body_list: list[Answer], delay: int = 20, *, bot: Bot = bot,
+        chat_settings: dict[int, ChatSettingValidate] | None = None,
+    ):
         results: list[Message] = []
-        chat_ttls: dict[int, int | None] = {}
+        chat_ttls: dict[int, int | None] = {
+            tg_id: cls.message_ttl(value) for tg_id, value in (chat_settings or {}).items()
+        }
         for index, body in enumerate(answer_body_list, start=1):
             reply_id = body.reply_message_id
             if body.is_reply_answer and reply_id is None:
@@ -191,6 +207,17 @@ class BaseService:
             self._use_rich_message = data.user.setting.use_rich_message
         return self._use_rich_message
 
+    def response_chat_settings(self, answer_body_list: list[AnswerBody]) -> dict[int, ChatSettingValidate]:
+        chat_settings = {}
+        context_chat = getattr(self.logic.client, 'chat_data', None)
+        if isinstance(context_chat, AnswerChatBody) and context_chat.telegram is not None:
+            chat_settings[context_chat.telegram.tg_id] = context_chat.settings
+        for body in answer_body_list:
+            chat = body.data if isinstance(body.data, AnswerChatBody) else getattr(body.data, 'chat', None)
+            if isinstance(chat, AnswerChatBody) and chat.telegram is not None:
+                chat_settings[chat.telegram.tg_id] = chat.settings
+        return chat_settings
+
     async def answer(self, answer_body_list: list[AnswerBody]):
         for body in answer_body_list:
             user = getattr(body.data, 'user', None)
@@ -216,7 +243,7 @@ class BaseService:
                 is_replace_callback_query_message=body.is_replace_callback_query_message,
                 is_send_to_private=body.is_send_to_private
                 ) for body in answer_body_list
-                ], bot=self.bot)
+                ], bot=self.bot, chat_settings=self.response_chat_settings(answer_body_list))
 
     async def delete_callback_message(self):
         return await self.callback.message.delete()

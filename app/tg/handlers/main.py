@@ -13,6 +13,7 @@ from app.tg.middlewares import ServiceMiddleware
 from app.tg.callback.base import MenuCall
 from app.tg.callback.main import (
     MainInfoCall,
+    MainInfoByIdCall,
     MainUserInfoCall,
     MainUserDeleteCall,
     MainUserSettingsCall,
@@ -284,6 +285,11 @@ async def user_call(callback: CallbackQuery, callback_data: MenuCall, service: M
 @main_router.callback_query(MenuCall.filter(F.where == 'users'))
 async def users_call(callback: CallbackQuery, callback_data: MenuCall, service: MainService):
     await service.users()
+
+@main_router.callback_query(MainInfoByIdCall.filter())
+async def info_by_id(callback: CallbackQuery, callback_data: MainInfoByIdCall, service: MainService):
+    await service.info(user_id=callback_data.user_id)
+
 
 @main_router.callback_query(MainInfoCall.filter())
 async def main_info_call(callback: CallbackQuery, callback_data: MainInfoCall, service: MainService):

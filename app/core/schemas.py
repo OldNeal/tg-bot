@@ -9,6 +9,32 @@ import pydantic
 
 from clientele.schemas import ListResponse  # noqa
 
+class AdvancementEntry(pydantic.BaseModel):
+    id: int
+    user_id: int
+    occurred_at: str
+    old: typing.Union["Sequence", None]
+    new: typing.Union["Sequence", None]
+    operation: str
+    is_admin: bool
+    manual: bool
+    note: str | None
+
+
+class AdvancementHistory(pydantic.BaseModel):
+    entries: list["AdvancementEntry"]
+    total: int
+
+
+class AdvancementRestoreResult(pydantic.BaseModel):
+    restored: int
+
+
+class AdvancementSequenceInput(pydantic.BaseModel):
+    path_id: int
+    number: int
+
+
 class AnswerActivityPoints(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
@@ -137,7 +163,7 @@ class AnswerChatBody(pydantic.BaseModel):
     owner_id: typing.Optional[int | None] = None
     is_ban: bool
     telegram: typing.Optional[typing.Union["TelegramChatBody", None]] = None
-    settings: "ChatSettingValues"
+    settings: "ChatSettingValidate"
 
 
 class AnswerChatSetting(pydantic.BaseModel):
@@ -587,15 +613,22 @@ class BeyonderInfo(pydantic.BaseModel):
 
 
 class ChatSettingDefault(pydantic.BaseModel):
-    parametr: str | None = None
-    group: str | None = None
+    parametr: str | None
+    group: str | None
     is_all: bool = False
 
 
-class ChatSettingValues(pydantic.BaseModel):
-    redact_setting: typing.Literal['owner', 'admin', 'member'] = 'admin'
+class ChatSettingValidate(pydantic.BaseModel):
+    redact_setting: str = 'admin'
     auto_delete_messages: bool = False
-    message_ttl_minutes: int | None = pydantic.Field(default=None, ge=0, le=1440)
+    message_ttl_minutes: int | None
+
+
+class CreateAdvancement(pydantic.BaseModel):
+    occurred_at: str
+    old: typing.Optional[typing.Union["AdvancementSequenceInput", None]] = None
+    new: typing.Optional[typing.Union["AdvancementSequenceInput", None]] = None
+    note: typing.Optional[str | None] = None
 
 
 class ForButtons(pydantic.BaseModel):
@@ -712,11 +745,6 @@ class PromoCodeReward(pydantic.BaseModel):
     quantity: int
 
 
-class QueryBody(pydantic.BaseModel):
-    user_id: int
-    is_admin: bool = False
-
-
 class QueryChatSetting(pydantic.BaseModel):
     parametrs: dict[str, typing.Any]
 
@@ -727,65 +755,42 @@ class QueryChatSettingDefault(pydantic.BaseModel):
 
 class QueryChatUpdate(pydantic.BaseModel):
     telegram: "TelegramChatBody"
-    owner_id: int | None = pydantic.Field(default=None, gt=0, le=2_147_483_647)
-
-    @pydantic.model_serializer(mode="wrap")
-    def serialize(self, handler: pydantic.SerializerFunctionWrapHandler):
-        data = handler(self)
-        if "owner_id" not in self.model_fields_set:
-            data.pop("owner_id", None)
-        return data
+    owner_id: typing.Optional[int | None] = None
 
 
 class QueryItemChange(pydantic.BaseModel):
-    user_id: int
-    is_admin: bool = False
     purpose_user_id: int
     item_id: int
     quantity: int = 1
 
 
 class QueryItemTransfer(pydantic.BaseModel):
-    user_id: int
-    is_admin: bool = False
     purpose_user_id: int
     item_id: int
     quantity: int = 1
 
 
 class QueryNewsPaperSetting(pydantic.BaseModel):
-    user_id: int
-    is_admin: bool = False
     parametrs: dict[str, typing.Any]
 
 
 class QueryNewsPaperSettingDefault(pydantic.BaseModel):
-    user_id: int
-    is_admin: bool = False
     to_default: "OrganSettingDefault"
 
 
 class QueryOrganSetting(pydantic.BaseModel):
-    user_id: int
-    is_admin: bool = False
     parametrs: dict[str, typing.Any]
 
 
 class QueryOrganSettingDefault(pydantic.BaseModel):
-    user_id: int
-    is_admin: bool = False
     to_default: "OrganSettingDefault"
 
 
 class QueryPromoCodeActivate(pydantic.BaseModel):
-    user_id: int
-    is_admin: bool = False
     code: str
 
 
 class QueryPromoCodeCreate(pydantic.BaseModel):
-    user_id: int
-    is_admin: bool = False
     code: str
     items: list["PromoCodeReward"]
     total_activation_limit: int = 1
@@ -794,48 +799,34 @@ class QueryPromoCodeCreate(pydantic.BaseModel):
 
 
 class QueryPromoCodeExists(pydantic.BaseModel):
-    user_id: int
-    is_admin: bool = False
     code: str
 
 
 class QueryPromoCodeSettings(pydantic.BaseModel):
-    user_id: int
-    is_admin: bool = False
-    total_activation_limit: typing.Optional[int | None] = None
-    user_activation_limit: typing.Optional[int | None] = None
-    activation_cooldown_seconds: typing.Optional[int | None] = None
+    total_activation_limit: int | None
+    user_activation_limit: int | None
+    activation_cooldown_seconds: int | None
 
 
 class QueryQuestionCreate(pydantic.BaseModel):
-    user_id: int
-    is_admin: bool = False
     purpose_user_id: typing.Optional[int | None] = None
     question: "QuestionCreate"
 
 
 class QueryQuestionUpdate(pydantic.BaseModel):
-    user_id: int
-    is_admin: bool = False
     question: "QuestionUpdate"
 
 
 class QueryUserSetting(pydantic.BaseModel):
-    user_id: int
-    is_admin: bool = False
     parametrs: dict[str, typing.Any]
 
 
 class QueryUserSettingDefault(pydantic.BaseModel):
-    user_id: int
-    is_admin: bool = False
     to_default: "UserSettingDefault"
 
 
 class QueryUserUpdate(pydantic.BaseModel):
-    user_id: int
-    is_admin: bool = False
-    telegram: typing.Optional[typing.Union["TelegramBody", None]] = None
+    telegram: typing.Union["TelegramBody", None]
 
 
 class Question(pydantic.BaseModel):
@@ -1050,12 +1041,12 @@ class TelegramBody(pydantic.BaseModel):
 
 
 class TelegramChatBody(pydantic.BaseModel):
-    tg_id: int = pydantic.Field(ge=-(2**63), le=2**63 - 1)
+    tg_id: int
     username: typing.Optional[str | None] = None
     fullname: str
     type_: str = pydantic.Field(alias="type")
 
-    model_config = pydantic.ConfigDict(populate_by_name=True, serialize_by_alias=True)
+    model_config = pydantic.ConfigDict(populate_by_name=True)
 
 
 class TimeRedact(pydantic.BaseModel):
@@ -1122,394 +1113,635 @@ class AppValidateApiOrganAnswerredactrank(pydantic.BaseModel):
 
 
 class SettingsMetadataHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class SettingTypesHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class SettingGroupsHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class SettingTypeMetadataHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class SettingNameHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class SettingGroupMetadataHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class GetInfoHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class UserNewHeaders(pydantic.BaseModel):
+    user_id: int | None = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class UserTelegramHeaders(pydantic.BaseModel):
+    user_id: int | None = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class UserSearchHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class UserListHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class UserDeleteHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    is_admin: bool = pydantic.Field(serialization_alias="is_admin")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class ChatUpdateHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class ChatTelegramHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class ChatDeleteHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class ChatSettingsHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class ChatSettingsValuesHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class ChatSettingsRedactHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class ChatSettingsDefaultHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class UserSettingsHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class UserSettingsValuesHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class UserSettingsRedactHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class UserSettingsDefaultHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class ActivityPointsHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class ActivityPointsCountHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class ActivityPointsLimitHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class ActivityPointsLimitResetHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    is_admin: bool = pydantic.Field(serialization_alias="is_admin")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class ActivityPointsLimitResetGlobalHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    is_admin: bool = pydantic.Field(serialization_alias="is_admin")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class BeyonderInfoHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class BeyonderDrinkHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    is_admin: bool = pydantic.Field(serialization_alias="is_admin")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class BeyonderUpseqHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    is_admin: bool = pydantic.Field(serialization_alias="is_admin")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class BeyonderDowseqHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    is_admin: bool = pydantic.Field(serialization_alias="is_admin")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class BeyonderSistemInfoHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class BeyonderTimeInfoHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class BeyonderTimeReplaceHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    is_admin: bool = pydantic.Field(serialization_alias="is_admin")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class BeyonderTimeRedactHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    is_admin: bool = pydantic.Field(serialization_alias="is_admin")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class BeyonderKillHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    is_admin: bool = pydantic.Field(serialization_alias="is_admin")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class BeyonderStudyMethodActionHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class BeyonderListHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class AdvancementHistoryHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class AdvancementCreateHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    is_admin: bool = pydantic.Field(serialization_alias="is_admin")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class AdvancementRestoreHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class OrganMemberHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class OrganSearchHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class OrganInfoHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class OrganInfoMembersHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class OrganInfoDescriptionHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class OrganListHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class OrganTopMembersHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class OrganTopDaysHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class OrganLoginHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class OrganExitHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class OrganCreateHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class ResponseOrganDeleteOrganDeletePatch(pydantic.BaseModel):
     pass
 
 class OrganDeleteHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class OrganSettingsHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class OrganSettingsValuesHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class OrganSettingsRedactHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class OrganSettingsDefaultHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class OrganCaptureHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class OrganUprankHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class OrganDownrankHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class OrganKickHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class OrganTitulRedactHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class OrganTitulDeleteHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class OrganGiveHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class QuestionCreateHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class QuestionUpdateHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    is_admin: bool = pydantic.Field(serialization_alias="is_admin")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class ResponseQuestionDeletePlayerQuestionDeletePatch(pydantic.BaseModel):
     pass
 
 class QuestionDeleteHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class QuestionAnswerHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class QuestionAnswerIncorrectHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class QuestionSearchHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class QuestionListHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class QuestionRandomHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class QuestionMyHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class QuestionStatisticsHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class QuestionUserStatisticsHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class QuestionLimitHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class ItemGiveHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    is_admin: bool = pydantic.Field(serialization_alias="is_admin")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class ItemTakeHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    is_admin: bool = pydantic.Field(serialization_alias="is_admin")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class ItemTransferHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class ItemInventoryHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class ItemListHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class ItemInfoHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class ItemInventoryInfoHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class PromocodeExistsHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class PromocodeCreateHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class PromocodeListHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class PromocodeInfoHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class PromocodeSettingsRedactHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class PromocodeActivateHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class NewsPaperSearchHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class NewsPaperAllHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class NewsPaperListHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class NewsPaperListWhereEditorHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class NewsPaperForSubscribeHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class NewsPaperInfoHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class NewsPaperInfoDescriptionHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class NewsPaperReadersHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class NewsPaperReaderHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class NewsPaperCreateHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class ResponseNewsPaperDeleteNewspaperDeletePatch(pydantic.BaseModel):
     pass
 
 class NewsPaperDeleteHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class NewsPaperSubscribeHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class NewsPaperUnsubscribeHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class NewsPaperNotifyHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class NewsPaperMakeEditorHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class NewsPaperFireEditorHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class NewsPaperCaptureHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class NewsPaperGiveHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class NewsPaperSettingsHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class NewsPaperSettingsValuesHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class NewsPaperSettingsRedactHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class NewsPaperSettingsDefaultHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class SearchSeqHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class GetSeqsHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class GetSeqHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class SearchPathHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class GetPathsHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class GetPathHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class GetSeqByPathIdHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class GetSeqsByPathIdHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class SearchGaHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class GetGasHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class GetGaHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class GetPathByGaIdHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class GetGroupsHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class GetGroupHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class StatsAllHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class LogsFileGet200Response(pydantic.BaseModel):
     pass
 
 class LogsFileGetHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class LogsFileNamesHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class MainHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
 
 def get_subclasses_from_same_file() -> list[typing.Type[pydantic.BaseModel]]:
     """

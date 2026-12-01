@@ -35,8 +35,8 @@ class MainService(BaseService):
             )
         ])
 
-    async def info(self, purpose_tg_id: int | None = None):
-        data = await self.logic.info(purpose_tg_id=purpose_tg_id)
+    async def info(self, purpose_tg_id: int | None = None, *, user_id: int | None = None):
+        data = await self.logic.info(purpose_tg_id=purpose_tg_id, user_id=user_id)
         return await self.answer([
             AnswerBody(
                 text=self.text(data).info,
@@ -190,7 +190,7 @@ class MainService(BaseService):
 
     async def user_info(self, user_id: int | None = None):
         await self.fsm.set_state()
-        data = await self.logic.user_info(user_id if not user_id is None else await self.logic.user_id)
+        data = await self.logic.user_info(user_id if not user_id is None else self.user_id)
         return await self.answer([
             AnswerBody(
                 text=self.text.user_info(data.purpose),
@@ -384,7 +384,7 @@ class MainService(BaseService):
         ])
 
     async def delete_user(self, user_id: int | None = None, confirmed: bool = False):
-        my_user_id = await self.logic.user_id
+        my_user_id = self.user_id
         if user_id is None:
             user_id = my_user_id
         if user_id != my_user_id and not self.is_admin:

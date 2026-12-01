@@ -43,11 +43,11 @@ class OrganService(BaseService):
                 )
             ])
 
-    async def member(self, purpose_tg_id: int | None = None):
+    async def member(self, purpose_tg_id: int | None = None, *, user_id: int | None = None):
         await self.fsm.set_state()
-        if purpose_tg_id is None:
+        if user_id is None and purpose_tg_id is None:
             purpose_tg_id = self.purpose.id
-        data = await self.logic.member(purpose_tg_id)
+        data = await self.logic.member(purpose_tg_id, user_id=user_id)
         return await self.answer([
             AnswerBody(
                 text=self.text.member(data),
@@ -59,7 +59,7 @@ class OrganService(BaseService):
     async def info(self, organ_id: int | None = None, purpose_tg_id: int | None = None, is_back: bool = False):
         back_where2 = await self.fsm.pop_value('back_where2')
         organ_id = organ_id if not organ_id is None else await self.fsm.get_value('organ_id')
-        data = await self.logic.info(organ_id=organ_id,purpose_tg_id=purpose_tg_id,)
+        data = await self.logic.info(organ_id=organ_id,purpose_tg_id=purpose_tg_id)
         return await self.answer([
             AnswerBody(
                 text=self.text(data).info,
@@ -620,7 +620,7 @@ class OrganService(BaseService):
         titul: str | None = None
     ):
         target_tg_id = purpose_tg_id if purpose_tg_id is not None else self.purpose.id
-        member = await self.logic.member(self.tg_id)
+        member = await self.logic.member(user_id=self.user_id)
         if not member.for_buttons.is_redact_titul:
             raise OrganPermissioError()
         if not titul:

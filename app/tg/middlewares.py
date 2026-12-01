@@ -89,10 +89,16 @@ class UserUpdateMiddleware(BaseMiddleware):
                     if locked:
                         try:
                             if not await store.user.is_user_updated(user.id):
+                                request_id = data.get('request_id')
+                                user_id = await BaseLogic.resolve_user_id(
+                                    user.id, user=user, headers=BaseLogic.request_headers(request_id),
+                                )
+                                data['user_id'] = user_id
                                 logic = BaseLogic(
                                     user=user,
                                     chat=chat,
-                                    request_id=data.get('request_id'),
+                                    user_id=user_id,
+                                    request_id=request_id,
                                 )
                                 await logic.update_user()
                                 await store.user.mark_user_updated(user.id)
@@ -274,8 +280,16 @@ class ServiceMiddleware(BaseMiddleware):
                 kwargs |= parse_command_args(' '.join(service_tokens), service_args)
             except Exception as e:
                 botlog.logger.trace(e)
+        user = data['event_from_user']
+        user_id = data.get('user_id')
+        if user_id is None:
+            user_id = await BaseLogic.resolve_user_id(
+                user.id, user=user, headers=BaseLogic.request_headers(kwargs['request_id']),
+            )
+            data['user_id'] = user_id
         data['service'] = self.service(
-            user=data.get('event_from_user'), 
+            user=user,
+            user_id=user_id,
             chat=data.get('event_chat'), 
             message=data.get('event_update').message, 
             callback=data.get('event_update').callback_query, 

@@ -19,6 +19,7 @@ from app.tg.callback.organ import (
     OrganKickCall,
     OrganLoginCall,
     OrganMemberCall,
+    OrganMemberByIdCall,
     OrganMemberPageCall,
     OrganMyCall,
     OrganPageCall,
@@ -97,6 +98,11 @@ async def cmd(
     is_admin: bool = False,
 ):
     await service.member(purpose_tg_id=purpose_tg_id)
+
+
+@organ_router.callback_query(OrganMemberByIdCall.filter())
+async def member_by_id(callback: CallbackQuery, callback_data: OrganMemberByIdCall, service: OrganService):
+    await service.member(user_id=callback_data.user_id)
 
 
 @organ_router.callback_query(OrganMemberCall.filter())

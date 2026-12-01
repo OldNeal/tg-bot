@@ -2,11 +2,11 @@ from aiogram.types import CopyTextButton, InlineKeyboardButton, InlineKeyboardMa
 from aiogram.enums import ButtonStyle
 
 from app.tg.buttons.base import BotIKB, MenuCall
-from app.tg.callback.beyonder import BeyonderInfoCall
+from app.tg.callback.beyonder import BeyonderInfoByIdCall
 from app.tg.callback.chat import ChatInfoCall
 from app.tg.callback.main import (
     MainBackCall,
-    MainInfoCall,
+    MainInfoByIdCall,
     MainUserInfoCall,
     MainUserDeleteCall,
     MainUserSettingsCall,
@@ -22,7 +22,7 @@ from app.tg.callback.main import (
     MainUsersSearchFieldCall,
     MyStateCall,
 )
-from app.tg.callback.organ import OrganMemberCall
+from app.tg.callback.organ import OrganMemberByIdCall
 from app.tg.callback.items import ItemInventoryCall
 from app.tg.callback.promocode import PromoCodeCall
 from app.tg.text.base import BaseText
@@ -61,11 +61,11 @@ class MainIKB(BotIKB):
             if data.member:
                 self.builder.button(
                     text='🏛 Карточка участника',
-                    callback_data=OrganMemberCall(purpose_tg_id=telegram.tg_id, tg_id=self.tg_id),
+                    callback_data=OrganMemberByIdCall(user_id=purpose.user_id, tg_id=self.tg_id),
                 )
             self.builder.button(
                 text='🔮 Карточка потустороннего',
-                callback_data=BeyonderInfoCall(purpose_tg_id=telegram.tg_id, tg_id=self.tg_id),
+                callback_data=BeyonderInfoByIdCall(user_id=purpose.user_id, tg_id=self.tg_id),
             )
         if info_telegram and info_telegram.tg_id == self.tg_id:
             self.builder.button(
@@ -86,7 +86,7 @@ class MainIKB(BotIKB):
 
         self.builder.button(
                 text='🪪 Карточка',
-                callback_data=MainInfoCall(purpose_tg_id=telegram.tg_id, tg_id=self.tg_id),
+                callback_data=MainInfoByIdCall(user_id=purpose.user_id, tg_id=self.tg_id),
             )
         if telegram.tg_id == self.tg_id:
             self.builder.button(

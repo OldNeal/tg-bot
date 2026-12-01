@@ -10,7 +10,10 @@ from app.service.utils import DEFAULT_BOT_ERROR_HANDLER
 from app.tg.args import Requireds, Optionals
 from app.tg.callback.beyonder import (
     BeyonderBackCall,
+    BeyonderHistoryCall,
+    BeyonderHistoryRestoreCall,
     BeyonderInfoCall,
+    BeyonderInfoByIdCall,
     BeyonderListCall,
     BeyonderListPageCall,
     BeyonderMethodActionBackCall,
@@ -52,6 +55,11 @@ async def cmd(
     await service.info(purpose_tg_id)
 
 
+@beyonder_router.callback_query(BeyonderInfoByIdCall.filter())
+async def info_by_id(callback: CallbackQuery, callback_data: BeyonderInfoByIdCall, service: BeyonderService):
+    await service.info(user_id=callback_data.user_id)
+
+
 @beyonder_router.callback_query(BeyonderInfoCall.filter())
 async def call(
     callback: CallbackQuery,
@@ -59,6 +67,20 @@ async def call(
     service: BeyonderService
 ):
     await service.info(callback_data.purpose_tg_id)
+
+@beyonder_router.callback_query(BeyonderHistoryCall.filter())
+async def advancement_history_call(
+    callback: CallbackQuery,
+    callback_data: BeyonderHistoryCall,
+    service: BeyonderService,
+):
+    await service.advancement_history(callback_data.user_id, callback_data.page)
+
+
+@beyonder_router.callback_query(BeyonderHistoryRestoreCall.filter())
+async def restore_advancement_history_call(callback: CallbackQuery, service: BeyonderService):
+    await service.restore_advancement_history()
+
 
 @beyonder_router.callback_query(BeyonderStudyMethodActionCall.filter())
 async def study_method_action_call(

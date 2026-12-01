@@ -3,10 +3,13 @@ from aiogram.types import InlineKeyboardButton, DisabledButton
 from app.tg.buttons.base import BotIKB
 from app.tg.callback.back_values import BeyonderBackValues
 from app.tg.callback.base import BackCall
-from app.tg.callback.main import MainInfoCall
+from app.tg.callback.main import MainInfoByIdCall
 from app.tg.callback.beyonder import (
     BeyonderBackCall,
     BeyonderInfoCall,
+    BeyonderInfoByIdCall,
+    BeyonderHistoryCall,
+    BeyonderHistoryRestoreCall,
     BeyonderListPageCall,
     BeyonderTimeInfoCall,
     BeyonderUpSeqCall,
@@ -36,17 +39,44 @@ class BeyonderIKB(BotIKB):
                 if data.beyonder.seq >= 0:
                     self.builder.button(text='🚀 Продвинуться', callback_data=BeyonderUpSeqCall(purpose_tg_id=telegram.tg_id, tg_id=self.tg_id))
         self.builder.button(text='⏱ Дата продвижения', callback_data=BeyonderTimeInfoCall(purpose_tg_id=telegram.tg_id, tg_id=self.tg_id))
+        self.builder.button(
+            text='📜 История продвижения',
+            callback_data=BeyonderHistoryCall(user_id=purpose.user_id, page=0, tg_id=self.tg_id),
+        )
         if telegram.tg_id == self.tg_id:
             if data.points and data.points.study_method_action < 1:
                 self.builder.button(text='📖 Изучить метод действия', callback_data=BeyonderStudyMethodActionCall(tg_id=self.tg_id))
             self.builder.button(text='☠️ Потерять контроль', callback_data=KillCall(purpose_tg_id=telegram.tg_id, tg_id=self.tg_id))
         self.builder.button(
             text='🪪 Главная карточка',
-            callback_data=MainInfoCall(purpose_tg_id=telegram.tg_id, tg_id=self.tg_id),
+            callback_data=MainInfoByIdCall(user_id=purpose.user_id, tg_id=self.tg_id),
         )
         if where:
             self.builder.button(text='↩️ Назад', callback_data=BeyonderBackCall(where=where, tg_id=self.tg_id))
         return self.builder.adjust(1).as_markup()
+
+    def advancement_history(self, user_id: int, page: int, max_page: int, *, show_restore: bool = False):
+        if page > 0:
+            self.builder.button(
+                text='⬅️',
+                callback_data=BeyonderHistoryCall(user_id=user_id, page=page - 1, tg_id=self.tg_id),
+            )
+        if page + 1 < max_page:
+            self.builder.button(
+                text='➡️',
+                callback_data=BeyonderHistoryCall(user_id=user_id, page=page + 1, tg_id=self.tg_id),
+            )
+        self.builder.adjust(2)
+        if show_restore:
+            self.builder.row(InlineKeyboardButton(
+                text='📥 Импортировать историю',
+                callback_data=BeyonderHistoryRestoreCall(tg_id=self.tg_id).pack(),
+            ))
+        self.builder.row(InlineKeyboardButton(
+            text='↩️ К карточке потустороннего',
+            callback_data=BeyonderInfoByIdCall(user_id=user_id, tg_id=self.tg_id).pack(),
+        ))
+        return self.builder.as_markup()
 
     def accert_kill(self, purpose_tg_id: int):
         self.builder.button(text='✅ Да', callback_data=KillCall(accert=True, purpose_tg_id=(purpose_tg_id or self.tg_id), tg_id=self.tg_id))
@@ -93,7 +123,7 @@ class BeyonderIKB(BotIKB):
                 continue
             name = data.purpose.name or telegram.fullname or telegram.username or 'Неизвестный'
             seq_text = data.beyonder.seq if data.beyonder and data.beyonder.seq is not None else '🏵'
-            self.builder.button(text=f'{seq_text if seq_text >= 0 else '🏵'} - {name}', callback_data=BeyonderInfoCall(purpose_tg_id=telegram.tg_id, tg_id=self.tg_id))
+            self.builder.button(text=f'{seq_text if seq_text >= 0 else '🏵'} - {name}', callback_data=BeyonderInfoByIdCall(user_id=data.purpose.user_id, tg_id=self.tg_id))
         self.builder.adjust(1)
         pages = []
         if max_page > 1:

@@ -428,9 +428,9 @@ class QuestionService(BaseService):
         values = await self.fsm.get_value('edit_question', {})
         if not values:
             return await self.start_edit(question_id)
-        author_id = await self.logic.user_id
+        author_id = self.user_id
         request = QueryQuestionCreate(
-            user_id=author_id, request_id=self.logic.request_id,
+            request_id=self.logic.request_id,
             purpose_user_id=author_id,
             question=QuestionCreate.model_validate({
                 'body': values['body'], 'description': values.get('description'),
@@ -591,10 +591,9 @@ class QuestionService(BaseService):
                 ])
             questions.append(question)
 
-        author_id = await self.logic.user_id
+        author_id = self.user_id
         for question in questions:
             request = QueryQuestionCreate(
-                user_id=author_id,
                 request_id=self.logic.request_id,
                 purpose_user_id=author_id,
                 question=question,
@@ -746,9 +745,8 @@ class QuestionService(BaseService):
             for key in ('body', 'correct_answers', 'incorrect_answers')
         ) or len(question_data.get('incorrect_answers', [])) < 3:
             return await self.review_create()
-        author_id = await self.logic.user_id
+        author_id = self.user_id
         request = QueryQuestionCreate(
-            user_id=author_id,
             request_id=self.logic.request_id,
             purpose_user_id=author_id,
             question=QuestionCreate(
@@ -891,15 +889,11 @@ class QuestionService(BaseService):
                     update_values['difficulty'] = q.difficulty
                 if 'tags' in q.model_fields_set:
                     update_values['tags'] = q.tags
-                update_request = QueryQuestionUpdate(
-                    user_id=request.purpose_user_id,
-                    question=QuestionUpdate(**update_values),
-                )
-                created = await self.logic.update(update_request)
+                update_request = QueryQuestionUpdate(question=QuestionUpdate(**update_values))
+                created = await self.logic.update(update_request, user_id=request.purpose_user_id)
                 author_message = self.text.moderation_author_updated(q.body)
             else:
-                approved_request = request.model_copy(update={'user_id': await self.logic.user_id})
-                created = await self.logic.create(approved_request)
+                created = await self.logic.create(request)
                 author_message = self.text.moderation_author_approved(payload['request']['question']['body'], created.activity_points)
             payload['status'] = 'approved'
             payload['question_id'] = getattr(created.question, 'question_id', payload.get('question_id'))

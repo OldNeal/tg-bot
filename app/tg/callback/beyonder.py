@@ -22,6 +22,12 @@ class DrinkCall(BeyonderCall, prefix='drink'):
 class BeyonderTimeInfoCall(BaseCall, prefix='beyonder_time_info'):
     purpose_tg_id: int
 
+class BeyonderHistoryCall(PageCall, prefix='beyonder_history'):
+    user_id: int
+
+class BeyonderHistoryRestoreCall(BaseCall, prefix='beyonder_history_restore'):
+    pass
+
 class BeyonderStudyMethodActionCall(BaseCall, prefix='beyonder_study_method_action'):
     pass
 
@@ -46,3 +52,6 @@ class BeyonderListPageCall(PageCall, prefix='beyonder_list_page'):
     where: str | None = None
     return_value: str | None = None
     return_page: int | None = None
+
+class BeyonderInfoByIdCall(BaseCall, prefix='beyonder_info_id'):
+    user_id: int

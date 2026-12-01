@@ -14,6 +14,7 @@ from app.tg.callback.organ import (OrganBackCall,
                                         OrganSettingModeCall,
                                         OrganInfoCall,
                                         OrganMemberCall,
+                                        OrganMemberByIdCall,
                                         OrganInfoDescCall,
                                         OrganInfoMembersCall,
                                         OrganKickCall,
@@ -32,7 +33,7 @@ from app.tg.callback.organ import (OrganBackCall,
                                         OrganMyCall,
                                         OrganDeleteCall)
 from app.tg.callback.back_values import OrganBackValues
-from app.tg.callback.main import MainInfoCall
+from app.tg.callback.main import MainInfoByIdCall
 from app.validate.core import OrganSettingValidate, AnswerMemberInfo, OrganInfo, AnswerOrganInfo
 from app.tg.settings import is_setting_available, selected_setting_group, values_by_tag
 
@@ -114,7 +115,7 @@ class OrganIKB(BotIKB):
         if telegram:
             self.builder.button(
                 text='🪪 Главная карточка',
-                callback_data=MainInfoCall(purpose_tg_id=telegram.tg_id, tg_id=self.tg_id),
+                callback_data=MainInfoByIdCall(user_id=data.purpose.user_id, tg_id=self.tg_id),
             )
             row.append(1)
         row.append(1)
@@ -127,7 +128,7 @@ class OrganIKB(BotIKB):
             if telegram is None:
                 continue
             name = mbr.purpose.name or telegram.fullname or telegram.username or 'Неизвестный'
-            self.builder.button(text=f'{mbr.member.rank} - {self.ogr_name(name)} ({mbr.member.rank_name})', callback_data=OrganMemberCall(purpose_tg_id=telegram.tg_id, tg_id=self.tg_id))
+            self.builder.button(text=f'{mbr.member.rank} - {self.ogr_name(name)} ({mbr.member.rank_name})', callback_data=OrganMemberByIdCall(user_id=mbr.purpose.user_id, tg_id=self.tg_id))
         self.builder.adjust(1)
         pages = []
         if max_page > 1:

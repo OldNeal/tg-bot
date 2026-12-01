@@ -42,7 +42,7 @@ class Settings:
     state_ttl = int(os.getenv('state_ttl', 60*60*24))
     data_ttl = int(os.getenv('data_ttl', 60*60*24))
 
-    redis_host = os.getenv('redis_host', 'localhost')   
+    redis_host = os.getenv('redis_host', '127.0.0.1')
     redis_port = int(os.getenv('redis_port', 6379))
     redis_password = os.getenv('redis_password')
     telegram_group_message_ttl = int(os.getenv('telegram_group_message_ttl', '300'))
@@ -110,7 +110,7 @@ dp = Dispatcher(storage=storage)
 sentinel_config = SentinelConfig(
     throttling_default_max=settings.throttling_default_max,      # 10 сообщений
     throttling_default_per_seconds=settings.throttling_default_per_seconds, # за 60 секунд
-    debounce_default_window=settings.debounce_default_window,      # игнорировать дубли 2 секунды    
+    debounce_default_window=settings.debounce_default_window,      # игнорировать дубли 2 секунды
     backend="redis" if settings.use_redis else 'memory',
     redis_url=settings.redis_url,
 )
@@ -130,7 +130,7 @@ cmds = {
     'member':'🎎 Карточка участника',
     'titul':'🎖️ Изменить титул участника',
     'exit':'🚪 Покинуть организацию',
-    
+
     'newspaper':'📰 Меню газет',
     'sub':'🔔 Подписаться на газету',
     'unsub':'🔕 Отписаться от газеты',
@@ -141,12 +141,12 @@ cmds = {
     'ga':'📜 Информация о ВД',
 
     'question':'❔ Викторина',
-    
+
     'user':'👤 Карточка аккаунта',
     'users':'👥 Список пользователей',
     'chat': '💬 Карточка текущего чата',
     'promo': '🎁 Активировать промокод',
-    
+
     'items':'📦 Список предметов',
     'stats':'📊 Получить статистику',
     'help':'📚 Получить справку',

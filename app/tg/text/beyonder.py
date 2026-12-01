@@ -2,7 +2,14 @@ from datetime import datetime, timedelta
 from math import ceil
 
 from app.tg.text.base import Templates, BaseText
-from app.validate.core import AnswerTimeInfo, AnswerBeyonderInfo, AnswerStudyMethodAction, Points
+from app.validate.core import AdvancementHistory, AnswerTimeInfo, AnswerBeyonderInfo, AnswerStudyMethodAction, Points, Sequence
+
+ADVANCEMENT_LABELS = {
+    'add': '🧪 Приём зелья',
+    'up': '🚀 Продвижение',
+    'down': '⬇️ Понижение последовательности',
+    'kill': '☠️ Потеря контроля',
+}
 
 class BeyonderText(BaseText):
     drink_template = Templates(templates_file_name='drink.txt')
@@ -39,6 +46,37 @@ class BeyonderText(BaseText):
     def cancel_kill(self):
         return f'{self.user_mention(self.data.purpose)} смог успокоиться и не потерять контроль'
     
+    @classmethod
+    def advancement_history(cls, data: AdvancementHistory, page: int, max_page: int):
+        title = cls.html('📜 История продвижения').bold()
+        if not data.entries:
+            return cls.html.joined([title, 'Записей пока нет.'])
+        if max_page > 1:
+            title += f' {cls.page_text(page, max_page)}'
+        entries = []
+        for entry in data.entries:
+            date = datetime.fromisoformat(entry.occurred_at).strftime('%d.%m.%Y')
+            heading = cls.html(date).bold()
+            label = ADVANCEMENT_LABELS.get(entry.operation)
+            if label:
+                heading += f' · {label}'
+            lines = [heading]
+            if entry.old or entry.new:
+                old = cls.advancement_sequence(entry.old) if entry.old else 'Обычный смертный'
+                new = cls.advancement_sequence(entry.new) if entry.new else 'Обычный смертный'
+                lines.append(cls.html(f'{old} → {new}').blockquote())
+            if entry.note:
+                lines.append(cls.html(entry.note).escape())
+            entries.append(cls.html.joined(lines))
+        return cls.html.joined([title, *entries], sep='\n\n')
+
+    @classmethod
+    def advancement_sequence(cls, sequence: Sequence):
+        label = f'{sequence.path} · {sequence.seq}'
+        if sequence.number >= 0:
+            label = f'{sequence.path} · {sequence.number} — {sequence.seq}'
+        return cls.html(label).escape()
+
     @classmethod
     def time_info(self, data: AnswerTimeInfo):
         time = timedelta(seconds=data.total_seconds)

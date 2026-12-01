@@ -11,6 +11,8 @@ from app.tg.fsm.state import BeyonderState
 from app.tg.fsm.utils import BeyonderFSM
 from app.exception.beyonder import BeyonderMethodActionPointsError, BeyonderMethodActionStateError, BeyonderUpseqError
 
+ADVANCEMENT_HISTORY_PER_PAGE = 5
+
 class BeyonderService(BaseService):
     logic_class: type[BeyonderLogic] = BeyonderLogic
     logic: BeyonderLogic
@@ -21,8 +23,8 @@ class BeyonderService(BaseService):
     fsm_class: type[BeyonderFSM] = BeyonderFSM
     fsm: BeyonderFSM
 
-    async def info(self, purpose_tg_id: int | None = None):
-        data = await self.logic.info(purpose_tg_id=purpose_tg_id)
+    async def info(self, purpose_tg_id: int | None = None, *, user_id: int | None = None):
+        data = await self.logic.info(purpose_tg_id=purpose_tg_id, user_id=user_id)
         back_where = await self.fsm.get_value('back_where')
         reply_markup = self.IKB.info_card(data, where=back_where) if data.purpose and data.purpose.telegram else None
         if back_where and reply_markup is None:
@@ -34,6 +36,28 @@ class BeyonderService(BaseService):
                 reply_markup=reply_markup
             )
         ])
+
+    async def advancement_history(self, user_id: int, page: int, *, show_restore: bool = True):
+        per_page = ADVANCEMENT_HISTORY_PER_PAGE
+        data = await self.logic.advancement_history(user_id, page, per_page)
+        max_page = max(1, (data.total + per_page - 1) // per_page)
+        if page >= max_page:
+            page = max_page - 1
+            data = await self.logic.advancement_history(user_id, page, per_page)
+        return await self.answer([
+            AnswerBody(
+                text=self.text.advancement_history(data, page, max_page),
+                data=data,
+                reply_markup=self.IKB.advancement_history(
+                    user_id, page, max_page, show_restore=show_restore and user_id == self.user_id,
+                ),
+            )
+        ])
+
+    async def restore_advancement_history(self):
+        result = await self.logic.restore_advancement_history()
+        await self.callback.answer(f'Импортировано записей: {result.restored}')
+        return await self.advancement_history(self.user_id, page=0, show_restore=False)
 
     async def start_method_action_study(self):
         await self.logic.study_method_action(0)
@@ -115,11 +139,11 @@ class BeyonderService(BaseService):
         path_id: int | None = None,
         purpose_tg_id: int | None = None,
     ):  
-        info = await self.logic.time_info(purpose_tg_id=purpose_tg_id, to_raise=not self.is_admin)
+        info = await self.logic.time_info(purpose_tg_id=purpose_tg_id, to_raise=not await self.fsm.get_value('is_admin', self.is_admin))
         if self.is_admin:
             await self.fsm.update_data(is_admin=self.is_admin, seq=seq)
         elif info.total_seconds == 0:
-            if (purpose_tg_id or self.purpose_tg_id) != self.tg_id:
+            if info.user.user_id != self.user_id:
                 raise BeyonderUpseqError()
         if path_id is not None:
             path = await self.logic.path(id=path_id)
@@ -151,12 +175,14 @@ class BeyonderService(BaseService):
 
     async def confirm_upseq(self, seq: int | None = None, path_id: int | None = None, purpose_tg_id: int | None = None):
         path = await self.logic.path(id=path_id) if path_id is not None else None
-        self.logic.redact_kwargs(is_admin=await self.fsm.pop_value('is_admin', False))
+        self.logic.redact_kwargs(is_admin=await self.fsm.get_value('is_admin', False))
         data = await self.logic.upseq(
             purpose_tg_id=purpose_tg_id,
             path_name=path.name if path else None,
-            seq=await self.fsm.pop_value('seq', seq),
+            seq=await self.fsm.get_value('seq', seq),
         )
+        await self.fsm.remove_value('seq')
+        await self.fsm.remove_value('is_admin')
         return await self.answer([
             AnswerBody(
                 text=self.text(

@@ -5,7 +5,7 @@ from app.logic.utils import class_decor
 @class_decor
 class ChatLogic(BaseLogic):
     async def chat_info(self):
-        return await self.register_chat(self.chat)
+        return await self.register_chat(self.chat, core_client=self.client, headers=self.headers)
 
     async def saved_chat_info(self):
         return await self.client.chat_telegram(tg_id=self.chat.id)
@@ -16,7 +16,7 @@ class ChatLogic(BaseLogic):
         )
 
     async def get_chat_info(self):
-        return await self.fetch_chat(self.chat.id, chat=self.chat)
+        return await self.fetch_chat(self.chat.id, chat=self.chat, headers=self.headers)
 
     async def chat_headers(self):
         return {'chat_id': str(await self.chat_id)}

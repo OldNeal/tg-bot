@@ -101,3 +101,7 @@ class OrganKickCall(OrganMemberCall, AccertCancelCall, prefix='organ_kick'):
 
 class OrganGiveCall(OrganMemberCall, AccertCancelCall, prefix='organ_give'):
     pass
+
+
+class OrganMemberByIdCall(OrganCall, prefix='organ_member_id'):
+    user_id: int

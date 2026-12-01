@@ -7,40 +7,33 @@ class MainLogic(BaseLogic):
         return await self.client.settings_metadata()
 
     async def user_settings(self):
-        return await self.client.user_settings(await self.body)
+        return await self.client.user_settings()
 
     async def user_settings_values(self):
-        return await self.client.user_settings_values(await self.body)
+        return await self.client.user_settings_values()
 
     async def user_settings_redact(self, data: dict):
-        body = await self.body
-        return await self.client.user_settings_redact(self.schemas.QueryUserSetting.model_validate(
-            body.model_dump() | {'parametrs': data}
-        ))
+        query = self.schemas.QueryUserSetting(parametrs=data)
+        return await self.client.user_settings_redact(query)
 
     async def user_settings_default(self, parametr: str | None = None, is_all: bool = False, group: str | None = None):
-        body = await self.body
-        return await self.client.user_settings_default(self.schemas.QueryUserSettingDefault.model_validate(
-            body.model_dump() | {
-                'to_default': self.schemas.UserSettingDefault(
-                    parametr=parametr,
-                    group=group,
-                    is_all=is_all,
-                )
-            }
-        ))
+        default = self.schemas.UserSettingDefault(parametr=parametr, group=group, is_all=is_all)
+        query = self.schemas.QueryUserSettingDefault(to_default=default)
+        return await self.client.user_settings_default(query)
 
     async def users_list(self, page: int | None = None, per_page: int | None = None):
         return await self.client.user_list(page=page, per_page=per_page)
     
     async def users_search(self, page: int | None = None, per_page: int | None = None, **criteria: int | str):
+        if 'user_id' in criteria:
+            criteria['purpose_user_id'] = criteria.pop('user_id')
         return await self.client.user_search(page=page, per_page=per_page, **criteria)
 
     async def user_delete(self, user_id: int):
-        return await self.client.user_delete(await self.body, user_id)
+        return await self.client.user_delete(user_id, headers=self.admin_headers())
 
     async def user_info(self, user_id: int):
-        return await self.client.get_info(self.check_is_not_none(user_id, await self.get_user_id(self.purpose_tg_id)))
+        return await self.client.get_info(headers={'user_id': str(user_id)})
 
     async def beyonder_sistem_info(self):
         return await self.client.beyonder_sistem_info()

@@ -125,7 +125,8 @@ async def back_to_menu_call(
     await service.reset()
     menu_service = MainService(
         user=service.user, chat=service.chat, message=service.message,
-        state=service.state, callback=callback,
+        state=service.state, callback=callback, user_id=service.user_id,
+        request_id=service.logic.request_id,
     )
     await menu_service.menu()
 

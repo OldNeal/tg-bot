@@ -243,7 +243,7 @@ class PromoCodeService(BaseService):
     @staticmethod
     def validate_creation(values):
         try:
-            body = QueryPromoCodeCreate(user_id=0, is_admin=False, **values)
+            body = QueryPromoCodeCreate(**values)
         except ValidationError:
             raise PromoCodeInputError(detail='проверьте параметры создания.') from None
 
