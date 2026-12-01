@@ -1,5 +1,7 @@
 from datetime import datetime
-from aiogram.enums import ChatType
+from aiogram.enums import ChatType, ChatMemberStatus
+from aiogram.exceptions import TelegramAPIError
+from config import bot
 from aiogram.types import Chat, User
 from clientele.http.httpx_backend import HttpxHTTPBackend
 
@@ -62,6 +64,9 @@ class BaseLogic:
             raise CoreError(user.message, status_code=user.status_code)
         return user.user_id
 
+    async def account_settings(self):
+        return await self.client.user_settings_values(await self.body)
+
     async def update_user(self):
         return await self.client.user_new(
             self.schemas.QueryUserUpdate(
@@ -105,11 +110,45 @@ class BaseLogic:
         return result
 
     @classmethod
+    async def chat_owner_id(cls, chat: Chat) -> int | None:
+        try:
+            administrators = await bot.get_chat_administrators(chat.id)
+        except TelegramAPIError as error:
+            botlog.logger.warning(
+                'Не удалось получить владельца чата', chat_id=chat.id, error=str(error),
+            )
+            return None
+        owner = next((
+            member.user for member in administrators
+            if member.status == ChatMemberStatus.CREATOR
+        ), None)
+        if owner is None:
+            return None
+        user_id = await cls.store.user.get_user_id(owner.id)
+        if user_id is not None:
+            return user_id
+        user = await cls.client.user_telegram(tg_id=owner.id)
+        if isinstance(user, BaseExceptionResponse) and user.status_code == 432:
+            user = await cls.client.user_new(cls.schemas.QueryUserUpdate(
+                user_id=0,
+                request_id=cls.client.client.config.headers.get('request_id'),
+                telegram=cls.schemas.TelegramBody(
+                    tg_id=owner.id, username=owner.username, fullname=owner.full_name,
+                ),
+            ))
+        if isinstance(user, BaseExceptionResponse):
+            raise CoreError(user.message, status_code=user.status_code)
+        return user.user_id
+
+    @classmethod
     async def register_chat(cls, chat: Chat):
         if chat.type == ChatType.PRIVATE:
             raise PermissionError()
+        owner_id = await cls.chat_owner_id(chat)
+        owner_data = {'owner_id': owner_id} if owner_id is not None else {}
         return await cls.client.chat_update(
             cls.schemas.QueryChatUpdate(
+                **owner_data,
                 telegram=cls.schemas.TelegramChatBody(
                     tg_id=chat.id,
                     username=chat.username,

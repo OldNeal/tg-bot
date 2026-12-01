@@ -271,7 +271,7 @@ class OrganService(BaseService):
                     text=self.text(data).settings_values(values),
                     data=data,
                     reply_markup=self.IKB.settings_json(self.is_bot_message),
-                    is_rich_text=True,
+                    is_rich_text=data.user.setting.use_rich_message,
                 )
             ])
         if group_tag is None:

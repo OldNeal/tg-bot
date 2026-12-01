@@ -87,10 +87,10 @@ class ChatService(BaseService):
             values = values_by_tag(data.settings.groups)
             return await self.answer([
                 AnswerBody(
-                    text=self.text.json(values),
+                    text=self.text.json(values, is_rich=await self.use_rich_message()),
                     data=data,
                     reply_markup=self.IKB.chat_settings_json(),
-                    is_rich_text=True,
+                    is_rich_text=await self.use_rich_message(),
                 )
             ])
         data = await self.logic.chat_settings()

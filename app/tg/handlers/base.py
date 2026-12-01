@@ -1,4 +1,4 @@
-from aiogram.types import InputRichMessage, Message, CallbackQuery
+from aiogram.types import Message, CallbackQuery
 from aiogram import Router
 from aiogram.filters import Command, CommandObject
 from aiogram.fsm.context import FSMContext
@@ -21,6 +21,7 @@ import asyncio
 base_router = Router()
 command_router = Router()
 command_router.message.middleware(ServiceMiddleware(BaseService))
+base_router.callback_query.middleware(ServiceMiddleware(BaseService))
 base_router.include_routers(command_router, main_router, help_router)
 
 @command_router.message(Command('chat_id'))
@@ -71,25 +72,32 @@ async def cmd(message: Message, service: BaseService):
 
 @command_router.message(Command('rich'))
 async def cmd(service: BaseService):
-    await service.answer([AnswerBody(text=TextHTML.example(), is_rich_text=True)])
+    is_rich = await service.use_rich_message()
+    text = TextHTML.example() if is_rich else 'Статьи отключены в настройках аккаунта'
+    await service.answer([AnswerBody(text=text, is_rich_text=is_rich)])
 
 @command_router.message(Command('test'))
 async def cmd(service: BaseService):
     text = TextHTML('Кнопка') + TextKeyboardMarkup([TextKeyboardButton(text='Первая', url=settings.docs_url)]).as_makrup() + TextHTML('Текст после кнопки')
-    await service.answer([AnswerBody(text=text, is_rich_text=True, is_ephemeral=True)])
+    is_rich = await service.use_rich_message()
+    if not is_rich:
+        text = TextHTML(TextHTML(text).strip_html()).escape()
+    await service.answer([AnswerBody(text=text, is_rich_text=is_rich, is_ephemeral=True)])
 
 @base_router.callback_query(CancelCall.filter())     
 async def call(
     callback: CallbackQuery,
     callback_data: CancelCall,
     state: FSMContext,
+    service: BaseService,
 ):
     text_state = await state.get_state()
     if text_state:
         await state.set_state()
-        await callback.message.edit_text(rich_message=InputRichMessage(html='✅ Отмена произошла успешно'), reply_markup=None)
+        text = '✅ Отмена произошла успешно'
     else:
-        await callback.message.edit_text(rich_message=InputRichMessage(html='❗ Вы уже ввели значение'), reply_markup=None)
+        text = '❗ Вы уже ввели значение'
+    await service.answer([AnswerBody(text=text, is_rich_text=await service.use_rich_message())])
 
 @base_router.callback_query(MessageDeleteCall.filter())     
 async def call(callback: CallbackQuery, callback_data: MessageDeleteCall):

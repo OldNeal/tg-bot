@@ -31,7 +31,7 @@ class ProfileCardService(BaseService):
                 text=self.text.card(card, caption),
                 data=card,
                 reply_markup=self.IKB.card(),
-                is_rich_text=True,
+                is_rich_text=await self.use_rich_message(card),
             )
         ])
 

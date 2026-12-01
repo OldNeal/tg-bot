@@ -181,7 +181,22 @@ class BaseService:
     def to_pages(self, datas: list[DATA_PAGE], value_in_page: int = 5) -> list[tuple[DATA_PAGE, ...]]:
         return [tuple(datas[i:i+value_in_page]) for i in range(0, len(datas), value_in_page)] if datas else []
 
+    async def use_rich_message(self, data=None) -> bool:
+        user = getattr(data, 'user', None)
+        account_settings = getattr(user, 'setting', None)
+        if account_settings is not None:
+            self._use_rich_message = account_settings.use_rich_message
+        if not hasattr(self, '_use_rich_message'):
+            data = await self.logic.account_settings()
+            self._use_rich_message = data.user.setting.use_rich_message
+        return self._use_rich_message
+
     async def answer(self, answer_body_list: list[AnswerBody]):
+        for body in answer_body_list:
+            user = getattr(body.data, 'user', None)
+            if getattr(user, 'setting', None) is not None:
+                await self.use_rich_message(body.data)
+        use_rich = await self.use_rich_message() if any(body.is_rich_text for body in answer_body_list) else False
         return await self.text_broadcast([
             Answer(
                 chat_tg_id=self.chat.id,
@@ -193,7 +208,7 @@ class BaseService:
 
                 text=body.text,
                 reply_markup=body.reply_markup,
-                is_rich_text=body.is_rich_text,
+                is_rich_text=body.is_rich_text and use_rich,
                 is_reply_answer=body.is_reply_answer,
                 reply_message_id=body.reply_message_id,
                 is_ephemeral=body.is_ephemeral,

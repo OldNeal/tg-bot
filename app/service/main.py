@@ -48,17 +48,17 @@ class MainService(BaseService):
     async def ping(self):
         core_ping = await self.logic.test_core_connect()
         return await self.answer([
-            AnswerBody(text=self.text.check_ping(core_ping), is_rich_text=True)
+            AnswerBody(text=self.text.check_ping(core_ping), is_rich_text=await self.use_rich_message())
         ])
 
     async def my_state(self):
         data = await self.fsm.get_data()
         return await self.answer([
             AnswerBody(
-                text=self.text.json(data),
+                text=self.text.json(data, is_rich=await self.use_rich_message()),
                 data=None,
                 reply_markup=self.IKB.my_state(),
-                is_rich_text=True,
+                is_rich_text=await self.use_rich_message(),
             )
         ])
 
@@ -68,7 +68,7 @@ class MainService(BaseService):
             AnswerBody(
                 text=self.text.state_clear(),
                 data=None,
-                is_rich_text=True,
+                is_rich_text=await self.use_rich_message(),
             )
         ])
 
@@ -82,7 +82,7 @@ class MainService(BaseService):
         else:
             text = self.text.state_dont_pop()
         return await self.answer([
-            AnswerBody(text=text, data=None, is_rich_text=True)
+            AnswerBody(text=text, data=None, is_rich_text=await self.use_rich_message())
         ])
 
     async def users(self, page: int | None = None, notice: str | None = None):
@@ -218,10 +218,10 @@ class MainService(BaseService):
             values = values_by_tag(data.settings.groups)
             return await self.answer([
                 AnswerBody(
-                    text=self.text.json(values),
+                    text=self.text.json(values, is_rich=data.user.setting.use_rich_message),
                     data=data,
                     reply_markup=self.IKB.user_settings_json(),
-                    is_rich_text=True,
+                    is_rich_text=data.user.setting.use_rich_message,
                 )
             ])
         data = await self.logic.user_settings()
