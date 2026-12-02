@@ -800,8 +800,7 @@ class QuestionService(BaseService):
         await self.store.question.save_moderation(
             namespace,
             self.settings.question_moderation_chat_id,
-            payload,
-            self.settings.data_ttl,
+            payload
         )
         return message
 
