@@ -56,7 +56,7 @@ class QuestionStore(BaseStore):
             int(payload['author_tg_id']),
             int(payload['moderation_message_id']),
         )
-        return await self.client.set(key, json.dumps(payload, ensure_ascii=False), ex=ttl)
+        return await self.client.set(key, json.dumps(payload, ensure_ascii=False))
 
     async def delete_active_quiz(self, tg_id: int, question_id: int):
         return await self.client.delete(self.hashs.quiz_active(tg_id, question_id))
