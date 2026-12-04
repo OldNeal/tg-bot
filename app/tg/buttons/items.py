@@ -8,12 +8,17 @@ from app.tg.callback.items import (
     ItemInventoryPageCall,
     ItemQuantityCall,
     ItemTransferCall,
+    ItemTransferFieldCall,
+    ItemTransferUserCall,
+    ItemTransferUsersPageCall,
     ItemTransferPageCall,
     ItemTransferSelectCall,
     ItemsPageCall,
     ItemActionCall
 )
-from app.validate.core import AnswerInventory, AnswerItems, ItemInfo, Page
+from app.tg.text.base import BaseText
+from app.tg.user_search import USER_SEARCH_FIELDS
+from app.validate.core import AnswerInventory, AnswerItems, AnswerUsersBody, ItemInfo, Page
 
 ACTIVITY_POINTS_TAG = 'activity_point'
 
@@ -81,6 +86,36 @@ class ItemIKB(BotIKB):
         self._pages(data.page, ItemTransferPageCall)
         return self.builder.as_markup()
 
+    def transfer_recipient_fields(self, item_id: int, page: int):
+        for field, label in USER_SEARCH_FIELDS.items():
+            self.builder.button(
+                text=label, callback_data=ItemTransferFieldCall(field=field, tg_id=self.tg_id),
+            )
+        self.builder.button(
+            text='💬 По ответу или пересланному сообщению',
+            callback_data=ItemTransferFieldCall(field='message', tg_id=self.tg_id),
+        )
+        self.builder.adjust(1, 2, 2, 1)
+        return self.quantity_cancel(item_id, 'inventory', page)
+
+    def transfer_recipient_back(self, item_id: int, page: int):
+        self.builder.row(InlineKeyboardButton(
+            text='↩️ К выбору способа',
+            callback_data=ItemTransferFieldCall(field='choose', tg_id=self.tg_id).pack(),
+        ))
+        return self.quantity_cancel(item_id, 'inventory', page)
+
+    def transfer_users(self, data: AnswerUsersBody, item_id: int, page: int):
+        for user in data.users:
+            self.builder.button(
+                text=f'{user.emodzi or "👤"} {BaseText.answer_user_name(user)[:24]}',
+                icon_custom_emoji_id=user.custom_emodzi_id,
+                callback_data=ItemTransferUserCall(user_id=user.user_id, tg_id=self.tg_id),
+            )
+        self.builder.adjust(1)
+        self._pages(data.page, ItemTransferUsersPageCall)
+        return self.transfer_recipient_back(item_id, page)
+
     def items(self, data: AnswerItems):
         for item in data.items:
             self._item(item, 'items', data.page.number if data.page else 0)
@@ -88,7 +123,7 @@ class ItemIKB(BotIKB):
             self.builder.adjust(1)
         self._pages(data.page, ItemsPageCall)
         self.builder.row(InlineKeyboardButton(
-            text='↩️ В главное меню', 
+            text='↩️ В главное меню',
             callback_data=MenuCall(where='main', tg_id=self.tg_id).pack()
             ))
         return self.builder.as_markup()
@@ -125,7 +160,7 @@ class ItemIKB(BotIKB):
                 ),
             )
         if item.tag == ACTIVITY_POINTS_TAG:
-            
+
             self.builder.button(
                 text='⚡ Лимиты активности',
                 callback_data=ItemActionCall(
@@ -137,7 +172,7 @@ class ItemIKB(BotIKB):
                     tg_id=self.tg_id,
                 ),
             )
-        
+
         self.builder.adjust(2, 1)
         if source == 'inventory':
             if item.quantity and item.quantity > 0:
@@ -154,7 +189,7 @@ class ItemIKB(BotIKB):
         return self.builder.as_markup()
 
     def quantity_cancel(self, item_id: int, source: str, page: int, owned_quantity: int | None = None):
-        return self.builder.button(
+        return self.builder.row(InlineKeyboardButton(
             text='↩️ К предмету',
             callback_data=ItemInfoCall(
                 item_id=item_id,
@@ -162,5 +197,5 @@ class ItemIKB(BotIKB):
                 page=page,
                 owned_quantity=owned_quantity,
                 tg_id=self.tg_id,
-            ),
-        ).as_markup()
+            ).pack()
+        )).as_markup()

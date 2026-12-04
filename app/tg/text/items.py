@@ -60,12 +60,15 @@ class ItemText(BaseText):
         return '✒️ Введите количество предмета'
 
     @classmethod
-    def enter_transfer_recipient(cls, quantity: int, private: bool):
-        instruction = 'Введите' if private else 'В ответ на это сообщение введите'
+    def transfer_recipient_fields(cls, quantity: int):
+        return f'🎁 К передаче {quantity} шт.\n\n🔎 Выберите способ поиска получателя'
+
+    @classmethod
+    def transfer_recipient_message(cls, quantity: int):
         return (
             f'🎁 К передаче {quantity} шт.\n\n'
-            f'✒️ {instruction} Telegram ID получателя\n'
-            'Или ответьте на его сообщение любым текстом либо перешлите его сообщение сюда'
+            '💬 Ответьте на сообщение получателя любым текстом '
+            'или перешлите его сообщение сюда'
         )
 
     @classmethod

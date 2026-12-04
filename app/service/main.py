@@ -3,7 +3,6 @@ from aiogram.filters import CommandObject
 import json5
 
 from app.exception.base import PermissionError
-from app.exception.args import UserSearchIdError, UserSearchValueError
 from app.service.base import BaseService, AnswerBody
 from app.logic.main import MainLogic
 from app.tg.text.main import MainText
@@ -14,6 +13,7 @@ from app.tg.fsm.utils import MainFSM
 from app.validate.core import AnswerUsersBody
 from app.exception.base import JSONEnterError
 from app.tg.settings import coerce_setting_input, is_setting_available, selected_setting_group, values_by_tag
+from app.tg.user_search import parse_user_search
 
 class MainService(BaseService):
     logic_class: type[MainLogic] = MainLogic
@@ -119,22 +119,7 @@ class MainService(BaseService):
             await self.fsm.set_state()
             return await self.users_search_fields()
 
-        value = (self.message.text or '').strip()
-        if not value:
-            raise UserSearchValueError()
-        if field in ('user_id', 'tg_id', 'ds_id'):
-            try:
-                parsed_value = int(value)
-            except ValueError:
-                raise UserSearchIdError() from None
-            if parsed_value <= 0:
-                raise UserSearchIdError()
-        else:
-            parsed_value = value.lstrip('@').strip() if field == 'username' else value
-            if not parsed_value:
-                raise UserSearchValueError()
-
-        criteria = {field: parsed_value}
+        criteria = parse_user_search(field, self.message.text)
         data = await self.logic.users_search(page=0, **criteria)
         await self.fsm.update_data(search=criteria, page=data.page.number)
         await self.fsm.set_state()

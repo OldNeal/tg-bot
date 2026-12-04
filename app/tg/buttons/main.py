@@ -31,15 +31,11 @@ from app.tg.text.base import BaseText
 from app.tg.text.emodzi import Emodzi
 from app.validate.core import AnswerBaseInfo, AnswerUserBody
 from app.tg.settings import is_setting_available, selected_setting_group, values_by_tag
+from app.tg.user_search import USER_SEARCH_FIELDS
+
 
 class MainIKB(BotIKB):    
-    search_fields = {
-        'user_id': '🏷 Внутренний ID',
-        'tg_id': '🆔 Telegram ID',
-        'ds_id': '🆔 Discord ID',
-        'name': '🪦 Имя',
-        'username': '🔗 Username',
-    }
+    search_fields = USER_SEARCH_FIELDS
 
     def menu(self, show_chat: bool = False):
         self.builder.button(text='👤 Аккаунт', callback_data=MenuCall(where='user', tg_id=self.tg_id))

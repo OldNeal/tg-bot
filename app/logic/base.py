@@ -75,6 +75,11 @@ class BaseLogic:
             tg_id, headers=self.headers, core_client=self.core_client, user_store=self.store.user,
         )
 
+    async def users_search(self, page: int | None = None, per_page: int | None = None, **criteria: int | str):
+        if 'user_id' in criteria:
+            criteria['purpose_user_id'] = criteria.pop('user_id')
+        return await self.client.user_search(page=page, per_page=per_page, **criteria)
+
     async def account_settings(self):
         return await self.client.user_settings_values()
 

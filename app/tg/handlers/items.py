@@ -19,6 +19,9 @@ from app.tg.callback.items import (
     ItemInventoryPageCall,
     ItemQuantityCall,
     ItemTransferCall,
+    ItemTransferFieldCall,
+    ItemTransferUserCall,
+    ItemTransferUsersPageCall,
     ItemTransferPageCall,
     ItemTransferSelectCall,
     ItemsPageCall,
@@ -26,6 +29,7 @@ from app.tg.callback.items import (
 from app.tg.fsm.state import ItemState
 from app.tg.fsm.utils import ItemFSM
 from app.tg.middlewares import ServiceMiddleware
+from app.tg.user_search import USER_SEARCH_FIELDS
 
 items_router = Router()
 items_router.message.middleware(ServiceMiddleware(ItemService))
@@ -204,6 +208,30 @@ async def item_transfer_select_call(
     await service.select_transfer_item(callback_data.item_id, callback_data.page)
 
 
+@items_router.callback_query(ItemTransferFieldCall.filter())
+async def item_transfer_field_call(
+    callback: CallbackQuery, callback_data: ItemTransferFieldCall, service: ItemService,
+):
+    await service.transfer_recipient_field(callback_data.field)
+    await callback.answer()
+
+
+@items_router.callback_query(ItemTransferUsersPageCall.filter())
+async def item_transfer_users_page_call(
+    callback: CallbackQuery, callback_data: ItemTransferUsersPageCall, service: ItemService,
+):
+    await service.transfer_users_page(callback_data.page)
+    await callback.answer()
+
+
+@items_router.callback_query(ItemTransferUserCall.filter())
+async def item_transfer_user_call(
+    callback: CallbackQuery, callback_data: ItemTransferUserCall, service: ItemService,
+):
+    await service.select_transfer_recipient(callback_data.user_id)
+    await callback.answer()
+
+
 async def is_transfer_input(message: Message, state: FSMContext):
     if message.chat.type == ChatType.PRIVATE:
         return True
@@ -224,16 +252,30 @@ async def item_transfer_quantity_input(message: Message, service: ItemService):
 
 
 async def is_transfer_recipient_input(message: Message, state: FSMContext):
+    if (message.text or '').startswith('/') and message.forward_origin is None:
+        return False
     fsm = ItemFSM(state)
-    chat_id, _ = await fsm.get_message()
+    chat_id, prompt_id = await fsm.get_message()
     if chat_id != message.chat.id or await fsm.get_value('thread_id') != message.message_thread_id:
+        return False
+    field = await fsm.get_value('recipient_field')
+    if field in USER_SEARCH_FIELDS:
+        return bool(message.text) and (
+            message.chat.type == ChatType.PRIVATE
+            or (message.reply_to_message is not None and message.reply_to_message.message_id == prompt_id)
+        )
+    if field == 'message':
+        return message.forward_origin is not None or (
+            message.reply_to_message is not None and message.reply_to_message.message_id != prompt_id
+        )
+    if field is not None:
         return False
     if message.chat.type == ChatType.PRIVATE or message.forward_origin is not None:
         return True
     return message.reply_to_message is not None
 
 
-@items_router.message(ItemState.transfer_recipient, ~F.text.startswith('/'), is_transfer_recipient_input)
+@items_router.message(ItemState.transfer_recipient, is_transfer_recipient_input)
 async def item_transfer_recipient_input(message: Message, service: ItemService):
     await service.transfer_recipient_input()
 

@@ -25,11 +25,6 @@ class MainLogic(BaseLogic):
     async def users_list(self, page: int | None = None, per_page: int | None = None):
         return await self.client.user_list(page=page, per_page=per_page)
     
-    async def users_search(self, page: int | None = None, per_page: int | None = None, **criteria: int | str):
-        if 'user_id' in criteria:
-            criteria['purpose_user_id'] = criteria.pop('user_id')
-        return await self.client.user_search(page=page, per_page=per_page, **criteria)
-
     async def user_delete(self, user_id: int):
         return await self.client.user_delete(user_id, headers=self.admin_headers())
 
