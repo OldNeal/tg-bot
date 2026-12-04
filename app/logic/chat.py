@@ -16,7 +16,7 @@ class ChatLogic(BaseLogic):
         )
 
     async def get_chat_info(self):
-        return await self.fetch_chat(self.chat.id, chat=self.chat, headers=self.headers)
+        return await self.fetch_chat(self.chat.id)
 
     async def chat_headers(self):
         return {'chat_id': str(await self.chat_id)}

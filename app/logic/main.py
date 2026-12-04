@@ -1,3 +1,4 @@
+from app.exception.base import CoreError
 from app.logic.base import BaseLogic
 from app.logic.utils import class_decor
 
@@ -34,6 +35,12 @@ class MainLogic(BaseLogic):
 
     async def user_info(self, user_id: int):
         return await self.client.get_info(headers={'user_id': str(user_id)})
+
+    async def unlink_discord(self):
+        result = await self.client.account_link_unlink()
+        if isinstance(result, self.schemas.HTTPValidationError):
+            raise CoreError('Core отклонил запрос на отвязку Discord')
+        return result
 
     async def beyonder_sistem_info(self):
         return await self.client.beyonder_sistem_info()

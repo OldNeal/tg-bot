@@ -114,7 +114,7 @@ class BaseService:
         if chat_settings is not None:
             return cls.message_ttl(chat_settings)
         try:
-            chat_settings = (await BaseLogic.fetch_chat(chat.id, chat=chat)).settings
+            chat_settings = (await BaseLogic.fetch_chat_for_broadcast(chat)).settings
         except (CoreError, HTTPError, APIException, ValidationError) as error:
             cls.botlog.logger.warning(
                 'Не удалось прочитать настройки автоудаления чата',

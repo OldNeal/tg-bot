@@ -27,6 +27,9 @@ class MainUsersPageCall(PageCall, prefix='main_users_page'):
 class MainUserInfoCall(MainCall, prefix='main_user_info'):
     user_id: int
 
+class MainUserDiscordCall(MainCall, prefix='user_discord'):
+    user_id: int
+
 class MainUserDeleteCall(MainCall, prefix='main_user_delete'):
     user_id: int
     confirmed: bool | None = None
@@ -50,8 +53,12 @@ class MainUserSettingsGroupCall(MainCall, prefix='main_user_settings_group'):
 class MainUserSettingsGroupDefaultCall(MainUserSettingsGroupCall, prefix='user_group_default'):
     pass
 
-class MainUserSettingEditCall(MainCall, prefix='main_user_setting_edit'):
+class MainUserSettingEditCall(MainCall, prefix='mse'):
     tag: str
+
+
+class LegacyMainUserSettingEditCall(MainUserSettingEditCall, prefix='main_user_setting_edit'):
+    pass
 
 
 class MainInfoByIdCall(MainCall, prefix='main_info_id'):

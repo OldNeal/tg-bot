@@ -13,7 +13,7 @@ class MainText(BaseText):
     @classmethod
     def user_settings_editor(cls, groups, group_tag: str | None = None):
         choice_labels = {
-            'notify_platform': {'telegram': 'Телеграм'},
+            'notify_platform': {'auto': 'Все подключённые платформы', 'telegram': 'Telegram', 'discord': 'Discord', 'both': 'Telegram и Discord'},
             'notify_type': {
                 'ephemeral_message': 'Эфемерное сообщение',
                 'private_chat': 'В личный чат с ботом',
@@ -47,8 +47,8 @@ class MainText(BaseText):
 
     @property
     def info(self):
-        member_text = [f'🏛 В организации не состоит']
-        beyonder_text = [f'🔮 Обычный смертный']
+        member_text = ['🏛 В организации не состоит']
+        beyonder_text = ['🔮 Обычный смертный']
 
         member = self.data.member
         beyonder = self.data.beyonder
@@ -83,15 +83,15 @@ class MainText(BaseText):
 
     @classmethod
     def state_clear(self):
-        return f'✅ Куки очищены'
+        return '✅ Куки очищены'
 
     @classmethod
     def state_pop(self):
-        return f'✅ Кук удален'
+        return '✅ Кук удален'
 
     @classmethod
     def state_dont_pop(self):
-        return f'❌ Кук не найден'
+        return '❌ Кук не найден'
 
     @classmethod
     def users_list(cls, count: int, page: int, max_page: int):
@@ -108,10 +108,14 @@ class MainText(BaseText):
         labels = {
             'user_id': 'внутренний ID',
             'tg_id': 'Telegram ID',
-            'username': 'username',
-            'name': 'имя',
+            'ds_id': 'Discord ID',
+            'username': 'username или его часть',
+            'name': 'имя или его часть',
         }
-        return f'✒️ Введите {labels[field]} пользователя'
+        prompt = f'✒️ Введите {labels[field]}'
+        if field in ('username', 'name'):
+            prompt += '\nПоиск по профилям Telegram и Discord.'
+        return prompt
 
     @classmethod
     def users_search_results(cls, count: int, page: int, max_page: int):
@@ -120,15 +124,28 @@ class MainText(BaseText):
         return f'🔎 Найдено пользователей: {count} {cls.page_text(page, max_page)}'
 
     @classmethod
-    def user_info(cls, user: AnswerUserBody):
+    def user_info(cls, user: AnswerUserBody, *, show_discord: bool = False):
         telegram = user.telegram
-        details = [
-            f'🏷 Внутренний ID: {user.user_id}',
-            f'🪦 Имя: {cls.user_mention(user)}',
-            f'🆔 Telegram ID: {telegram.tg_id if telegram else "❌"}',
-            f'🔗 Username: {cls.html(telegram.username or '❌').escape().openmessage(telegram.tg_id) if telegram else '❌'}',
-        ]
+        discord = user.discord
+        details = [f'🏷 Внутренний ID: {user.user_id}']
+        if show_discord and discord is not None:
+            if discord.global_name:
+                details.append(f'🪦 Имя: {cls.html(discord.global_name).escape()}')
+            details.extend([
+                f'🆔 Discord ID: {discord.ds_id}',
+                f'🔗 Username: {cls.html(discord.username).escape()}',
+            ])
+        else:
+            details.extend([
+                f'🪦 Имя: {cls.user_mention(user)}',
+                f'🆔 Telegram ID: {telegram.tg_id if telegram else "❌"}',
+                f'🔗 Username: {cls.html(telegram.username or '❌').escape().openmessage(telegram.tg_id) if telegram else '❌'}',
+            ])
         return '👤 Аккаунт' + cls.html(cls.html.joined(details)).blockquote()
+
+    @classmethod
+    def discord_unlink_confirm(cls, user: AnswerUserBody):
+        return cls.user_info(user, show_discord=True) + '\n\n🔓 Вы хотите отвязать этот Discord-аккаунт?'
 
     @classmethod
     def user_updated(cls):

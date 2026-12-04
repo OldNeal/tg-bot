@@ -30,7 +30,7 @@ from app.exception.base import (
     CommandUnavailableError
 )
 from app.exception.question import QuestionPrivateChatError
-from app.logic.base import BaseLogic
+from app.logic.base import BaseLogic, request_headers, resolve_user_id
 from app.redis.store import store
 from app.service.base import BaseService
 from app.validate.tg import Answer
@@ -90,8 +90,8 @@ class UserUpdateMiddleware(BaseMiddleware):
                         try:
                             if not await store.user.is_user_updated(user.id):
                                 request_id = data.get('request_id')
-                                user_id = await BaseLogic.resolve_user_id(
-                                    user.id, user=user, headers=BaseLogic.request_headers(request_id),
+                                user_id = await resolve_user_id(
+                                    user.id, user=user, headers=request_headers(request_id),
                                 )
                                 data['user_id'] = user_id
                                 logic = BaseLogic(
@@ -215,12 +215,12 @@ class ExceptionCallbackQueryMiddleware(BaseMiddleware):
     ) -> Any:
         is_send_exception = get_flag(data, 'is_send_exception', default=True)
         callback_data: BaseCall = data.get('callback_data')
-        check_is_user = True            
+        check_is_user = True
         answer_text = ''
         try:
             if check_is_user and callback_data.is_check:
                 if event.from_user.id != callback_data.tg_id:
-                    raise ALienCallbackError(f'This user enter is alien event keyboard', tg_id=event.from_user.id, chat_id=event.message.chat.id)
+                    raise ALienCallbackError('This user enter is alien event keyboard', tg_id=event.from_user.id, chat_id=event.message.chat.id)
             result = await handler(event, data)
             return result, event
         except BotError as bote:
@@ -283,17 +283,17 @@ class ServiceMiddleware(BaseMiddleware):
         user = data['event_from_user']
         user_id = data.get('user_id')
         if user_id is None:
-            user_id = await BaseLogic.resolve_user_id(
-                user.id, user=user, headers=BaseLogic.request_headers(kwargs['request_id']),
+            user_id = await resolve_user_id(
+                user.id, user=user, headers=request_headers(kwargs['request_id']),
             )
             data['user_id'] = user_id
         data['service'] = self.service(
             user=user,
             user_id=user_id,
-            chat=data.get('event_chat'), 
-            message=data.get('event_update').message, 
-            callback=data.get('event_update').callback_query, 
-            state=data.get('state'), 
+            chat=data.get('event_chat'),
+            message=data.get('event_update').message,
+            callback=data.get('event_update').callback_query,
+            state=data.get('state'),
             **kwargs
             )
         return await handler(event, data)

@@ -1,4 +1,5 @@
 import random, html, json, markdown
+from collections.abc import Iterable
 from typing import Any
 from html.parser import HTMLParser
 
@@ -479,6 +480,102 @@ class TextHTML(TextHTMLBase):
         if isinstance(result, str) and not isinstance(result, TextHTML):
             return TextHTML(result)
         return result
+
+
+
+class TextMD(str):
+    """Цепочное форматирование текста для parse_mode="MarkdownV2"."""
+
+    @staticmethod
+    def _escape_chars(text: str, chars: str) -> str:
+        table = {ord(char): '\\' + char for char in chars}
+        return text.translate(table)
+
+    def escape(self) -> "TextMD":
+        """Экранирует обычный текст перед добавлением разметки."""
+        return TextMD(self._escape_chars(self, '\\_*[]()~`>#+-=|{}.!'))
+
+    def bold(self) -> "TextMD":
+        return TextMD(f'*{self}*')
+
+    def italic(self) -> "TextMD":
+        return TextMD(f'_{self}_')
+
+    def underline(self) -> "TextMD":
+        separator = '**' if self.endswith('_') else ''
+        return TextMD(f'__{self}{separator}__')
+
+    def strikethrough(self) -> "TextMD":
+        return TextMD(f'~{self}~')
+
+    def spoiler(self) -> "TextMD":
+        return TextMD(f'||{self}||')
+
+    def code(self) -> "TextMD":
+        code = self._escape_chars(self, '\\`')
+        return TextMD(f'`{code}`')
+
+    def pre(self, language: str = 'python') -> "TextMD":
+        code = self._escape_chars(self, '\\`')
+        return TextMD(f'```{language}\n{code}\n```')
+
+    def href(self, url: str) -> "TextMD":
+        url = self._escape_chars(url, '\\)')
+        return TextMD(f'[{self}]({url})')
+
+    def mention(self, user_id: int) -> "TextMD":
+        return self.href(f'tg://user?id={user_id}')
+
+    def custom_emoji(self, emoji_id: str) -> "TextMD":
+        return TextMD(f'!{self.href(f"tg://emoji?id={emoji_id}")}')
+
+    def emoji(self, emoji_id: str | None = None) -> "TextMD":
+        return self.custom_emoji(emoji_id) if emoji_id else self
+
+    def blockquote(self, expandable: bool = False, cite: str | None = None) -> "TextMD":
+        content = f'{self}\n{TextMD(cite).escape()}' if cite else self
+        quote = '\n'.join(f'>{line}' for line in content.split('\n'))
+        return TextMD(f'**{quote}||' if expandable else quote)
+
+    def message_href(
+        self, message_id: int, username: str | None = None, chat_id: int | None = None
+    ) -> "TextMD | None":
+        if username:
+            return self.href(f'https://t.me/{username}/{message_id}')
+        if str(chat_id).startswith('-100'):
+            return self.href(f'https://t.me/c/{str(chat_id)[4:]}/{message_id}')
+        return None
+
+    @classmethod
+    def separator(cls, sep: str | None = None, n: int = 1) -> "TextMD":
+        return cls(n * (sep or SEP_STR_DEFAULT))
+
+    @classmethod
+    def joined(cls, iter: list[str], sep: str | None = None) -> "TextMD":
+        return cls.separator(sep=sep).join(iter)
+
+    @classmethod
+    def num_list(cls, items: list[str], sep: str | None = None) -> "TextMD":
+        return cls.joined([f'{index}\\. {item}' for index, item in enumerate(items, 1)], sep=sep)
+
+    def join(self, iterable: Iterable[str]) -> "TextMD":
+        return TextMD(super().join(iterable))
+
+    def __add__(self, other: str) -> "TextMD":
+        if not isinstance(other, str):
+            return NotImplemented
+        return TextMD(super().__add__(other))
+
+    def __radd__(self, other: str) -> "TextMD":
+        if not isinstance(other, str):
+            return NotImplemented
+        return TextMD(str.__add__(other, self))
+
+    def __mul__(self, n: int) -> "TextMD":
+        return TextMD(super().__mul__(n))
+
+    __rmul__ = __mul__
+
 
 def get_invisibly_edited():
     return str('\u200b'*random.choice(range(10)))   

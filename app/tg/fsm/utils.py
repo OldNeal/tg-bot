@@ -111,3 +111,7 @@ class PromoCodeFSM(FSMUtils):
 
 class ChatFSM(FSMUtils):
     prefixs = ['chat_settings']
+
+
+class AccountLinkFSM(FSMUtils):
+    prefixs = ['account_link']

@@ -4,6 +4,8 @@ class MainState(StatesGroup):
     users_search = State()
     settings = State()
     setting_text = State()
+    discord_link = State()
+    link_code = State()
 
 class OrganState(StatesGroup):
     create = State()
@@ -53,3 +55,8 @@ class PromoCodeState(StatesGroup):
 class ChatState(StatesGroup):
     settings = State()
     setting_text = State()
+
+
+class AccountLinkState(StatesGroup):
+    discord_id = State()
+    code = State()

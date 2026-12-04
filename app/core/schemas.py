@@ -9,6 +9,15 @@ import pydantic
 
 from clientele.schemas import ListResponse  # noqa
 
+class AccountLinkResponse(pydantic.BaseModel):
+    request_id: str
+    status: str
+    expires_at: str
+    initiator_platform: str
+    initiator_user_id: int
+    recipient_user_id: int
+
+
 class AdvancementEntry(pydantic.BaseModel):
     id: int
     user_id: int
@@ -176,6 +185,11 @@ class AnswerChatSettingValues(pydantic.BaseModel):
     values: dict[str, typing.Any]
 
 
+class AnswerDiscordServerBody(pydantic.BaseModel):
+    server_id: int
+    discord: "DiscordServerBody"
+
+
 class AnswerGAFullInfo(pydantic.BaseModel):
     group: str
     name: str
@@ -242,6 +256,10 @@ class AnswerMemberInfo(pydantic.BaseModel):
     chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     member: typing.Optional[typing.Union["MemberInfo", None]] = None
     for_buttons: typing.Optional[typing.Union["ForButtons", None]] = None
+
+
+class AnswerMetricsRestore(pydantic.BaseModel):
+    status: str
 
 
 class AnswerMyQuestions(pydantic.BaseModel):
@@ -566,6 +584,7 @@ class AnswerUserBody(pydantic.BaseModel):
     description: typing.Optional[str | None] = None
     setting: "UserSettingValidate"
     telegram: typing.Optional[typing.Union["TelegramBody", None]] = None
+    discord: typing.Optional[typing.Union["DiscordBody", None]] = None
 
 
 class AnswerUserQuestionStatistics(pydantic.BaseModel):
@@ -624,11 +643,41 @@ class ChatSettingValidate(pydantic.BaseModel):
     message_ttl_minutes: int | None
 
 
+class ConfirmDiscordAccountLink(pydantic.BaseModel):
+    accept_deletion: typing.Literal[True]
+    code: typing.Optional[str | None] = None
+
+
+class ConfirmTelegramAccountLink(pydantic.BaseModel):
+    accept_deletion: typing.Literal[True]
+    code: typing.Optional[str | None] = None
+
+
+class CreateAccountLink(pydantic.BaseModel):
+    discord_id: int | None = None
+    telegram_id: int | None = None
+
+
 class CreateAdvancement(pydantic.BaseModel):
     occurred_at: str
     old: typing.Optional[typing.Union["AdvancementSequenceInput", None]] = None
     new: typing.Optional[typing.Union["AdvancementSequenceInput", None]] = None
     note: typing.Optional[str | None] = None
+
+
+class CurrentAccountLink(pydantic.BaseModel):
+    request: typing.Union["AccountLinkResponse", None]
+
+
+class DiscordBody(pydantic.BaseModel):
+    ds_id: int
+    username: str
+    global_name: typing.Optional[str | None] = None
+
+
+class DiscordServerBody(pydantic.BaseModel):
+    ds_id: int
+    name: str
 
 
 class ForButtons(pydantic.BaseModel):
@@ -758,6 +807,10 @@ class QueryChatUpdate(pydantic.BaseModel):
     owner_id: typing.Optional[int | None] = None
 
 
+class QueryDiscordServerUpdate(pydantic.BaseModel):
+    discord: "DiscordServerBody"
+
+
 class QueryItemChange(pydantic.BaseModel):
     purpose_user_id: int
     item_id: int
@@ -803,9 +856,9 @@ class QueryPromoCodeExists(pydantic.BaseModel):
 
 
 class QueryPromoCodeSettings(pydantic.BaseModel):
-    total_activation_limit: int | None
-    user_activation_limit: int | None
-    activation_cooldown_seconds: int | None
+    total_activation_limit: int | None = None
+    user_activation_limit: int | None = None
+    activation_cooldown_seconds: int | None = None
 
 
 class QueryQuestionCreate(pydantic.BaseModel):
@@ -826,7 +879,9 @@ class QueryUserSettingDefault(pydantic.BaseModel):
 
 
 class QueryUserUpdate(pydantic.BaseModel):
-    telegram: typing.Union["TelegramBody", None]
+    platform: str
+    telegram: typing.Optional[typing.Union["TelegramBody", None]] = None
+    discord: typing.Optional[typing.Union["DiscordBody", None]] = None
 
 
 class Question(pydantic.BaseModel):
@@ -1070,17 +1125,19 @@ class UserSettingDefault(pydantic.BaseModel):
 
 
 class UserSettingValidate(pydantic.BaseModel):
-    hidden_top: bool
+    name_source: str = 'telegram'
     get_notify: bool
     notify_activity_points: bool = True
     notify_item_give: bool = True
     notify_item_take: bool = True
     notify_item_transfer: bool = True
     notify_organ: bool = True
+    block_account_link_codes: bool = False
     notify_platform: str
-    notify_type: str
+    use_telegram_features: bool = True
     use_ephemeral_message: bool
     use_rich_message: bool = True
+    use_discord_ephemeral_message: bool = True
     is_ephemeral: bool = False
     is_send_to_private: bool = False
 
@@ -1169,6 +1226,10 @@ class ChatUpdateHeaders(pydantic.BaseModel):
     chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
+class DiscordServerUpdateHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
 class ChatTelegramHeaders(pydantic.BaseModel):
     chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
@@ -1213,6 +1274,48 @@ class UserSettingsDefaultHeaders(pydantic.BaseModel):
     chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
+class AccountLinkCreateHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    platform: str = pydantic.Field(serialization_alias="platform")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class AccountLinkUnlinkHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    platform: str = pydantic.Field(serialization_alias="platform")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class AccountLinkCurrentHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    platform: str = pydantic.Field(serialization_alias="platform")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class AccountLinkCloseHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    platform: str = pydantic.Field(serialization_alias="platform")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class AccountLinkStatusHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    platform: str = pydantic.Field(serialization_alias="platform")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class AccountLinkConfirmDiscordHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    platform: str = pydantic.Field(serialization_alias="platform")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class AccountLinkConfirmTelegramHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    platform: str = pydantic.Field(serialization_alias="platform")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
 class ActivityPointsHeaders(pydantic.BaseModel):
     user_id: int = pydantic.Field(serialization_alias="user_id")
     chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
@@ -1237,6 +1340,11 @@ class ActivityPointsLimitResetHeaders(pydantic.BaseModel):
 class ActivityPointsLimitResetGlobalHeaders(pydantic.BaseModel):
     user_id: int = pydantic.Field(serialization_alias="user_id")
     is_admin: bool = pydantic.Field(serialization_alias="is_admin")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class AchievementMetricsRestoreHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
     chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
@@ -1495,12 +1603,14 @@ class QuestionLimitHeaders(pydantic.BaseModel):
 class ItemGiveHeaders(pydantic.BaseModel):
     user_id: int = pydantic.Field(serialization_alias="user_id")
     is_admin: bool = pydantic.Field(serialization_alias="is_admin")
+    notify_recipient: bool = pydantic.Field(serialization_alias="notify_recipient")
     chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class ItemTakeHeaders(pydantic.BaseModel):
     user_id: int = pydantic.Field(serialization_alias="user_id")
     is_admin: bool = pydantic.Field(serialization_alias="is_admin")
+    notify_recipient: bool = pydantic.Field(serialization_alias="notify_recipient")
     chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
@@ -1740,7 +1850,7 @@ class LogsFileNamesHeaders(pydantic.BaseModel):
     chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
-class MainHeaders(pydantic.BaseModel):
+class MainEndpointHeaders(pydantic.BaseModel):
     chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
 
 def get_subclasses_from_same_file() -> list[typing.Type[pydantic.BaseModel]]:
