@@ -172,7 +172,11 @@ class ExceptionMessageMiddleware(BaseMiddleware):
         is_send_exception = get_flag(data, 'is_send_exception', default=True)
         is_message_delete = True
         if is_send_dowload_sticker:
-            dowload = await answer('⏳')
+            download = await data['bot'].send_message(
+                chat_id=event.chat.id,
+                message_thread_id=event.message_thread_id if event.is_topic_message else None,
+                text='⏳',
+            )
         try:
             result = await handler(event, data)
             return result
@@ -195,7 +199,7 @@ class ExceptionMessageMiddleware(BaseMiddleware):
         finally:
             if is_send_dowload_sticker:
                 try:
-                    await dowload.delete()
+                    await download.delete()
                 except TelegramBadRequest as error:
                     if 'message to delete not found' not in error.message.lower():
                         raise

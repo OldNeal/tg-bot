@@ -125,6 +125,17 @@ class BaseLogic:
             raise CoreError(result.message, status_code=result.status_code)
         return result
 
+    @classmethod
+    async def fetch_chat_for_broadcast(cls, chat: Chat) -> schemas.AnswerChatBody:
+        result = await cls.core_client.chat_telegram(
+            tg_id=chat.id, headers=request_headers(None, platform=cls.platform),
+        )
+        if isinstance(result, BaseExceptionResponse):
+            raise CoreError(result.message, status_code=result.status_code)
+        if not isinstance(result, schemas.AnswerChatBody):
+            raise CoreError('Не удалось получить данные чата из Core')
+        return result
+
     async def chat_owner_id(self, chat: Chat, *, headers: dict[str, str] | None = None) -> int | None:
         try:
             administrators = await bot.get_chat_administrators(chat.id)
