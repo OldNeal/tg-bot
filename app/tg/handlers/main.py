@@ -11,10 +11,12 @@ from app.service.utils import DEFAULT_BOT_ERROR_HANDLER
 from app.tg.args import Optionals, Requireds
 from app.tg.middlewares import ServiceMiddleware
 from app.tg.callback.base import MenuCall
+from app.tg.callback.account_link import DiscordUnlinkCall
 from app.tg.callback.main import (
     MainInfoCall,
     MainInfoByIdCall,
     MainUserInfoCall,
+    MainUserDiscordCall,
     MainUserDeleteCall,
     MainUserSettingsCall,
     MainUserSettingsRedactCall,
@@ -23,6 +25,7 @@ from app.tg.callback.main import (
     MainUserSettingsGroupCall,
     MainUserSettingsGroupDefaultCall,
     MainUserSettingEditCall,
+    LegacyMainUserSettingEditCall,
     MainUsersCall,
     MainUsersPageCall,
     MainUsersSearchCall,
@@ -41,11 +44,13 @@ from app.tg.handlers.activity import activity_router
 from app.tg.handlers.items import items_router
 from app.tg.handlers.chat import chat_router
 from app.tg.handlers.promocode import promocode_router
+from app.tg.handlers.account_link import account_link_router
 
 main_router = Router()
 main_router.message.middleware(ServiceMiddleware(MainService))
 main_router.callback_query.middleware(ServiceMiddleware(MainService))
 main_router.include_routers(
+    account_link_router,
     chat_router,
     beyonder_router,
     organ_router,
@@ -214,6 +219,16 @@ async def user_info_call(
     await service.user_info(callback_data.user_id)
 
 
+@main_router.callback_query(MainUserDiscordCall.filter())
+async def user_discord_call(callback: CallbackQuery, callback_data: MainUserDiscordCall, service: MainService):
+    await service.user_info(callback_data.user_id, show_discord=True)
+
+
+@main_router.callback_query(DiscordUnlinkCall.filter())
+async def discord_unlink_call(callback: CallbackQuery, callback_data: DiscordUnlinkCall, service: MainService):
+    await service.unlink_discord(callback_data.discord_id, confirmed=callback_data.confirmed)
+
+
 @main_router.callback_query(MainUserSettingsCall.filter())
 async def user_settings_call(callback: CallbackQuery, callback_data: MainUserSettingsCall, service: MainService):
     await service.get_user_settings()
@@ -249,6 +264,7 @@ async def user_settings_group_call(callback: CallbackQuery, callback_data: MainU
 
 
 @main_router.callback_query(MainUserSettingEditCall.filter())
+@main_router.callback_query(LegacyMainUserSettingEditCall.filter())
 async def user_setting_edit_call(callback: CallbackQuery, callback_data: MainUserSettingEditCall, service: MainService):
     await service.edit_user_setting(callback_data.tag)
 

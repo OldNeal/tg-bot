@@ -1,3 +1,4 @@
+from app.tg.callback.account_link import DiscordUnlinkCall, MainDiscordLinkCall
 from aiogram.types import CopyTextButton, InlineKeyboardButton, InlineKeyboardMarkup, DisabledButton
 from aiogram.enums import ButtonStyle
 
@@ -8,6 +9,7 @@ from app.tg.callback.main import (
     MainBackCall,
     MainInfoByIdCall,
     MainUserInfoCall,
+    MainUserDiscordCall,
     MainUserDeleteCall,
     MainUserSettingsCall,
     MainUserSettingsRedactCall,
@@ -26,16 +28,14 @@ from app.tg.callback.organ import OrganMemberByIdCall
 from app.tg.callback.items import ItemInventoryCall
 from app.tg.callback.promocode import PromoCodeCall
 from app.tg.text.base import BaseText
+from app.tg.text.emodzi import Emodzi
 from app.validate.core import AnswerBaseInfo, AnswerUserBody
 from app.tg.settings import is_setting_available, selected_setting_group, values_by_tag
+from app.tg.user_search import USER_SEARCH_FIELDS
+
 
 class MainIKB(BotIKB):    
-    search_fields = {
-        'user_id': '🏷 Внутренний ID',
-        'tg_id': '🆔 Telegram ID',
-        'name': '🪦 Имя',
-        'username': '🔗 Username',
-    }
+    search_fields = USER_SEARCH_FIELDS
 
     def menu(self, show_chat: bool = False):
         self.builder.button(text='👤 Аккаунт', callback_data=MenuCall(where='user', tg_id=self.tg_id))
@@ -78,17 +78,45 @@ class MainIKB(BotIKB):
                 ))
         return self.builder.adjust(1).as_markup()
 
-    def user_info(self, data: AnswerBaseInfo):
+    def user_info(self, data: AnswerBaseInfo, *, show_discord: bool = False):
         purpose = data.purpose
         telegram = purpose.telegram if purpose else None
         if telegram is None:
             return self.builder.as_markup()
 
+        discord_linked = purpose.discord is not None
+        if discord_linked:
+            telegram_call = MainUserInfoCall(user_id=purpose.user_id, tg_id=self.tg_id)
+            discord_call = MainUserDiscordCall(user_id=purpose.user_id, tg_id=self.tg_id)
+            self.builder.row(
+                InlineKeyboardButton(
+                    text='Telegram' if show_discord else '✅ Telegram',
+                    icon_custom_emoji_id=str(Emodzi.TELEGRAM_ICON_ID),
+                    callback_data=telegram_call.pack() if show_discord else None,
+                    disabled=None if show_discord else DisabledButton(),
+                ),
+                InlineKeyboardButton(
+                    text='✅ Discord' if show_discord else 'Discord',
+                    icon_custom_emoji_id=str(Emodzi.DISCORD_ICON_ID),
+                    callback_data=None if show_discord else discord_call.pack(),
+                    disabled=DisabledButton() if show_discord else None,
+                ),
+            )
         self.builder.button(
                 text='🪪 Карточка',
                 callback_data=MainInfoByIdCall(user_id=purpose.user_id, tg_id=self.tg_id),
             )
         if telegram.tg_id == self.tg_id:
+            if purpose.discord is None:
+                self.builder.button(
+                    text='🔗 Привязать Discord',
+                    callback_data=MainDiscordLinkCall(tg_id=self.tg_id),
+                )
+            elif show_discord:
+                self.builder.button(
+                    text='🔓 Отвязать Discord',
+                    callback_data=DiscordUnlinkCall(tg_id=self.tg_id, discord_id=purpose.discord.ds_id),
+                )
             self.builder.button(
                 text='⚙️ Настройки',
                 callback_data=MainUserSettingsCall(tg_id=self.tg_id),
@@ -97,9 +125,20 @@ class MainIKB(BotIKB):
                             text='🗑 Удалить аккаунт',
                             callback_data=MainUserDeleteCall(user_id=purpose.user_id, tg_id=self.tg_id),
                         )
-        return self.builder.adjust(1).as_markup()
+        return self.builder.adjust(*(2, 1) if discord_linked else (1,)).as_markup()
 
-    def user_settings_editor(self, groups, group_tag: str | None = None):
+    def confirm_discord_unlink(self, user_id: int, discord_id: int):
+        self.builder.button(
+            text='✅ Да, отвязать',
+            callback_data=DiscordUnlinkCall(tg_id=self.tg_id, discord_id=discord_id, confirmed=True),
+        )
+        self.builder.button(
+            text='❌ Нет, отмена',
+            callback_data=MainUserDiscordCall(tg_id=self.tg_id, user_id=user_id),
+        )
+        return self.builder.adjust(2).as_markup()
+
+    def user_settings_editor(self, groups, group_tag: str | None = None, *, discord_linked: bool):
         values = values_by_tag(groups)
         selected = selected_setting_group(groups, group_tag)
         for group in [selected] if selected else []:
@@ -119,6 +158,8 @@ class MainIKB(BotIKB):
             lambda tag: MainUserSettingsGroupCall(tag=tag, tg_id=self.tg_id),
             reset_callback=MainUserSettingsGroupDefaultCall(tag=selected.tag, tg_id=self.tg_id) if selected else None,
         )
+        if not discord_linked and (selected is None or selected.tag == 'main'):
+            self.builder.row(InlineKeyboardButton(text='Привязать аккаунт', callback_data=MainDiscordLinkCall(tg_id=self.tg_id).pack()))
         self.builder.row(InlineKeyboardButton(text='🔩 Сбросить все настройки', callback_data=MainUserSettingsDefaultCall(is_all=True, tg_id=self.tg_id).pack()))
         self.builder.row(InlineKeyboardButton(text='🧾 Редактировать через JSON', callback_data=MainUserSettingsModeCall(is_json=True, tg_id=self.tg_id).pack()))
         self.builder.row(InlineKeyboardButton(text='↩️ К аккаунту', callback_data=MenuCall(where='user', tg_id=self.tg_id).pack()))

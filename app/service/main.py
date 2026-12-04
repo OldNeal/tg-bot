@@ -3,7 +3,6 @@ from aiogram.filters import CommandObject
 import json5
 
 from app.exception.base import PermissionError
-from app.exception.args import UserSearchIdError, UserSearchValueError
 from app.service.base import BaseService, AnswerBody
 from app.logic.main import MainLogic
 from app.tg.text.main import MainText
@@ -14,6 +13,7 @@ from app.tg.fsm.utils import MainFSM
 from app.validate.core import AnswerUsersBody
 from app.exception.base import JSONEnterError
 from app.tg.settings import coerce_setting_input, is_setting_available, selected_setting_group, values_by_tag
+from app.tg.user_search import parse_user_search
 
 class MainService(BaseService):
     logic_class: type[MainLogic] = MainLogic
@@ -119,22 +119,7 @@ class MainService(BaseService):
             await self.fsm.set_state()
             return await self.users_search_fields()
 
-        value = (self.message.text or '').strip()
-        if not value:
-            raise UserSearchValueError()
-        if field in ('user_id', 'tg_id'):
-            try:
-                parsed_value = int(value)
-            except ValueError:
-                raise UserSearchIdError() from None
-            if parsed_value <= 0:
-                raise UserSearchIdError()
-        else:
-            parsed_value = value.removeprefix('@') if field == 'username' else value
-            if not parsed_value:
-                raise UserSearchValueError()
-
-        criteria = {field: parsed_value}
+        criteria = parse_user_search(field, self.message.text)
         data = await self.logic.users_search(page=0, **criteria)
         await self.fsm.update_data(search=criteria, page=data.page.number)
         await self.fsm.set_state()
@@ -157,7 +142,7 @@ class MainService(BaseService):
         data: AnswerUsersBody,
         is_search: bool = False,
         notice: str | None = None,
-    ):  
+    ):
         current_page = data.users
         max_page = data.page.max
         page = data.page.number
@@ -169,7 +154,6 @@ class MainService(BaseService):
             text = self.text.users_list(count, page, max_page)
         if notice:
             text = f'{notice}{TextHTML.separator(n=2)}{text}'
-        print(data, len(data.users))
         return await self.answer([
             AnswerBody(
                 text=text,
@@ -188,19 +172,45 @@ class MainService(BaseService):
             )
         ])
 
-    async def user_info(self, user_id: int | None = None):
+    async def user_info(self, user_id: int | None = None, *, show_discord: bool = False):
         await self.fsm.set_state()
         data = await self.logic.user_info(user_id if not user_id is None else self.user_id)
+        discord = data.purpose.discord
+        show_discord = discord is not None and (show_discord or data.purpose.telegram is None)
         return await self.answer([
             AnswerBody(
-                text=self.text.user_info(data.purpose),
+                text=self.text.user_info(data.purpose, show_discord=show_discord),
                 data=data,
-                reply_markup=self.IKB.user_info(data)
+                reply_markup=self.IKB.user_info(data, show_discord=show_discord),
+            )
+        ])
+
+    async def unlink_discord(self, discord_id: int, *, confirmed: bool):
+        data = await self.logic.user_info(self.user_id)
+        user = data.purpose
+        if (
+            user is None or user.telegram is None or user.telegram.tg_id != self.tg_id
+            or user.discord is None or user.discord.ds_id != discord_id
+        ):
+            await self.callback.answer('❌ Привязка Discord уже изменилась', show_alert=True)
+            return await self.user_info(show_discord=True)
+
+        if confirmed:
+            await self.logic.unlink_discord()
+            await self.callback.answer('✅ Discord-аккаунт отвязан')
+            return await self.user_info()
+
+        await self.callback.answer()
+        return await self.answer([
+            AnswerBody(
+                text=self.text.discord_unlink_confirm(user),
+                data=data,
+                reply_markup=self.IKB.confirm_discord_unlink(user.user_id, discord_id),
             )
         ])
 
     USER_SETTING_CHOICES = {
-        'notify_platform': {'telegram': 'Телеграм'},
+        'notify_platform': {'auto': 'Все подключённые платформы', 'telegram': 'Telegram', 'discord': 'Discord', 'both': 'Telegram и Discord'},
         'notify_type': {
             'ephemeral_message': 'Эфемерное сообщение',
             'private_chat': 'В личный чат с ботом',
@@ -234,7 +244,9 @@ class MainService(BaseService):
             AnswerBody(
                 text=self.text.user_settings_editor(data.settings.groups, group_tag),
                 data=data,
-                reply_markup=self.IKB.user_settings_editor(data.settings.groups, group_tag),
+                reply_markup=self.IKB.user_settings_editor(
+                    data.settings.groups, group_tag, discord_linked=data.user.discord is not None,
+                ),
             )
         ])
 
@@ -406,5 +418,3 @@ class MainService(BaseService):
                 reply_markup=self.IKB.back('main'),
             )
         ])
-    
-            

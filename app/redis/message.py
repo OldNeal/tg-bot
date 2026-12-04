@@ -6,6 +6,7 @@ from app.redis.base import BaseHashs, BaseStore
 class MessageHashs(BaseHashs):
     TELEGRAM = 'message:telegram:*'
     GET_ACTIVITY_POINT = 'message:telegram:notify:get-activity-point'
+    ACCOUNT_LINK = 'message:telegram:notify:account-link'
     ITEM = 'message:telegram:notify:item:{action}'
     ORGAN = 'message:telegram:notify:organ:{action}'
 

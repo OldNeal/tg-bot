@@ -29,6 +29,18 @@ class ItemTransferPageCall(PageCall, prefix='item_transfer_page'):
     pass
 
 
+class ItemTransferFieldCall(BaseCall, prefix='tr_field'):
+    field: str
+
+
+class ItemTransferUsersPageCall(PageCall, prefix='tr_users_page'):
+    pass
+
+
+class ItemTransferUserCall(BaseCall, prefix='tr_user'):
+    user_id: int
+
+
 class ItemActionCall(ItemInfoCall, prefix='item_action'):
     action: str
 

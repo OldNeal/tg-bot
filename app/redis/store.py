@@ -5,6 +5,7 @@ from app.redis.chat import ChatStore
 from app.redis.activity import ActivityStore
 from app.redis.question import QuestionStore
 from app.redis.message import MessageStore
+from app.redis.account_link import AccountLinkStore
 from app.redis.group_message import GroupMessageStore
 
 class Store:
@@ -17,6 +18,7 @@ class Store:
         self.activity = ActivityStore(client, **kwargs)
         self.question = QuestionStore(client, **kwargs)
         self.message = MessageStore(client, **kwargs)
+        self.account_link = AccountLinkStore(client, **kwargs)
         self.group_message = GroupMessageStore(client, **kwargs)
 
     @classmethod

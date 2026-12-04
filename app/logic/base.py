@@ -11,11 +11,41 @@ from app.logic.utils import class_decor, core_error_decor, BaseExceptionResponse
 from app.logic.core_client import ChatContextClient
 from app.redis.store import store
 
+def request_headers(request_id: str | None, *, platform: str = 'telegram') -> dict[str, str]:
+    headers = {'platform': platform}
+    if request_id:
+        headers['request_id'] = request_id
+    return headers
+
+
+@core_error_decor
+async def resolve_user_id(
+    tg_id: int, *, user: User | None = None, headers: dict[str, str] | None = None,
+    core_client=client, user_store=store.user,
+) -> int:
+    user_id = await user_store.get_user_id(tg_id)
+    if user_id is not None:
+        return user_id
+
+    result = await core_client.user_telegram(tg_id=tg_id, headers=headers)
+    if isinstance(result, BaseExceptionResponse) and result.status_code == 432 and user is not None:
+        result = await core_client.user_new(
+            schemas.QueryUserUpdate(
+                platform='telegram',
+                telegram=schemas.TelegramBody(tg_id=tg_id, username=user.username, fullname=user.full_name),
+            ),
+            headers=headers,
+        )
+    if isinstance(result, BaseExceptionResponse):
+        raise CoreError(result.message, status_code=result.status_code)
+    return result.user_id
+
 @class_decor
 class BaseLogic:
-    client = client
+    core_client = client
     schemas = schemas
     store = store
+    platform = 'telegram'
 
     def __init__(
         self, user: User, chat: Chat, purpose_tg_id: int | None = None, *, user_id: int, **kwargs,
@@ -25,44 +55,30 @@ class BaseLogic:
         self.user_id = user_id
         self.purpose_tg_id = purpose_tg_id or user.id
         self.kwargs = kwargs
-        self.headers = self.request_headers(self.request_id)
+        self.headers = request_headers(self.request_id, platform=self.platform)
         self.client = ChatContextClient(
-            type(self).client, chat, headers=self.headers | {'user_id': str(user_id)},
+            type(self).core_client, chat, headers=self.headers | {'user_id': str(user_id)},
         )
 
-    @classmethod
-    def request_headers(cls, request_id: str | None) -> dict[str, str]:
-        return {'platform': 'telegram', 'request_id': request_id} if request_id else {'platform': 'telegram'}
+    @property
+    def tg_id(self):
+        return self.user.id
 
     def admin_headers(self, *, is_admin: bool | None = None) -> dict[str, str]:
         enabled = self.is_admin if is_admin is None else is_admin
         return {'is_admin': 'true' if enabled else 'false'}
 
-    @classmethod
-    @core_error_decor
-    async def resolve_user_id(
-        cls, tg_id: int, *, user: User | None = None, headers: dict[str, str] | None = None,
-    ) -> int:
-        user_id = await cls.store.user.get_user_id(tg_id)
-        if user_id is not None:
-            return user_id
-
-        result = await cls.client.user_telegram(tg_id=tg_id, headers=headers)
-        if isinstance(result, BaseExceptionResponse) and result.status_code == 432 and user is not None:
-            result = await cls.client.user_new(
-                cls.schemas.QueryUserUpdate(
-                    telegram=cls.schemas.TelegramBody(tg_id=tg_id, username=user.username, fullname=user.full_name),
-                ),
-                headers=headers,
-            )
-        if isinstance(result, BaseExceptionResponse):
-            raise CoreError(result.message, status_code=result.status_code)
-        return result.user_id
-
     async def get_user_id(self, tg_id: int) -> int:
         if tg_id == self.user.id:
             return self.user_id
-        return await self.resolve_user_id(tg_id, headers=self.headers)
+        return await resolve_user_id(
+            tg_id, headers=self.headers, core_client=self.core_client, user_store=self.store.user,
+        )
+
+    async def users_search(self, page: int | None = None, per_page: int | None = None, **criteria: int | str):
+        if 'user_id' in criteria:
+            criteria['purpose_user_id'] = criteria.pop('user_id')
+        return await self.client.user_search(page=page, per_page=per_page, **criteria)
 
     async def account_settings(self):
         return await self.client.user_settings_values()
@@ -70,6 +86,7 @@ class BaseLogic:
     async def update_user(self):
         return await self.client.user_new(
             self.schemas.QueryUserUpdate(
+                platform=self.platform,
                 telegram=self.schemas.TelegramBody(
                     tg_id=self.user.id,
                     username=self.user.username,
@@ -98,19 +115,17 @@ class BaseLogic:
 
         return (await self.fetch_chat(tg_id, chat=self.chat, headers=self.headers)).chat_id
 
-    @classmethod
     async def fetch_chat(
-        cls, tg_id: int, *, chat: Chat | None = None, headers: dict[str, str] | None = None,
+        self, tg_id: int, *, chat: Chat | None = None, headers: dict[str, str] | None = None,
     ) -> schemas.AnswerChatBody:
-        result = await cls.client.chat_telegram(tg_id=tg_id, headers=headers)
+        result = await self.core_client.chat_telegram(tg_id=tg_id, headers=headers)
         if isinstance(result, BaseExceptionResponse) and result.status_code == 404 and chat and chat.id == tg_id and chat.type != ChatType.PRIVATE:
-            result = await cls.register_chat(chat, headers=headers)
+            result = await self.register_chat(chat, headers=headers)
         if isinstance(result, BaseExceptionResponse):
             raise CoreError(result.message, status_code=result.status_code)
         return result
 
-    @classmethod
-    async def chat_owner_id(cls, chat: Chat, *, headers: dict[str, str] | None = None) -> int | None:
+    async def chat_owner_id(self, chat: Chat, *, headers: dict[str, str] | None = None) -> int | None:
         try:
             administrators = await bot.get_chat_administrators(chat.id)
         except TelegramAPIError as error:
@@ -124,18 +139,19 @@ class BaseLogic:
         ), None)
         if owner is None:
             return None
-        return await cls.resolve_user_id(owner.id, user=owner, headers=headers)
+        return await resolve_user_id(
+            owner.id, user=owner, headers=headers, core_client=self.core_client, user_store=self.store.user,
+        )
 
-    @classmethod
-    async def register_chat(cls, chat: Chat, *, core_client=None, headers: dict[str, str] | None = None):
+    async def register_chat(self, chat: Chat, *, core_client=None, headers: dict[str, str] | None = None):
         if chat.type == ChatType.PRIVATE:
             raise PermissionError()
-        owner_id = await cls.chat_owner_id(chat, headers=headers)
+        owner_id = await self.chat_owner_id(chat, headers=headers)
         owner_data = {'owner_id': owner_id} if owner_id is not None else {}
-        return await (core_client if core_client is not None else cls.client).chat_update(
-            cls.schemas.QueryChatUpdate(
+        return await (core_client if core_client is not None else self.core_client).chat_update(
+            self.schemas.QueryChatUpdate(
                 **owner_data,
-                telegram=cls.schemas.TelegramChatBody(
+                telegram=self.schemas.TelegramChatBody(
                     tg_id=chat.id,
                     username=chat.username,
                     fullname=chat.title or chat.full_name,
@@ -149,20 +165,20 @@ class BaseLogic:
         if user_id is None:
             user_id = await self.get_user_id(purpose_tg_id if purpose_tg_id is not None else self.purpose_tg_id)
         return await self.client.get_info(headers={'user_id': str(user_id)})
-        
+
     @classmethod
     async def test_core_connect(cls, logged: bool = True, is_raise: bool = False):
         try:
             start = datetime.now()
-            response = await cls.client.main()
+            response = await cls.core_client.main_endpoint()
             if response:
                 end = datetime.now()
                 result = f'{int((end - start).total_seconds()*1000)}'
                 if logged:
-                    botlog.logger.info('Core работает', ping=result, url=cls.client.client.config.base_url)
+                    botlog.logger.info('Core работает', ping=result, url=cls.core_client.client.config.base_url)
                 return response
         except Exception as e:
-            exc = CoreTimeoutError(url=cls.client.client.config.base_url)
+            exc = CoreTimeoutError(url=cls.core_client.client.config.base_url)
             if is_raise:
                 raise exc
 

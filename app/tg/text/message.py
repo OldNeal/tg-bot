@@ -29,19 +29,18 @@ class MessageText:
         return f'🏛 Организация «{organ}»: {actor} {changes[action]}.'
 
     @classmethod
-    def activity_points(cls, points: int, reason: str):
+    def activity_points(cls, payload: dict[str, str]) -> str:
+        points = int(payload['points'])
+        reason = payload['reason']
         return f'⚡ Получены очки активности: {points} ({escape(reason)})'
 
     @classmethod
-    def item(
-        cls,
-        action: str,
-        item_id: int,
-        quantity: int,
-        remaining: int,
-        item_name: str | None = None,
-        item_emodzi: str | None = None,
-    ):
+    def item(cls, action: str, payload: dict[str, str]) -> str:
+        item_id = int(payload['item_id'])
+        quantity = int(payload['quantity'])
+        remaining = int(payload['remaining'])
+        item_name = payload.get('item_name')
+        item_emodzi = payload.get('item_emodzi')
         verb = 'Выдано' if action == 'give' else 'Изъято'
         name = escape(item_name) if item_name else f'#{item_id}'
         item_label = f'{escape(item_emodzi)} {name}' if item_emodzi else name
@@ -49,3 +48,18 @@ class MessageText:
             f'📦 {verb} {quantity} шт. предмета {item_label}. '
             f'Осталось в инвентаре: {remaining}'
         )
+
+    @classmethod
+    def with_discord_warning(cls, text: str, payload: dict[str, str]) -> str:
+        error = payload.get('discord_error')
+        if not error:
+            return text
+
+        reasons = {
+            'unlinked': 'аккаунт Discord не привязан',
+            'forbidden': 'боту недоступны личные сообщения',
+            'not_found': 'аккаунт Discord недоступен',
+        }
+        reason = reasons.get(error, 'ошибка доставки')
+        warning = f'⚠️ Не удалось отправить уведомление в Discord: {reason}.'
+        return warning if payload.get('telegram_queued') == '1' else f'{text}\n\n{warning}'

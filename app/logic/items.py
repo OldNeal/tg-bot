@@ -19,10 +19,15 @@ class ItemLogic(BaseLogic):
     async def items(self, page: int | None = None):
         return await self.client.item_list(page=page)
 
-    async def transfer(self, item_id: int, quantity: int, recipient_tg_id: int):
+    async def transfer(
+        self, item_id: int, quantity: int, recipient_tg_id: int | None = None,
+        *, purpose_user_id: int | None = None,
+    ):
+        if purpose_user_id is None:
+            purpose_user_id = await self.get_user_id(recipient_tg_id)
         return await self.client.item_transfer(
             self.schemas.QueryItemTransfer(
-                purpose_user_id=await self.get_user_id(recipient_tg_id),
+                purpose_user_id=purpose_user_id,
                 item_id=item_id,
                 quantity=quantity,
             ),

@@ -22,11 +22,11 @@ class ItemTransferQuantityError(BotError):
 
 
 class ItemTransferRecipientError(BotError):
-    msg = 'Введите Telegram ID получателя, ответьте на его сообщение или перешлите его сообщение с открытым автором'
+    msg = 'Ответьте на сообщение получателя, перешлите его с открытым автором или выберите поиск по Telegram ID'
 
 
 class ItemTransferHiddenRecipientError(ItemTransferRecipientError):
-    msg = 'Не удалось определить автора пересланного сообщения. Введите Telegram ID получателя'
+    msg = 'Не удалось определить автора пересланного сообщения. Выберите поиск по Telegram ID или другому полю'
 
 
 class ItemTransferCommandError(BotError):
