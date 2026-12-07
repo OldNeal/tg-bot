@@ -145,7 +145,9 @@ class MessageSender:
         except (TelegramBadRequest, TelegramForbiddenError, TelegramNotFound) as error:
             if isinstance(error, TelegramBadRequest) and not any(
                 reason in error.message.casefold()
-                for reason in ('chat not found', 'user not found', 'user is deactivated')
+                for reason in (
+                    'chat not found', 'user not found', 'user is deactivated', 'user_bot_to_bot_disabled',
+                )
             ):
                 raise
             botlog.logger.warning(
