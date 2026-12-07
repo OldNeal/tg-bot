@@ -1,6 +1,8 @@
 from aiogram.types import CopyTextButton, InlineKeyboardButton, InlineKeyboardMarkup, DisabledButton
 
+from app.core.schemas import AnswerOrganChronicle
 from app.tg.buttons.base import BotIKB, MenuCall, CancelCall
+from app.tg.callback.base import BaseCall
 from app.tg.callback.organ import (OrganBackCall, 
                                         OrganSettingParametrCall, 
                                         OrganSettingRedactCall, 
@@ -31,9 +33,12 @@ from app.tg.callback.organ import (OrganBackCall,
                                         OrganSearchCall,
                                         OrganCreateCall,
                                         OrganMyCall,
-                                        OrganDeleteCall)
+                                        OrganDeleteCall,
+                                        OrganFeatureAction,
+                                        OrganFeatureCall)
 from app.tg.callback.back_values import OrganBackValues
 from app.tg.callback.main import MainInfoByIdCall
+from app.tg.deep.base import MenuDeep, OrganFeatureDeep
 from app.validate.core import OrganSettingValidate, AnswerMemberInfo, OrganInfo, AnswerOrganInfo
 from app.tg.settings import is_setting_available, selected_setting_group, values_by_tag
 
@@ -50,22 +55,55 @@ class OrganIKB(BotIKB):
     def ogr_name(self, name: str, ogr: int = 30):
         return f'{name[:ogr+1]}...' if len(name) > ogr else f'{name}'
 
-    def info(self, data: AnswerOrganInfo, where: str | None = None):
-        self.builder.button(text='🪶 Описание', callback_data=OrganInfoDescCall(organ_id=data.organ.id, tg_id=self.tg_id))
-        self.builder.button(text='👥 Участники', callback_data=OrganInfoMembersCall(organ_id=data.organ.id, tg_id=self.tg_id))
-        if data.for_buttons.is_redact_setting and data.organ.id == data.for_buttons.organ_id:
-            self.builder.button(text='⚙️ Настройки', callback_data=OrganSettingCall(tg_id=self.tg_id))
-        if data.for_buttons.is_delete and data.organ.member_counts == 1:
-            self.builder.button(text='🗑️ Удалить организацию', callback_data=OrganDeleteCall(organ_id=data.organ.id, tg_id=self.tg_id))
-        if data.for_buttons.is_capture and data.for_buttons.is_member and data.organ.id == data.for_buttons.organ_id:
-            self.builder.button(text='👑 Захватить власть', callback_data=OrganCaptureCall(tg_id=self.tg_id))
-        if data.for_buttons.is_member and data.organ.id == data.for_buttons.organ_id:
-            self.builder.button(text='🚪 Выйти', callback_data=OrganExitCall(tg_id=self.tg_id))
-        elif not data.for_buttons.is_member:
-            self.builder.button(text='🚪 Войти', callback_data=OrganLoginCall(organ_id=data.organ.id, tg_id=self.tg_id))
+    def info(self, data: AnswerOrganInfo, where: str | None = None) -> InlineKeyboardMarkup:
+        organ_id = data.organ.id
+        permissions = data.for_buttons
+        is_own_organ = permissions is not None and permissions.is_member and organ_id == permissions.organ_id
+
+        def button(text: str, callback: BaseCall) -> InlineKeyboardButton:
+            return InlineKeyboardButton(text=text, callback_data=callback.pack())
+
+        def section(text: str, action: OrganFeatureAction) -> InlineKeyboardButton:
+            return button(text, OrganFeatureCall(action=action, object_id=organ_id, tg_id=self.tg_id))
+
+        self.builder.row(
+            button('🪶 Описание', OrganInfoDescCall(organ_id=organ_id, tg_id=self.tg_id)),
+            button('👥 Участники', OrganInfoMembersCall(organ_id=organ_id, tg_id=self.tg_id)),
+        )
+        if permissions and is_own_organ:
+            sections = [
+                section('📜 Летопись', 'chronicle'),
+            ]
+            if permissions.is_send_announcement:
+                sections.append(section('📣 Объявления', 'announcements'))
+            self.builder.row(*sections, width=2)
+
+        if permissions and not permissions.is_member:
+            self.builder.row(button(
+                '🚪 Вступить в организацию',
+                OrganLoginCall(organ_id=organ_id, tg_id=self.tg_id),
+            ))
+
+        if permissions and is_own_organ:
+            management = []
+            if permissions.is_redact_setting:
+                management.append(button('⚙️ Настройки', OrganSettingCall(tg_id=self.tg_id)))
+            if permissions.is_capture:
+                management.append(button('👑 Захватить власть', OrganCaptureCall(tg_id=self.tg_id)))
+            if management:
+                self.builder.row(*management)
+
+            actions = [button('🚪 Выйти', OrganExitCall(tg_id=self.tg_id))]
+            if permissions.is_delete and data.organ.member_counts == 1:
+                actions.append(button(
+                    '🗑️ Удалить организацию',
+                    OrganDeleteCall(organ_id=organ_id, tg_id=self.tg_id),
+                ))
+            self.builder.row(*actions)
+
         if where:
-            self.builder.button(text='↩️ Назад', callback_data=OrganBackCall(where=where, tg_id=self.tg_id))
-        return self.builder.adjust(2, 1).as_markup()
+            self.builder.row(button('↩️ Назад', OrganBackCall(where=where, tg_id=self.tg_id)))
+        return self.builder.as_markup()
 
     def organs(self, organs: list[OrganInfo], page: int, max_page: int, where: str | None = None):
         for organ in organs:
@@ -311,3 +349,57 @@ class OrganIKB(BotIKB):
     def create(self, organ_id: int):
         self.builder.button(text='🃏 Моя организация', callback_data=OrganInfoCall(organ_id=organ_id, tg_id=self.tg_id))
         return self.builder.adjust(1).as_markup()
+
+
+    def feature_button(
+        self, text: str, action: OrganFeatureAction, object_id: int = 0, page: int = 0, event_filter: int = 0,
+    ) -> None:
+        self.builder.button(
+            text=text,
+            callback_data=OrganFeatureCall(
+                tg_id=self.tg_id, action=action, object_id=object_id, page=page, event_filter=event_filter,
+            ),
+        )
+
+    def feature_menu_back(self, where: str = 'organ') -> None:
+        self.builder.button(text='↩️ В меню', callback_data=MenuCall(tg_id=self.tg_id, where=where))
+
+    def feature_organ_back(self, organ_id: int) -> None:
+        self.builder.button(
+            text='↩️ К организации',
+            callback_data=OrganInfoCall(tg_id=self.tg_id, organ_id=organ_id),
+        )
+
+    def feature_private(self, entry: OrganFeatureDeep | None) -> None:
+        self.builder.button(text='Открыть в личке', url=(entry or MenuDeep()).url())
+
+    def chronicle(self, data: AnswerOrganChronicle, event_filter: int, *, show_restore: bool = False):
+        organ_id, page = data.organ_id, data.page
+        if page.number > 0:
+            self.feature_button('⬅️', 'chronicle', organ_id, page.number - 1, event_filter)
+        if page.number + 1 < page.max:
+            self.feature_button('➡️', 'chronicle', organ_id, page.number + 1, event_filter)
+        self.builder.adjust(2)
+        self.builder.row(
+            InlineKeyboardButton(
+                text='🔎 Фильтр по событию',
+                callback_data=OrganFeatureCall(
+                    tg_id=self.tg_id, action='event_filter', object_id=organ_id,
+                ).pack(),
+            )
+        )
+        if show_restore:
+            self.builder.row(InlineKeyboardButton(
+                text='📥 Импортировать летопись',
+                callback_data=OrganFeatureCall(
+                    tg_id=self.tg_id, action='chron_restore', object_id=organ_id,
+                ).pack(),
+            ))
+        self.builder.row(InlineKeyboardButton(
+            text='↩️ К организации',
+            callback_data=OrganInfoCall(tg_id=self.tg_id, organ_id=organ_id).pack(),
+        ))
+        return self.builder.as_markup()
+
+    def cancel_announcement(self) -> None:
+        self.feature_button('❌ Отмена', 'announcements')

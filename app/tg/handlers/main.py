@@ -11,6 +11,8 @@ from app.service.utils import DEFAULT_BOT_ERROR_HANDLER
 from app.tg.args import Optionals, Requireds
 from app.tg.middlewares import ServiceMiddleware
 from app.tg.callback.base import MenuCall
+from app.tg.callback.message import NotificationDisableCall, NotificationReadCall
+from app.tg.buttons.message import NotificationIKB
 from app.tg.callback.account_link import DiscordUnlinkCall
 from app.tg.callback.main import (
     MainInfoCall,
@@ -25,7 +27,6 @@ from app.tg.callback.main import (
     MainUserSettingsGroupCall,
     MainUserSettingsGroupDefaultCall,
     MainUserSettingEditCall,
-    LegacyMainUserSettingEditCall,
     MainUsersCall,
     MainUsersPageCall,
     MainUsersSearchCall,
@@ -58,10 +59,29 @@ main_router.include_routers(
     stats_router,
     news_paper_router,
     question_router,
-    activity_router,
     items_router,
+    activity_router,
     promocode_router,
 )
+
+
+@main_router.callback_query(NotificationReadCall.filter())
+async def notification_read(callback: CallbackQuery, callback_data: NotificationReadCall):
+    await callback.message.edit_reply_markup(
+        reply_markup=NotificationIKB(callback_data.tg_id).notification(read=True),
+    )
+    await callback.answer('Отмечено как прочитанное')
+
+
+@main_router.callback_query(NotificationDisableCall.filter())
+async def notification_disable(
+    callback: CallbackQuery, callback_data: NotificationDisableCall, service: MainService,
+):
+    await service.disable_notifications()
+    await callback.message.edit_reply_markup(
+        reply_markup=NotificationIKB(callback_data.tg_id).notification(read=True, disabled=True),
+    )
+    await callback.answer('Уведомления отключены. Включить: /settings', show_alert=True)
 
 
 @main_router.message(Command('menu'))
@@ -264,7 +284,6 @@ async def user_settings_group_call(callback: CallbackQuery, callback_data: MainU
 
 
 @main_router.callback_query(MainUserSettingEditCall.filter())
-@main_router.callback_query(LegacyMainUserSettingEditCall.filter())
 async def user_setting_edit_call(callback: CallbackQuery, callback_data: MainUserSettingEditCall, service: MainService):
     await service.edit_user_setting(callback_data.tag)
 

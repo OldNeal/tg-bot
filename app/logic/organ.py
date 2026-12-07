@@ -1,3 +1,7 @@
+from __future__ import annotations
+
+from app.core import schemas
+from app.exception.base import CoreError
 from app.logic.base import BaseLogic
 from app.logic.utils import class_decor
 from app.validate.core import QueryOrganSetting, QueryOrganSettingDefault, OrganSettingDefault
@@ -92,3 +96,47 @@ class OrganLogic(BaseLogic):
     async def give(self, purpose_tg_id: int | None = None):
         user_id = await self.get_user_id(purpose_tg_id if purpose_tg_id is not None else self.purpose_tg_id)
         return await self.client.organ_give(user_id)
+
+    def _checked_response(self, result):
+        if isinstance(result, schemas.BaseExceptionResponse):
+            raise CoreError(result.message, status_code=result.status_code)
+        if isinstance(result, schemas.HTTPValidationError):
+            reason = '\n'.join(error.msg for error in result.detail)
+            raise CoreError(reason, status_code=422)
+        return result
+
+    async def button_permissions(self) -> schemas.ForButtons:
+        try:
+            result = await self.info(purpose_tg_id=self.tg_id)
+        except CoreError as error:
+            if error.code != 458:
+                raise
+        else:
+            if result.for_buttons is not None:
+                return result.for_buttons
+        return schemas.ForButtons(organ_id=None, news_paper_id=None)
+
+    async def chronicle(
+        self, *, organ_id: int | None, page: int, per_page: int, event_type: str | None,
+    ) -> schemas.AnswerOrganChronicle:
+        result = await self.client.organ_chronicle(
+            organ_id=organ_id, page=page, per_page=per_page, event_type=event_type,
+        )
+        return self._checked_response(result)
+
+    async def chronicle_event(self, event_id: int, *, organ_id: int) -> schemas.OrganEvent:
+        result = await self.client.organ_chronicle_event(event_id=event_id, organ_id=organ_id)
+        return self._checked_response(result)
+
+    async def restore_chronicle(self) -> schemas.OrganChronicleRestoreResult:
+        return self._checked_response(await self.client.organ_chronicle_restore())
+
+    async def announcement_access(self) -> schemas.AnswerOrganAnnouncementAccess:
+        result = await self.client.organ_announcement_access()
+        return self._checked_response(result)
+
+    async def announcement_send(self, text: str) -> schemas.AnswerOrganAnnouncement:
+        result = await self.client.organ_announcement_send(
+            data=schemas.QueryOrganAnnouncement(text=text),
+        )
+        return self._checked_response(result)

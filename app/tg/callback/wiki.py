@@ -1,32 +1,32 @@
 from app.tg.callback.base import BackCall, BaseCall, PageCall
 
-class WikiCall(BaseCall, prefix='wiki'):
+class WikiCall(BaseCall, prefix='wiki', full_name='wiki'):
     id: int
 
-class WikiBackCall(BackCall, prefix='wiki_back'):
+class WikiBackCall(BackCall, prefix='wb', full_name='wiki_back'):
     is_all: bool | None = None
 
-class SeqCall(WikiCall, prefix='wiki_seq'):
+class SeqCall(WikiCall, prefix='ws', full_name='wiki_seq'):
     pass
 
-class PathCall(WikiCall, prefix='wiki_path'):
+class PathCall(WikiCall, prefix='wp', full_name='wiki_path'):
     pass
 
-class GACall(WikiCall, prefix='wiki_ga'):
+class GACall(WikiCall, prefix='wg', full_name='wiki_ga'):
     pass
 
-class GroupCall(BaseCall, prefix='wiki_group'):
+class GroupCall(BaseCall, prefix='wg2', full_name='wiki_group'):
     name: str
     type: str
 
-class WikiSearchCall(BaseCall, prefix='wiki_search'):
+class WikiSearchCall(BaseCall, prefix='ws2', full_name='wiki_search'):
     type: str
 
-class WikiMenuCall(BaseCall, prefix='wiki_menu'):
+class WikiMenuCall(BaseCall, prefix='wm', full_name='wiki_menu'):
     type: str
 
-class PathsPageCall(PageCall, prefix='wiki_paths_page'):
+class PathsPageCall(PageCall, prefix='wpp', full_name='wiki_paths_page'):
     value: str
 
-class GasPageCall(PathsPageCall, prefix='wiki_gas_page'):
+class GasPageCall(PathsPageCall, prefix='wgp', full_name='wiki_gas_page'):
     pass

@@ -8,9 +8,16 @@ from app.validate.core import (
 )
 from app.tg.text.base import BaseText
 from app.tg.text.emodzi import Emodzi
+from app.validate.question import QuestionRandomFilters
 
 
 class QuestionText(BaseText):
+    random_filter_prompts = {
+        'difficulty': 'Введите сложность от 1 до 10 или диапазон, например 3-7. Для любой сложности отправьте «-».',
+        'include': 'Введите фрагменты, каждый с новой строки. Все они должны встречаться в тексте вопроса, описании или тегах. Для очистки отправьте «-».',
+        'exclude': 'Введите фрагменты, каждый с новой строки. Вопрос будет исключён, если хотя бы один встретится в тексте вопроса, описании или тегах. Для очистки отправьте «-».',
+    }
+
     @classmethod
     def pending_questions_menu(cls):
         return cls.html('❔ Необработанные вопросы').bold() + '\n\nВыберите список заявок: создания или изменения.'
@@ -25,23 +32,40 @@ class QuestionText(BaseText):
             question = payload['request']['question']['body']
             if len(question) > 180:
                 question = question[:179] + '…'
-            lines.append(
-                cls.html(f'{index}. {question}').escape()
-                .message_href(int(payload['moderation_message_id']), chat_id=moderation_chat_id)
-            )
-        title = '✏️ Изменения вопросов' if operation == 'update' else '➕ Создания вопросов'
+            line = cls.html(f'{index}. {question}').escape()
+            if operation == 'mine':
+                label = 'Изменение' if payload.get('operation') == 'update' else 'Новый вопрос'
+                line += f' — {label}'
+            else:
+                line = line.message_href(int(payload['moderation_message_id']), chat_id=moderation_chat_id)
+            lines.append(line)
+        title, empty = {
+            'mine': ('⏳ Мои вопросы на модерации', 'У вас нет вопросов на модерации.'),
+            'update': ('✏️ Изменения вопросов', 'Необработанных заявок нет.'),
+            'create': ('➕ Создания вопросов', 'Необработанных заявок нет.'),
+        }[operation]
         heading = cls.html(f'{title} ({total} шт.)').bold()
         if page_count > 1:
             heading += cls.html.separator() + f'Страница {page + 1} из {page_count}'
-        return heading + cls.html.separator(n=2).join(lines or ['Необработанных заявок нет.']).blockquote(expandable=True)
+        return heading + cls.html.separator(n=2).join(lines or [empty]).blockquote(expandable=True)
 
     @classmethod
     def menu(cls):
         return '❔ Меню вопросов'
 
     @classmethod
-    def random_difficulty(cls):
-        return '⚖️ Выберите сложность вопроса от 1 до 10'
+    def random_filters(cls, filters: QuestionRandomFilters):
+        difficulty = 'любая'
+        if filters.difficulty is not None:
+            difficulty = str(filters.difficulty)
+        elif filters.min_difficulty is not None and filters.max_difficulty is not None:
+            difficulty = f'{filters.min_difficulty}–{filters.max_difficulty}'
+        return cls.html(
+            '🎲 Случайный вопрос\n\n'
+            f'Сложность: {difficulty}\n'
+            f'Включить: {", ".join(filters.include or []) or "—"}\n'
+            f'Исключить: {", ".join(filters.exclude or []) or "—"}'
+        ).escape()
 
     @classmethod
     def limits(cls, data: AnswerQuestionLimit):

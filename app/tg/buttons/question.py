@@ -11,7 +11,7 @@ from app.tg.callback.question import (
     QuestionMenuCall,
     QuestionMineCall,
     QuestionRandomCall,
-    QuestionRandomDifficultyCall,
+    QuestionRandomFilterCall,
     QuestionStartCreateCall,
     QuestionStartJsonCreateCall,
     QuestionUserStatsCall,
@@ -27,11 +27,12 @@ from app.validate.core import Question, QuestionAnswer
 
 class QuestionIKB(BotIKB):
     def pending_questions_refresh(self, operation: str = '', page: int = 0, page_count: int = 1):
-        for value, label in (('create', '➕ Создания'), ('update', '✏️ Изменения')):
-            self.builder.button(
-                text=label,
-                callback_data=PendingQuestionsRefreshCall(tg_id=self.tg_id, operation=value),
-            )
+        if operation != 'mine':
+            for value, label in (('create', '➕ Создания'), ('update', '✏️ Изменения')):
+                self.builder.button(
+                    text=label,
+                    callback_data=PendingQuestionsRefreshCall(tg_id=self.tg_id, operation=value),
+                )
         if operation:
             self.builder.button(
                 text='🔄 Обновить список',
@@ -71,6 +72,10 @@ class QuestionIKB(BotIKB):
             callback_data=QuestionMineCall(tg_id=self.tg_id),
         )
         self.builder.button(
+            text='⏳ На модерации',
+            callback_data=PendingQuestionsRefreshCall(tg_id=self.tg_id, operation='mine'),
+        )
+        self.builder.button(
             text='➕ Создать вопрос',
             callback_data=QuestionStartCreateCall(tg_id=self.tg_id),
         )
@@ -82,22 +87,32 @@ class QuestionIKB(BotIKB):
             text='↩️ В главное меню',
             callback_data=MenuCall(where='main', tg_id=self.tg_id),
         )
-        return self.builder.adjust(1, 2, 1, 2, 1).as_markup()
+        return self.builder.adjust(1, 2, 2, 2, 1).as_markup()
 
-    def random_difficulty(self):
-        for difficulty in range(1, 11):
+    def random_filters(self):
+        for action, label in (
+            ('next', '🎲 Получить вопрос'),
+            ('difficulty', '⚖️ Сложность'),
+            ('include', '➕ Включить'),
+            ('exclude', '➖ Исключить'),
+            ('reset', '🔄 Сбросить фильтры'),
+        ):
             self.builder.button(
-                text=str(difficulty),
-                callback_data=QuestionRandomDifficultyCall(
-                    difficulty=difficulty,
-                    tg_id=self.tg_id,
-                ),
+                text=label,
+                callback_data=QuestionRandomFilterCall(action=action, tg_id=self.tg_id),
             )
         self.builder.button(
             text='↩️ К меню вопросов',
             callback_data=QuestionMenuCall(action='menu', tg_id=self.tg_id),
         )
-        return self.builder.adjust(5, 5, 1).as_markup()
+        return self.builder.adjust(1, 1, 2, 1, 1).as_markup()
+
+    def random_filter_prompt(self):
+        self.builder.button(
+            text='↩️ К фильтрам',
+            callback_data=QuestionRandomCall(tg_id=self.tg_id),
+        )
+        return self.builder.as_markup()
 
     def back_to_menu(self):
         self.builder.button(
@@ -127,30 +142,21 @@ class QuestionIKB(BotIKB):
         self.builder.adjust(1)
 
         pages = []
-        if page > 0:
-            pages.append(InlineKeyboardButton(
-                text='⬅️',
-                callback_data=QuestionPageCall(
-                    page=page - 1,
-                    tg_id=self.tg_id,
-                ).pack(),
-            ))
-        if page < max_page - 1:
-            pages.append(InlineKeyboardButton(
-                text='➡️',
-                callback_data=QuestionPageCall(
-                    page=page + 1,
-                    tg_id=self.tg_id,
-                ).pack(),
-            ))
+        for offset, label in ((-5, '−5'), (-1, '⬅️'), (1, '➡️'), (5, '+5')):
+            target = page + offset
+            if 0 <= target < max_page:
+                pages.append(InlineKeyboardButton(
+                    text=label,
+                    callback_data=QuestionPageCall(page=target, tg_id=self.tg_id).pack(),
+                ))
         if pages:
             self.builder.row(*pages)
 
-        self.builder.button(
+        self.builder.row(InlineKeyboardButton(
             text='↩️ К меню вопросов',
-            callback_data=QuestionMenuCall(action='menu', tg_id=self.tg_id),
-        )
-        return self.builder.adjust(1).as_markup()
+            callback_data=QuestionMenuCall(action='menu', tg_id=self.tg_id).pack(),
+        ))
+        return self.builder.as_markup()
 
     def question(self, question: Question, page: int = 0):
         self.builder.button(
@@ -173,7 +179,7 @@ class QuestionIKB(BotIKB):
                     tg_id=self.tg_id,
                 ),
             )
-        self.builder.adjust(len(answers))
+        self.builder.adjust(5, repeat=True)
         self.builder.row(
             InlineKeyboardButton(
                 text='↩️ Отказаться отвечать',
@@ -185,6 +191,10 @@ class QuestionIKB(BotIKB):
     def quiz_result(self):
         self.builder.button(
             text='🎲 Другой вопрос',
+            callback_data=QuestionRandomFilterCall(action='next', tg_id=self.tg_id),
+        )
+        self.builder.button(
+            text='⚙️ Фильтры',
             callback_data=QuestionRandomCall(tg_id=self.tg_id),
         )
         self.builder.button(

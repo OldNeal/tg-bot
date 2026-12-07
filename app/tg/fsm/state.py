@@ -15,6 +15,10 @@ class OrganState(StatesGroup):
     setting_subparameter = State()
     setting_text = State()
 
+class OrganFeaturesState(StatesGroup):
+    input = State()
+    confirm = State()
+
 class WikiState(StatesGroup):
     search = State()
 
@@ -28,6 +32,7 @@ class NewsPaperState(StatesGroup):
     create = State()
 
 class QuestionState(StatesGroup):
+    random_filter = State()
     create = State()
     edit = State()
     json_create = State()
@@ -37,9 +42,13 @@ class QuestionState(StatesGroup):
 class ItemState(StatesGroup):
     quantity = State()
     transfer_select = State()
+    use_select = State()
     transfer = State()
     transfer_quantity = State()
     transfer_recipient = State()
+    letter_text = State()
+    action_input = State()
+    action_confirm = State()
 
 class BeyonderState(StatesGroup):
     method_action_study = State()

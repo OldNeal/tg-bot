@@ -3,6 +3,19 @@ from html import escape
 
 class MessageText:
     @classmethod
+    def limit_exhausted(cls, payload: dict[str, str]) -> str:
+        label = {
+            'activity_points': 'очков активности за сообщения и голосовую активность',
+            'questions': 'вопросов',
+        }[payload['limit_kind']]
+        return f'⏳ Лимиты закончились\n\nДневной лимит {label} исчерпан ({int(payload["limit"])}).'
+
+    @classmethod
+    def item_letter(cls, payload: dict[str, str]) -> str:
+        sender = escape(payload.get('sender_name') or f"#{payload['sender_id']}")
+        return f"✉️ Письмо от {sender}\n\n{escape(payload['text'])}"
+
+    @classmethod
     def item_transfer(cls, payload: dict[str, str]):
         sender = escape(payload.get('sender_name') or f"#{int(payload['sender_id'])}")
         name = escape(payload.get('item_name') or f"#{int(payload['item_id'])}")
@@ -18,6 +31,8 @@ class MessageText:
     def organ(cls, action: str, payload: dict[str, str]):
         organ = escape(payload['organ_name'])
         actor = escape(payload.get('actor_name') or f"#{payload['actor_id']}")
+        if action == 'announcement':
+            return f"📣 Оповещение организации «{organ}» от {actor}\n\n{escape(payload['text'])}"
         old = escape(payload.get('old_value') or 'не задан')
         new = escape(payload.get('new_value') or 'не задан')
         changes = {

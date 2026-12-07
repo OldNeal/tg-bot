@@ -1,28 +1,39 @@
+from json import dumps
 from typing import Literal
+from uuid import uuid4
 
 from aiogram.enums import ChatType
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import InlineKeyboardMarkup, MessageOriginUser
+from redis.exceptions import LockError
 
 from app.exception.base import PermissionError
 from app.exception.items import (
     ItemCommandStateError,
     ItemCommandValueError,
+    ItemLetterTextError,
     ItemTransferCommandError,
     ItemTransferInputError,
     ItemTransferQuantityError,
     ItemTransferRecipientError,
     ItemTransferHiddenRecipientError,
     ItemTransferSelectionError,
+    ItemUseArgumentError,
+    ItemUseSelectionError,
+    ItemUseUnavailableError,
 )
 from app.logic.items import ItemLogic
 from app.service.base import AnswerBody, BaseService
 from app.tg.buttons.items import ItemIKB
+from app.tg.callback.items import ItemUseChoiceCall, ItemUseStepCall
 from app.tg.fsm.state import ItemState
 from app.tg.fsm.utils import ItemFSM
+from app.tg.settings import coerce_setting_input
 from app.tg.text.items import ItemText
 from app.tg.text.main import MainText
 from app.tg.user_search import USER_SEARCH_FIELDS, parse_user_search
+from app.validate.core import AnswerUserBody
+from app.validate.item_action import ItemActionDraft, action_token, item_actions
 
 
 MAX_ITEM_VALUE = 2_147_483_647
@@ -220,6 +231,217 @@ class ItemService(BaseService):
         await self.fsm.save_message(self.chat.id, messages[0].message_id)
         await self.fsm.set_state(ItemState.transfer_quantity if recipient_tg_id is None else ItemState.transfer)
 
+    async def _check_use_selection(self):
+        if (
+            await self.fsm.get_state() != ItemState.use_select.state
+            or await self.fsm.get_message() != (self.chat.id, self.message.message_id)
+        ):
+            raise ItemUseSelectionError()
+
+    async def use_selection(self, page: int = 0, *, from_selection: bool = False):
+        if page < 0:
+            raise ItemUseSelectionError()
+        if from_selection:
+            await self._check_use_selection()
+        data = await self.logic.inventory(page=page)
+        items = [item for item in data.items if (item.quantity or 0) > 0 and item_actions(item.actions)]
+        if from_selection:
+            await self._check_use_selection()
+        has_navigation = data.page is not None and data.page.max > 1
+        markup = self.IKB.use_selection(items, data.page) if items or has_navigation else None
+        [prompt] = await self.answer([AnswerBody(
+            text=self.text.use_selection(data.page, has_items=bool(items)),
+            reply_markup=markup,
+        )])
+        await self.fsm.clear_this_state()
+        await self.fsm.save_message(prompt.chat.id, prompt.message_id)
+        await self.fsm.set_state(ItemState.use_select)
+
+    async def start_action(
+        self, item_id: int, page: int, token: str | None = None, *, from_selection: bool = False,
+    ):
+        if from_selection:
+            await self._check_use_selection()
+        self._validate_item_context(item_id, 'inventory', page)
+        item = await self.logic.item_info(item_id, source='inventory')
+        stack = next((stack for stack in item.stacks or [] if stack.quantity > 0), None)
+        actions = item_actions(item.actions)
+        if stack is None or not actions:
+            raise ItemUseUnavailableError()
+        if from_selection:
+            await self._check_use_selection()
+
+        if token is None and len(actions) > 1:
+            [prompt] = await self.answer([AnswerBody(
+                text=self.text.use_actions(item),
+                reply_markup=self.IKB.use_actions(item_id, page, actions),
+            )])
+            await self.fsm.save_message(prompt.chat.id, prompt.message_id)
+            return
+
+        matches = [tag for tag in actions if token is None or action_token(tag) == token]
+        if len(matches) != 1:
+            raise ItemUseUnavailableError()
+        [tag] = matches
+        draft = ItemActionDraft(id=uuid4().hex, action=tag, stack_id=stack.id, metadata=actions[tag])
+        text, markup = self._action_prompt(draft, item_id, page)
+        [prompt] = await self.answer([AnswerBody(text=text, reply_markup=markup)])
+        await self.fsm.clear_this_state()
+        await self.fsm.update_data(item_id=item_id, page=page)
+        await self._save_action_step(draft, prompt.message_id)
+
+    def _action_prompt(
+        self, draft: ItemActionDraft, item_id: int, page: int,
+        *, users: dict[int, AnswerUserBody] | None = None,
+    ):
+        argument = draft.next_argument
+        step = ItemUseStepCall(draft_id=draft.id, step=draft.step, tg_id=self.tg_id)
+        if argument is None:
+            return self.text.action_confirmation(draft, users or {}), self.IKB.action_confirmation(item_id, page, step)
+        text = self.text.action_prompt(
+            draft.metadata, argument, step=draft.step + 1, is_reply=self.chat.type != ChatType.PRIVATE,
+        )
+        if argument[1].is_user:
+            markup = self.IKB.transfer_recipient_fields(item_id, page, skip=None if argument[1].required else step)
+        else:
+            parameter = argument[1]
+            button = None if parameter.required else ('Пропустить', step)
+            choices = [
+                (label, ItemUseChoiceCall(draft_id=draft.id, step=draft.step, tg_id=self.tg_id, option=index))
+                for index, (label, _) in enumerate(parameter.options()[:20])
+            ]
+            markup = self.IKB.action_prompt(item_id, page, button=button, choices=choices)
+        return text, markup
+
+    async def _save_action_step(self, draft: ItemActionDraft, prompt_id: int):
+        argument = draft.next_argument
+        await self.fsm.save_message(self.chat.id, prompt_id)
+        await self.fsm.update_data(
+            action_draft=draft.dump(), quantity=1, recipient_field='choose',
+            thread_id=self.message.message_thread_id, recipient_criteria=None, recipient_users=[],
+        )
+        if argument is None:
+            state = ItemState.action_confirm
+        else:
+            state = ItemState.transfer_recipient if argument[1].is_user else ItemState.action_input
+        await self.fsm.set_state(state)
+
+    async def _get_action_draft(self) -> ItemActionDraft | None:
+        data = await self.fsm.get_value('action_draft')
+        return ItemActionDraft.model_validate(data) if data else None
+
+    async def action_text_input(self):
+        draft = await self._get_action_draft()
+        argument = draft.next_argument if draft else None
+        if argument is None or argument[1].is_user:
+            raise ItemUseUnavailableError()
+        key, parameter = argument
+        try:
+            value = coerce_setting_input((self.message.text or '').strip(), parameter)
+            if parameter.required and isinstance(value, str) and not value:
+                raise ValueError('Введите значение.')
+        except ValueError as error:
+            raise ItemUseArgumentError(reason=str(error)) from None
+        await self._set_action_argument(draft, key, value)
+
+    async def _set_action_argument(self, draft: ItemActionDraft, key: str, value):
+        parameter = draft.metadata.arguments[key]
+        options = parameter.options()
+        if (options or parameter.allowed_values is not None) and not any(
+            type(value) is type(option) and value == option for _, option in options
+        ):
+            raise ItemUseArgumentError(reason='Выберите одно из допустимых значений.')
+        try:
+            dumps(value, allow_nan=False)
+            updated = ItemActionDraft.model_validate(draft.dump() | {'values': draft.values | {key: value}})
+        except (ValueError, TypeError):
+            raise ItemUseArgumentError(reason='Введите корректное значение.') from None
+        await self._advance_action(draft, updated)
+
+    async def _check_action_step(self, draft_id: str, step: int) -> ItemActionDraft:
+        draft = await self._get_action_draft()
+        if (
+            draft is None or draft.id != draft_id or draft.step != step
+            or await self.fsm.get_message() != (self.chat.id, self.message.message_id)
+        ):
+            raise ItemUseUnavailableError()
+        return draft
+
+    async def action_choice(self, draft_id: str, step: int, option: int):
+        draft = await self._check_action_step(draft_id, step)
+        argument = draft.next_argument
+        if argument is None or argument[1].is_user:
+            raise ItemUseUnavailableError()
+        key, parameter = argument
+        options = parameter.options()
+        if not 0 <= option < len(options):
+            raise ItemUseUnavailableError()
+        await self._set_action_argument(draft, key, options[option][1])
+
+    async def action_step(self, draft_id: str, step: int):
+        draft = await self._check_action_step(draft_id, step)
+        argument = draft.next_argument
+        updated = draft
+        if argument is not None:
+            key, parameter = argument
+            if parameter.required:
+                raise ItemUseUnavailableError()
+            updated = draft.model_copy(update={'skipped': [*draft.skipped, key]})
+        confirm = argument is None and await self.fsm.get_state() == ItemState.action_confirm.state
+        await self._advance_action(draft, updated, confirm=confirm)
+
+    async def _action_users(self, draft: ItemActionDraft) -> dict[int, AnswerUserBody]:
+        user_ids = dict.fromkeys(
+            value for key, value in draft.values.items()
+            if draft.metadata.arguments[key].is_user and isinstance(value, int)
+        )
+        return {user_id: (await self.logic.info(user_id=user_id)).user for user_id in user_ids}
+
+    async def _advance_action(self, previous: ItemActionDraft, draft: ItemActionDraft, *, confirm: bool = False):
+        item_id, page, prompt_id = await self._transfer_context()
+        try:
+            async with self.store.item.lock_action(self.bot.id, self.chat.id, prompt_id):
+                current = await self._get_action_draft()
+                if current != previous or await self.fsm.get_message() != (self.chat.id, prompt_id):
+                    return
+                if not confirm:
+                    users = await self._action_users(draft) if draft.next_argument is None else {}
+                    if await self._get_action_draft() != current:
+                        return
+                    text, markup = self._action_prompt(draft, item_id, page, users=users)
+                    prompt_id = await self._update_transfer_prompt(text, item_id, page, prompt_id, markup)
+                    await self._save_action_step(draft, prompt_id)
+                    return
+                if await self.fsm.get_state() != ItemState.action_confirm.state:
+                    return
+                arguments = {
+                    key: value for key, value in draft.values.items()
+                    if draft.metadata.arguments[key].location == 'arguments'
+                }
+                recipient = next((
+                    value for key, value in draft.values.items()
+                    if draft.metadata.arguments[key].location == 'body'
+                ), None)
+                data = await self.logic.use(
+                    item_id, draft.stack_id, arguments,
+                    recipient if isinstance(recipient, int) else None, action=draft.action,
+                )
+                if await self._get_action_draft() != current:
+                    return
+                await self.fsm.set_state()
+                await self.fsm.clear_this_state()
+                await self._update_transfer_prompt(self.text.action_done(draft.metadata, data), item_id, page, prompt_id)
+        except LockError:
+            return
+
+    async def letter_text_input(self):
+        text = (self.message.text or '').strip()
+        minimum = await self.fsm.get_value('letter_min_length', 1)
+        maximum = await self.fsm.get_value('letter_max_length', 4000)
+        if not minimum <= len(text) <= maximum:
+            raise ItemLetterTextError(minimum=minimum, maximum=maximum)
+        await self._ask_transfer_recipient(1, letter_text=text)
+
     async def transfer_input(self):
         values = (self.message.text or '').split()
         recipient_tg_id = await self.fsm.get_value('recipient_tg_id')
@@ -251,14 +473,19 @@ class ItemService(BaseService):
 
     async def transfer_quantity_input(self):
         quantity = self._parse_transfer_quantity((self.message.text or '').split())
+        await self._ask_transfer_recipient(quantity)
+
+    async def _ask_transfer_recipient(self, quantity: int, letter_text: str | None = None):
         item_id, page, prompt_id = await self._transfer_context()
         prompt_id = await self._update_transfer_prompt(
-            self.text.transfer_recipient_fields(quantity), item_id, page, prompt_id,
+            self.text.transfer_recipient_fields(quantity, is_letter=letter_text is not None),
+            item_id, page, prompt_id,
             self.IKB.transfer_recipient_fields(item_id, page),
         )
         await self.fsm.save_message(self.chat.id, prompt_id)
         await self.fsm.update_data(
             quantity=quantity, thread_id=self.message.message_thread_id, recipient_field='choose',
+            letter_text=letter_text,
         )
         await self.fsm.set_state(ItemState.transfer_recipient)
 
@@ -273,18 +500,31 @@ class ItemService(BaseService):
         await self._check_transfer_recipient_callback()
         item_id, page, prompt_id = await self._transfer_context()
         quantity = await self._transfer_recipient_quantity()
+        draft = await self._get_action_draft()
+        is_letter = await self.fsm.get_value('letter_text') is not None
         if field == 'choose':
-            text = self.text.transfer_recipient_fields(quantity)
-            markup = self.IKB.transfer_recipient_fields(item_id, page)
+            if draft is not None:
+                text, markup = self._action_prompt(draft, item_id, page)
+            else:
+                text = self.text.transfer_recipient_fields(quantity, is_letter=is_letter)
+                markup = self.IKB.transfer_recipient_fields(item_id, page)
         else:
             if field == 'message':
-                text = self.text.transfer_recipient_message(quantity)
+                text = (
+                    self.text.action_user_message() if draft is not None
+                    else self.text.transfer_recipient_message(quantity, is_letter=is_letter)
+                )
             elif field in USER_SEARCH_FIELDS:
                 text = MainText.users_search_input(field)
                 if self.chat.type != ChatType.PRIVATE:
                     text += '\nОтветьте на это сообщение.'
             else:
                 raise ItemTransferSelectionError()
+            if draft is not None:
+                text = self.text.action_prompt(
+                    draft.metadata, draft.next_argument,
+                    step=draft.step + 1, is_reply=False, instruction=text,
+                )
             markup = self.IKB.transfer_recipient_back(item_id, page)
         prompt_id = await self._update_transfer_prompt(text, item_id, page, prompt_id, markup)
         await self.fsm.save_message(self.chat.id, prompt_id)
@@ -296,8 +536,14 @@ class ItemService(BaseService):
         current_page = data.page.number if data.page else 0
         max_page = data.page.max if data.page else 1
         text = MainText.users_search_results(data.count, current_page, max_page)
+        draft = await self._get_action_draft()
         if data.users:
-            text += '\nВыберите получателя.'
+            text += '\nВыберите пользователя.' if draft is not None else '\nВыберите получателя.'
+        if draft is not None:
+            text = self.text.action_prompt(
+                draft.metadata, draft.next_argument,
+                step=draft.step + 1, is_reply=False, instruction=text,
+            )
         prompt_id = await self._update_transfer_prompt(
             text, item_id, page, prompt_id, self.IKB.transfer_users(data, item_id, page),
         )
@@ -374,13 +620,66 @@ class ItemService(BaseService):
     async def _finish_transfer(
         self, quantity: int, recipient_tg_id: int | None = None, *, purpose_user_id: int | None = None,
     ):
+        draft = await self._get_action_draft()
+        if draft is not None:
+            argument = draft.next_argument
+            if argument is None or not argument[1].is_user:
+                raise ItemUseUnavailableError()
+            if purpose_user_id is None:
+                purpose_user_id = await self.logic.get_user_id(recipient_tg_id)
+            updated = draft.model_copy(update={'values': draft.values | {argument[0]: purpose_user_id}})
+            return await self._advance_action(draft, updated)
+        is_letter = await self.fsm.get_value('letter_text') is not None
+        draft_id = await self.fsm.get_value('letter_draft_id') if is_letter else None
         item_id, page, prompt_id = await self._transfer_context()
+        if is_letter:
+            return await self._finish_letter(
+                item_id, page, prompt_id, recipient_tg_id, purpose_user_id, draft_id=draft_id,
+            )
         data = await self.logic.transfer(
             item_id, quantity, recipient_tg_id, purpose_user_id=purpose_user_id,
         )
         await self.fsm.set_state()
         await self.fsm.clear_this_state()
         await self._update_transfer_prompt(self.text.item_transferred(data, quantity), item_id, page, prompt_id)
+
+    async def _finish_letter(
+        self, item_id: int, page: int, prompt_id: int,
+        recipient_tg_id: int | None, purpose_user_id: int | None, *, draft_id: str | None,
+    ):
+        try:
+            async with self.store.item.lock_action(self.bot.id, self.chat.id, prompt_id):
+                if not await self._is_current_letter(draft_id, prompt_id):
+                    return
+                text = await self.fsm.get_value('letter_text')
+                stack_id = await self.fsm.get_value('letter_stack_id')
+                if text is None or stack_id is None:
+                    raise ItemCommandStateError()
+                if purpose_user_id is None:
+                    purpose_user_id = await self.logic.get_user_id(recipient_tg_id)
+                item = await self.logic.item_info(item_id, source='inventory')
+                action = item_actions(item.actions).get('send_notification')
+                if action is None:
+                    raise ItemUseUnavailableError()
+                draft = ItemActionDraft(
+                    id=uuid4().hex, action='send_notification', stack_id=stack_id, metadata=action,
+                    values={'text': text, 'purpose_user_id': purpose_user_id},
+                )
+                users = await self._action_users(draft)
+                if not await self._is_current_letter(draft_id, prompt_id):
+                    return
+                text, markup = self._action_prompt(draft, item_id, page, users=users)
+                prompt_id = await self._update_transfer_prompt(text, item_id, page, prompt_id, markup)
+                await self._save_action_step(draft, prompt_id)
+        except LockError:
+            return
+
+    async def _is_current_letter(self, draft_id: str | None, prompt_id: int) -> bool:
+        return (
+            await self.fsm.get_state() == ItemState.transfer_recipient.state
+            and await self.fsm.get_message() == (self.chat.id, prompt_id)
+            and await self.fsm.get_value('letter_draft_id') == draft_id
+        )
 
     async def _update_transfer_prompt(
         self, text: str, item_id: int, page: int, prompt_id: int,

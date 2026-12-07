@@ -35,3 +35,19 @@ class ItemTransferCommandError(BotError):
 
 class ItemTransferSelectionError(BotError):
     msg = 'Откройте выбор предмета заново командой /transfer'
+
+
+class ItemLetterTextError(BotError):
+    msg = 'Введите текст письма от {minimum} до {maximum} символов.'
+
+
+class ItemUseUnavailableError(BotError):
+    msg = 'Действие недоступно. Откройте карточку предмета заново.'
+
+
+class ItemUseSelectionError(BotError):
+    msg = 'Откройте выбор предмета заново командой /use'
+
+
+class ItemUseArgumentError(BotError):
+    msg = '{reason}'

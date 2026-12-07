@@ -143,7 +143,9 @@ class BotLogCallbackQueryMiddleware(BaseMiddleware):
         request_id = uuid.uuid4().hex
         with botlog.logger.contextualize(tg_id=callback.from_user.id, chat_id=callback.message.chat.id, callback_id=event.id, request_id=request_id):
             if is_logging:
-                botlog.callback(callback.data)
+                callback_data = data.get('callback_data')
+                full_name = callback_data.full_name if isinstance(callback_data, BaseCall) else None
+                botlog.callback(callback.data, full_name=full_name)
             with botlog.logger.catch(reraise=True):
                 data['request_id'] = request_id
                 result = await handler(event, data)

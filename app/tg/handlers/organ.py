@@ -1,13 +1,19 @@
 from telegram_click_aio.decorator import command
 from aiogram import F, Router
-from aiogram.filters import Command
+from aiogram.enums import ChatType
+from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
+from aiogram.fsm.storage.memory import SimpleEventIsolation
+from aiogram.fsm.storage.redis import RedisStorage
 from aiogram.types import CallbackQuery, Message
 
 from app.tg.args import Optionals, Requireds
 from app.tg.callback.base import MenuCall
 from app.tg.callback.back_values import OrganBackValues
 from app.tg.callback.organ import (
+    OrganChronicleEventCall,
+    OrganFeatureAction,
+    OrganFeatureCall,
     OrganBackCall,
     OrganCaptureCall,
     OrganCreateCall,
@@ -37,9 +43,11 @@ from app.tg.callback.organ import (
     OrganDeleteCall,
     OrganTitulRedactCall,
 )
-from app.tg.fsm.state import OrganState
+from app.tg.deep.base import OrganFeatureDeep
+from app.tg.fsm.state import OrganState, OrganFeaturesState
 from app.tg.middlewares import ServiceMiddleware
 from app.service.organ import OrganService
+from config import storage
 from app.service.utils import DEFAULT_BOT_ERROR_HANDLER
 
 organ_router = Router()
@@ -727,13 +735,7 @@ async def text_state(
     state: FSMContext,
     service: OrganService,
 ):
-    msg0 = await service.fsm.get_message()
-    saved = await service.redact_settings()
-    if saved is False:
-        return
-    await service.fsm.set_state()
-    await service.bot.delete_message(*msg0)
-    await service.fsm.remove_message()
+    await service.redact_settings()
 
 
 @organ_router.message(OrganState.setting_subparameter, F.text, ~F.text.startswith('/'))
@@ -1258,3 +1260,73 @@ async def call(
     service: OrganService,
 ):
     await service.my_organ()
+
+
+form_isolation = storage.create_isolation() if isinstance(storage, RedisStorage) else SimpleEventIsolation()
+PRIVATE_ENTRIES = {'chronicle', 'announcements'}
+
+
+@organ_router.callback_query(OrganFeatureCall.filter())
+async def feature(
+    callback: CallbackQuery, callback_data: OrganFeatureCall, service: OrganService, state: FSMContext,
+):
+    entry = None
+    if callback_data.action in PRIVATE_ENTRIES:
+        entry = OrganFeatureDeep(action=callback_data.action, object_id=callback_data.object_id)
+    if await service.require_private(entry):
+        return
+    async with form_isolation.lock(state.key):
+        await dispatch_feature(callback_data, service)
+
+
+async def dispatch_feature(callback_data: OrganFeatureCall, service: OrganService):
+    action = callback_data.action
+    object_id = callback_data.object_id
+    if action != 'announce_send':
+        await service.clear_input()
+
+    match action:
+        case 'chronicle':
+            await service.chronicle(callback_data)
+        case 'chron_restore':
+            await service.restore_chronicle(callback_data)
+        case 'event_filter':
+            await service.chronicle_filter(object_id)
+        case 'announcements':
+            await service.announcements()
+        case 'announce_send':
+            await service.confirm_announcement(object_id)
+        case 'announce':
+            await service.prompt_announcement()
+
+
+@organ_router.message(
+    CommandStart(deep_link=True), F.chat.type == ChatType.PRIVATE, OrganFeatureDeep.filter(),
+)
+async def open_private(
+    message: Message, service: OrganService, state: FSMContext, action: OrganFeatureAction, object_id: int,
+):
+    if action in PRIVATE_ENTRIES:
+        async with form_isolation.lock(state.key):
+            await dispatch_feature(OrganFeatureCall(
+                tg_id=message.from_user.id, action=action, object_id=object_id,
+            ), service)
+
+
+@organ_router.callback_query(OrganChronicleEventCall.filter())
+async def chronicle_event(
+    callback: CallbackQuery, callback_data: OrganChronicleEventCall,
+    service: OrganService, state: FSMContext,
+):
+    if await service.require_private():
+        return
+    async with form_isolation.lock(state.key):
+        await service.clear_input()
+        await service.chronicle_event(callback_data)
+
+
+@organ_router.message(OrganFeaturesState.input, F.chat.type == ChatType.PRIVATE, F.text, ~F.text.startswith('/'))
+async def enter(message: Message, service: OrganService, state: FSMContext):
+    async with form_isolation.lock(state.key):
+        if await state.get_state() == OrganFeaturesState.input.state:
+            await service.enter(message.text)

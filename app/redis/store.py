@@ -7,6 +7,7 @@ from app.redis.question import QuestionStore
 from app.redis.message import MessageStore
 from app.redis.account_link import AccountLinkStore
 from app.redis.group_message import GroupMessageStore
+from app.redis.item import ItemStore
 
 class Store:
     def __init__(self, client: Redis = redis_client, **kwargs):
@@ -20,6 +21,7 @@ class Store:
         self.message = MessageStore(client, **kwargs)
         self.account_link = AccountLinkStore(client, **kwargs)
         self.group_message = GroupMessageStore(client, **kwargs)
+        self.item = ItemStore(client, **kwargs)
 
     @classmethod
     async def ping(self):

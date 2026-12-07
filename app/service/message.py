@@ -1,4 +1,5 @@
 from functools import partial
+from html import escape
 
 from aiogram import Bot
 from aiogram.enums import ParseMode
@@ -14,6 +15,7 @@ from app.redis.message import MessageStore
 from app.redis.store import store
 from app.service.base import BaseService
 from app.tg.buttons.account_link import AccountLinkIKB
+from app.tg.buttons.message import NotificationIKB
 from app.tg.text.account_link import AccountLinkText
 from app.tg.text.message import MessageText
 from app.validate.tg import Answer
@@ -38,13 +40,15 @@ class MessageSender:
 
         hashs = self.store.hashs
         self.notifications = {
+            hashs.LIMIT_EXHAUSTED: ('telegram_notify_limits', MessageText.limit_exhausted),
             hashs.GET_ACTIVITY_POINT: ('telegram_notify_activity_points', MessageText.activity_points),
             hashs.item('give'): ('telegram_notify_item_give', partial(MessageText.item, 'give')),
             hashs.item('take'): ('telegram_notify_item_take', partial(MessageText.item, 'take')),
             hashs.item('transfer'): ('telegram_notify_item_transfer', MessageText.item_transfer),
+            hashs.item('letter'): ('telegram_notify_item_transfer', MessageText.item_letter),
             **{
                 hashs.organ(action): ('telegram_notify_organ', partial(MessageText.organ, action))
-                for action in ('rank', 'titul', 'kick', 'give')
+                for action in ('rank', 'titul', 'kick', 'give', 'announcement')
             },
         }
 
@@ -112,10 +116,21 @@ class MessageSender:
         if not getattr(self.settings, setting):
             return
 
-        text = MessageText.with_discord_warning(render(payload), payload)
-        await BaseService.text_broadcast([
-            Answer(chat_tg_id=int(payload['tg_id']), text=text),
-        ], bot=self.bot)
+        texts = [MessageText.with_discord_warning(render(payload), payload)]
+        if kind == hashs.item('letter') and len(payload['text']) > 3800 and payload.get('telegram_queued') != '1':
+            header = render({**payload, 'text': ''}).rstrip()
+            texts = [MessageText.with_discord_warning(header, payload), escape(payload['text'])]
+        await BaseService.text_broadcast(
+            [
+                Answer(
+                    chat_tg_id=int(payload['tg_id']),
+                    text=text,
+                    reply_markup=NotificationIKB(int(payload['tg_id'])).notification(),
+                )
+                for text in texts
+            ],
+            bot=self.bot,
+        )
         await self.store.delete_if_unchanged(key, payload)
 
     async def send_pending(self) -> None:

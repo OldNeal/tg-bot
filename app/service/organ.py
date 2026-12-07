@@ -1,15 +1,32 @@
 import json, json5
+from secrets import randbelow
+
+from aiogram.enums import ChatType
+from aiogram.exceptions import TelegramAPIError
+from aiogram.types import Message
+
+from app.core import schemas
 
 from app.service.base import BaseService, AnswerBody
 from app.logic.organ import OrganLogic
+from app.tg.text import organ as organ_text
 from app.tg.text.organ import OrganText
 from app.tg.buttons.organ import OrganIKB
-from app.tg.fsm.state import OrganState
-from app.tg.fsm.utils import OrganFSM
+from app.tg.fsm.state import OrganState, OrganFeaturesState
+from app.tg.fsm.utils import OrganFSM, OrganFeaturesFSM
 from app.tg.callback.back_values import OrganBackValues
+from app.tg.callback.organ import (
+    OrganChronicleEventCall,
+    OrganFeatureCall,
+)
+from app.tg.deep.base import OrganFeatureDeep
 from app.exception.organ import OrganPermissioError
-from app.exception.base import JSONEnterError
+from app.exception.base import CoreError, JSONEnterError
 from app.tg.settings import coerce_setting_input, is_setting_available, selected_setting_group, values_by_tag
+
+PAGE_SIZE = 8
+EVENT_TYPES = tuple(organ_text.EVENTS)
+
 
 class OrganService(BaseService):
     logic_class: type[OrganLogic] = OrganLogic
@@ -33,15 +50,17 @@ class OrganService(BaseService):
 
     async def my_organ(self):
         try:
-            await self.fsm.update_data(back_where2=OrganBackValues.menu)
-            return await self.info()
-        except Exception:
+            data = await self.logic.info(purpose_tg_id=self.tg_id)
+        except CoreError as error:
+            if error.code != 458:
+                raise
             return await self.answer([
                 AnswerBody(
                     text=self.text.my_organ(),
                     reply_markup=self.IKB.my_organ()
                 )
             ])
+        return await self.show_organ_info(data, OrganBackValues.menu)
 
     async def member(self, purpose_tg_id: int | None = None, *, user_id: int | None = None):
         await self.fsm.set_state()
@@ -60,11 +79,14 @@ class OrganService(BaseService):
         back_where2 = await self.fsm.pop_value('back_where2')
         organ_id = organ_id if not organ_id is None else await self.fsm.get_value('organ_id')
         data = await self.logic.info(organ_id=organ_id,purpose_tg_id=purpose_tg_id)
+        return await self.show_organ_info(data, back_where2 or OrganBackValues.menu)
+
+    async def show_organ_info(self, data: schemas.AnswerOrganInfo, where: str):
         return await self.answer([
             AnswerBody(
                 text=self.text(data).info,
                 data=data,
-                reply_markup=self.IKB.info(data, where=back_where2),
+                reply_markup=self.IKB.info(data, where=where),
             )
         ])
 
@@ -371,7 +393,7 @@ class OrganService(BaseService):
         try:
             value = coerce_setting_input(self.message.text or '', subparameter)
         except ValueError as error:
-            await self.answer([AnswerBody(
+            return await self.answer([AnswerBody(
                 text=f'⚠️ {error}',
                 reply_markup=self.IKB.settings_subparameter_prompt(
                     tag,
@@ -379,7 +401,6 @@ class OrganService(BaseService):
                 has_default=not subparameter.is_default_value,
                 ),
             )])
-            return False
         await self.save_setting_subparameter(tag, subtag, value)
         msg0 = await self.fsm.get_message()
         await self.fsm.set_state()
@@ -493,11 +514,10 @@ class OrganService(BaseService):
         try:
             value = coerce_setting_input(self.message.text or '', parameter)
         except ValueError as error:
-            await self.answer([AnswerBody(
+            return await self.answer([AnswerBody(
                 text=f'⚠️ {error}',
                 reply_markup=self.IKB.settings_text_prompt(tag, not parameter.is_default_value),
             )])
-            return False
         values[tag] = value
         await self.logic.settings_redact(values)
         msg0 = await self.fsm.get_message()
@@ -541,17 +561,20 @@ class OrganService(BaseService):
             ]
             if unavailable:
                 names = ', '.join(unavailable)
-                await self.answer([AnswerBody(
+                return await self.answer([AnswerBody(
                     text=f'⚠️ Нельзя изменить настройки, пока не выполнены их зависимости: {names}. Проверьте зависимые параметры и отправьте JSON ещё раз.',
                     reply_markup=self.IKB.settings_json(self.is_bot_message),
                 )])
-                return False
             await self.logic.settings_redact(new_values)
         except (json.JSONDecodeError, TypeError) as error:
             raise JSONEnterError(
                 'Ввел невалидный json',
                 json=self.message.text,
             ) from error
+        msg0 = await self.fsm.get_message()
+        await self.fsm.set_state()
+        await self.bot.delete_message(*msg0)
+        await self.fsm.remove_message()
         return await self.get_settings()
 
     async def capture(self):
@@ -691,3 +714,159 @@ class OrganService(BaseService):
                 data=data,
             )
         ])
+
+    @property
+    def feature_fsm(self) -> OrganFeaturesFSM:
+        return OrganFeaturesFSM(self.state)
+
+    async def screen(self, text: str, *, edit_message: bool | None = None, columns: int = 1):
+        return await self.answer([AnswerBody(
+            text=text, reply_markup=self.IKB.builder.adjust(columns).as_markup(), edit_message=edit_message,
+        )])
+
+    async def require_private(self, entry: OrganFeatureDeep | None = None):
+        if self.chat.type == ChatType.PRIVATE:
+            return []
+        self.IKB.feature_private(entry)
+        return await self.screen('Этот раздел открывается в личном чате с ботом.', edit_message=False)
+
+    async def clear_input(self):
+        if await self.feature_fsm.get_state() in (OrganFeaturesState.input.state, OrganFeaturesState.confirm.state):
+            await self.feature_fsm.clear_this_state()
+            await self.feature_fsm.set_state()
+
+    async def can_restore_chronicle(self, organ_id: int) -> bool:
+        permissions = await self.logic.button_permissions()
+        return permissions.is_give and permissions.organ_id == organ_id
+
+    async def chronicle(self, call: OrganFeatureCall, *, show_restore: bool = True):
+        event_type = EVENT_TYPES[call.event_filter - 1] if 0 < call.event_filter <= len(EVENT_TYPES) else None
+        data = await self.logic.chronicle(
+            organ_id=call.object_id or None, page=call.page,
+            per_page=PAGE_SIZE, event_type=event_type,
+        )
+        return await self.answer([AnswerBody(
+            text=self.text.chronicle(data, event_type),
+            reply_markup=self.IKB.chronicle(
+                data, call.event_filter,
+                show_restore=show_restore and await self.can_restore_chronicle(data.organ_id),
+            ),
+        )])
+
+    async def restore_chronicle(self, call: OrganFeatureCall):
+        if not await self.can_restore_chronicle(call.object_id):
+            raise OrganPermissioError()
+        try:
+            result = await self.logic.restore_chronicle()
+        except CoreError as error:
+            if error.code != 409:
+                raise
+            await self.callback.answer('Летопись уже импортирована.')
+        else:
+            await self.callback.answer(f'Импортировано записей: {result.restored}')
+        return await self.chronicle(call, show_restore=False)
+
+    async def chronicle_filter(self, organ_id: int):
+        self.IKB.feature_button('📋 Все события', 'chronicle', organ_id)
+        for index, title in enumerate(organ_text.EVENTS.values(), start=1):
+            self.IKB.feature_button(title, 'chronicle', organ_id, event_filter=index)
+        return await self.screen('Выберите тип события.', columns=2)
+
+    async def chronicle_event(self, call: OrganChronicleEventCall):
+        event = await self.logic.chronicle_event(
+            event_id=int(call.event_ref, 16), organ_id=call.organ_id,
+        )
+        self.IKB.feature_button('↩️ В летопись', 'chronicle', event.organ_id, call.page, call.event_filter)
+        return await self.screen(organ_text.chronicle_event(event))
+
+    async def announcements(self):
+        permissions = await self.logic.button_permissions()
+        if permissions.is_send_announcement:
+            self.IKB.feature_button('✍️ Написать объявление', 'announce')
+        if permissions.organ_id:
+            self.IKB.feature_organ_back(permissions.organ_id)
+        else:
+            self.IKB.feature_menu_back()
+        text = 'Объявление получат участники вашей организации, кроме вас.'
+        if not permissions.is_send_announcement:
+            text = 'У вас нет права отправлять объявления.'
+        return await self.screen(f'<b>📣 Объявления</b>\n{text}')
+
+    async def prompt_announcement(self):
+        permissions = await self.logic.button_permissions()
+        if not permissions.is_member:
+            raise CoreError('Вы не участник организации.')
+        if not (await self.logic.announcement_access()).can_send:
+            raise CoreError('У вас нет права отправлять объявления.')
+        self.IKB.cancel_announcement()
+        [prompt] = await self.screen(organ_text.ANNOUNCEMENT_PROMPT)
+        await self.feature_fsm.update_data(action='announce', organ_id=permissions.organ_id)
+        await self.feature_fsm.save_message(prompt.chat.id, prompt.message_id)
+        await self.feature_fsm.set_state(OrganFeaturesState.input)
+        return [prompt]
+
+    async def delete_feature_prompt(self, previous: tuple[int | None, int | None], current: Message):
+        chat_id, message_id = previous
+        if chat_id is None or message_id is None or previous == (current.chat.id, current.message_id):
+            return
+        try:
+            await self.bot.delete_message(chat_id, message_id)
+        except TelegramAPIError as error:
+            self.botlog.logger.debug('Не удалось удалить подсказку организации', error=str(error))
+
+    async def replace_feature_prompt(self, text: str):
+        previous = await self.feature_fsm.get_message()
+        [prompt] = await self.screen(text)
+        await self.feature_fsm.save_message(prompt.chat.id, prompt.message_id)
+        await self.delete_feature_prompt(previous, prompt)
+        return [prompt]
+
+    async def finish_feature_input(self, text: str):
+        previous = await self.feature_fsm.get_message()
+        await self.clear_input()
+        [answer] = await self.screen(text)
+        await self.delete_feature_prompt(previous, answer)
+        return [answer]
+
+    async def check_input_organization(self):
+        permissions = await self.logic.button_permissions()
+        if not permissions.is_member or permissions.organ_id != await self.feature_fsm.get_value('organ_id'):
+            await self.clear_input()
+            raise CoreError('Организация изменилась. Откройте раздел и начните заново.')
+
+    async def confirm_announcement(self, token: int):
+        if (
+            await self.feature_fsm.get_state() != OrganFeaturesState.confirm.state
+            or await self.feature_fsm.get_value('token') != token
+        ):
+            raise CoreError('Подтверждение устарело. Откройте раздел объявлений.')
+        await self.check_input_organization()
+        text = await self.feature_fsm.pop_value('announcement')
+        if not text:
+            raise CoreError('Объявление уже отправляется.')
+        try:
+            result = await self.logic.announcement_send(text)
+        except CoreError:
+            await self.feature_fsm.update_data(announcement=text)
+            raise
+        self.IKB.feature_button('↩️ К объявлениям', 'announcements')
+        return await self.finish_feature_input(
+            f'✅ Объявление поставлено в очередь. Получателей: {result.queued_recipients}.'
+        )
+
+    async def enter(self, raw: str):
+        if await self.feature_fsm.get_value('action') != 'announce':
+            await self.clear_input()
+            raise CoreError('Откройте раздел и начните заново.')
+        await self.check_input_organization()
+        text = raw.strip()
+        if not 1 <= len(text) <= 700:
+            self.IKB.cancel_announcement()
+            return await self.screen(organ_text.ANNOUNCEMENT_PROMPT)
+        token = randbelow(2_147_483_647)
+        self.IKB.feature_button('📣 Отправить участникам', 'announce_send', token)
+        self.IKB.cancel_announcement()
+        messages = await self.replace_feature_prompt(organ_text.announcement_preview(text))
+        await self.feature_fsm.update_data(announcement=text, token=token)
+        await self.feature_fsm.set_state(OrganFeaturesState.confirm)
+        return messages

@@ -46,7 +46,7 @@ async def duration_command(message: Message, command: CommandObject, service: Ba
 
 
 @command_router.message(Command('cancel'))
-async def cmd(state: FSMContext, service: BaseService):
+async def cmd(message: Message, state: FSMContext, service: BaseService):
     await state.set_state()
     await service.answer([AnswerBody(text='✅ Отмена произошла успешно')])
 
@@ -65,9 +65,9 @@ async def cmd(message: Message, service: BaseService):
 async def cmd(message: Message, service: BaseService):
     if message.from_user.id != settings.owner:
         return
-    
+
     await service.answer([AnswerBody(text='🛑 Бот останавливается...')])
-    await bot.session.close()        
+    await bot.session.close()
     asyncio.get_running_loop().stop()
 
 @command_router.message(Command('rich'))
@@ -84,7 +84,7 @@ async def cmd(service: BaseService):
         text = TextHTML(TextHTML(text).strip_html()).escape()
     await service.answer([AnswerBody(text=text, is_rich_text=is_rich, is_ephemeral=True)])
 
-@base_router.callback_query(CancelCall.filter())     
+@base_router.callback_query(CancelCall.filter())
 async def call(
     callback: CallbackQuery,
     callback_data: CancelCall,
@@ -99,7 +99,7 @@ async def call(
         text = '❗ Вы уже ввели значение'
     await service.answer([AnswerBody(text=text, is_rich_text=await service.use_rich_message())])
 
-@base_router.callback_query(MessageDeleteCall.filter())     
+@base_router.callback_query(MessageDeleteCall.filter())
 async def call(callback: CallbackQuery, callback_data: MessageDeleteCall):
     await callback.message.delete()
     if callback_data.text:

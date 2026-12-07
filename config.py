@@ -49,6 +49,7 @@ class Settings:
 
     telegram_notifications_enabled = os.getenv('telegram_notifications_enabled', 'true').strip().lower() in {'t', 'true', '1'}
     telegram_notify_activity_points = os.getenv('telegram_notify_activity_points', 'true').strip().lower() in {'t', 'true', '1'}
+    telegram_notify_limits = os.getenv('telegram_notify_limits', 'true').strip().lower() in {'t', 'true', '1'}
     telegram_notify_item_give = os.getenv('telegram_notify_item_give', 'true').strip().lower() in {'t', 'true', '1'}
     telegram_notify_item_take = os.getenv('telegram_notify_item_take', 'true').strip().lower() in {'t', 'true', '1'}
     telegram_notify_item_transfer = os.getenv('telegram_notify_item_transfer', 'true').strip().lower() in {'t', 'true', '1'}
@@ -118,6 +119,7 @@ cmds = {
     'info':'💳 Получить свою карточку',
     'menu':'🧭 Открыть главное меню',
     'inventory':'🎒 Посмотреть свой инвентарь',
+    'use':'📦 Использовать предмет из инвентаря',
     'transfer':'🎁 Передать предмет другому игроку',
 
     'beyonder':'🧪 Карточка потустороннего',
@@ -153,6 +155,7 @@ cmds = {
 }
 
 private_cmds = {
+    'my_pending_questions': '⏳ Мои вопросы на модерации',
     'settings': '⚙️ Открыть настройки аккаунта',
     'link': '🔗 Привязать Discord-аккаунт',
     'promo_list': '🎟 Посмотреть свои промокоды',

@@ -2,7 +2,7 @@ import json
 
 from app.tg.text.base import BaseText
 from app.validate.core import AnswerNewsPaperGive, AnswerNewsPaperInfoDescription, AnswerNewsPaperInfoReaders, AnswerReaderInfo, NewsPaperInfo
-from app.tg.settings import is_setting_available, selected_setting_group, values_by_tag
+from app.tg.settings import is_setting_available, selected_setting_group, values_by_tag, setting_value_text
 
 class NewsPaperText(BaseText):
     @classmethod
@@ -99,16 +99,9 @@ class NewsPaperText(BaseText):
             for parameter in group.parametrs:
                 if parameter.is_hidden or not is_setting_available(parameter, values):
                     continue
-                value = parameter.value
-                choices = getattr(parameter, 'choises', None)
-                if isinstance(choices, dict):
-                    value = choices.get(value, value)
-                if isinstance(value, bool):
-                    value = '✅ Да' if value else '❌ Нет'
-                elif value is None:
-                    value = '❌'
+                value = setting_value_text(parameter)
                 emoji = parameter.emodzi or group.emodzi or '⚙️'
-                lines.append(f'{emoji} {parameter.name}: {value}')
+                lines.append(f'{emoji} {cls.html(parameter.name).escape()}: {cls.html(value).escape()}')
         group_name = f' ({selected.name})' if selected else ''
         title = cls.html(f'⚙️ Настройки газеты{group_name}').escape().bold()
         return title + cls.html.joined(lines).blockquote()

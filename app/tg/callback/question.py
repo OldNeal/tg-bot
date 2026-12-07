@@ -1,79 +1,83 @@
 from app.tg.callback.base import BaseCall, PageCall
 
 
-class QuestionMenuCall(BaseCall, prefix='question_menu'):
+class QuestionMenuCall(BaseCall, prefix='qm', full_name='question_menu'):
     action: str = 'menu'
     page: int = 0
 
 
-class QuestionMineCall(BaseCall, prefix='question_mine'):
+class QuestionMineCall(BaseCall, prefix='qm2', full_name='question_mine'):
     page: int = 0
 
 
-class QuestionRandomCall(BaseCall, prefix='question_random'):
+class QuestionRandomCall(BaseCall, prefix='qr', full_name='question_random'):
     pass
 
 
-class QuestionRandomDifficultyCall(BaseCall, prefix='question_random_difficulty'):
+class QuestionRandomDifficultyCall(BaseCall, prefix='qrd', full_name='question_random_difficulty'):
     difficulty: int
 
 
-class QuestionStartCreateCall(BaseCall, prefix='question_start_create'):
+class QuestionRandomFilterCall(BaseCall, prefix='qrf', full_name='question_random_filter'):
+    action: str
+
+
+class QuestionStartCreateCall(BaseCall, prefix='qsc', full_name='question_start_create'):
     pass
 
 
-class QuestionStartJsonCreateCall(BaseCall, prefix='question_start_json'):
+class QuestionStartJsonCreateCall(BaseCall, prefix='qsj', full_name='question_start_json'):
     pass
 
-class QuestionEditCall(BaseCall, prefix='question_edit'):
+class QuestionEditCall(BaseCall, prefix='qe', full_name='question_edit'):
     action: str = 'open'
     question_id: int = 0
     field: str = ''
 
 
-class QuestionUserStatsCall(BaseCall, prefix='question_userstats'):
+class QuestionUserStatsCall(BaseCall, prefix='qu', full_name='question_userstats'):
     pass
 
 
-class QuestionLimitsCall(BaseCall, prefix='question_limits'):
+class QuestionLimitsCall(BaseCall, prefix='ql', full_name='question_limits'):
     pass
 
 
-class QuestionLeaveQuizCall(BaseCall, prefix='question_leave_quiz'):
+class QuestionLeaveQuizCall(BaseCall, prefix='qlq', full_name='question_leave_quiz'):
     pass
 
 
-class QuestionCreateCall(BaseCall, prefix='question_create'):
+class QuestionCreateCall(BaseCall, prefix='qc', full_name='question_create'):
     action: str
     field: str = ''
     is_anonim: bool = False
 
 
-class QuestionSelectCall(BaseCall, prefix='question_select'):
+class QuestionSelectCall(BaseCall, prefix='qs', full_name='question_select'):
     page: int
     index: int
 
 
-class QuestionQuizAnswerCall(BaseCall, prefix='question_quiz_answer'):
+class QuestionQuizAnswerCall(BaseCall, prefix='qqa', full_name='question_quiz_answer'):
     question_id: int
     answer_id: int
 
 
-class QuestionModerationCall(BaseCall, prefix='question_moderation'):
+class QuestionModerationCall(BaseCall, prefix='qm3', full_name='question_moderation'):
     action: str
     field: str = ''
     is_check: bool = False
 
 
-class PendingQuestionsRefreshCall(BaseCall, prefix='pending_questions_refresh'):
+class PendingQuestionsRefreshCall(BaseCall, prefix='pqr', full_name='pending_questions_refresh'):
     is_check: bool = False
     operation: str = ''
 
 
-class PendingQuestionsPageCall(PendingQuestionsRefreshCall, prefix='pending_questions_page'):
+class PendingQuestionsPageCall(PendingQuestionsRefreshCall, prefix='pqp', full_name='pending_questions_page'):
     page: int
     refresh: bool = False
 
 
-class QuestionPageCall(PageCall, prefix='question_page'):
+class QuestionPageCall(PageCall, prefix='qp', full_name='question_page'):
     pass

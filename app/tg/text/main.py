@@ -1,6 +1,6 @@
 from app.tg.text.base import Templates, BaseText
 from app.validate.core import AnswerBaseInfo, AnswerUserBody
-from app.tg.settings import is_setting_available, selected_setting_group, values_by_tag
+from app.tg.settings import is_setting_available, selected_setting_group, values_by_tag, setting_value_text
 
 class MainText(BaseText):
     def __init__(self, data: AnswerBaseInfo):
@@ -26,14 +26,7 @@ class MainText(BaseText):
             for parameter in group.parametrs:
                 if parameter.is_hidden or not is_setting_available(parameter, values):
                     continue
-                value = parameter.value
-                choices = getattr(parameter, 'choises', None) or choice_labels.get(parameter.tag)
-                if isinstance(choices, dict):
-                    value = choices.get(value, value)
-                if isinstance(value, bool):
-                    value = '✅ Да' if value else '❌ Нет'
-                elif value is None:
-                    value = '❌'
+                value = setting_value_text(parameter, choice_labels.get(parameter.tag))
 
                 emoji = parameter.emodzi or group.emodzi or '⚙️'
                 custom_emoji_id = parameter.custom_emodzi_id or group.custom_emodzi_id

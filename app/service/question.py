@@ -1,5 +1,6 @@
 import json
 import random
+import re
 from datetime import datetime, timedelta, timezone
 from apscheduler.jobstores.base import JobLookupError
 
@@ -21,9 +22,11 @@ from app.exception.question import (
     QuestionModerationPermissionError,
     QuestionModerationReasonError,
     QuestionModerationRequestError,
-    QuestionPrivateChatError
+    QuestionPrivateChatError,
+    QuestionRandomFilterInputError,
 )
 from app.validate.core import QueryQuestionCreate, QueryQuestionUpdate, QuestionCreate, QuestionUpdate, QuestionAnswerUpdate
+from app.validate.question import QuestionRandomFilters
 
 ANSWER_QUESTION_TIME_LIMIT_MIN = 1
 PENDING_QUESTIONS_PAGE_SIZE = 10
@@ -78,24 +81,32 @@ class QuestionService(BaseService):
         return self.settings.question_create_topic_id
 
     async def pending_questions(self, operation: str = '', page: int = 0):
-        await self.require_moderator()
+        if operation == 'mine':
+            await self.require_private_chat()
+        else:
+            await self.require_moderator()
         if not operation:
             topic_id = self.message.message_thread_id
             if topic_id and topic_id == self.settings.question_create_topic_id:
                 operation = 'create'
             elif topic_id and topic_id == self.settings.question_update_topic_id:
                 operation = 'update'
-        if operation not in ('create', 'update'):
+        if operation not in ('create', 'update', 'mine'):
             return await self.answer([
                 AnswerBody(
                     text=self.text.pending_questions_menu(),
                     reply_markup=self.IKB.new.pending_questions_refresh(),
                 )
             ])
-        namespace = self.question_update_namespace if operation == 'update' else self.question_create_namespace
+        namespaces = {
+            'create': (self.question_create_namespace,),
+            'update': (self.question_update_namespace,),
+            'mine': (self.question_create_namespace, self.question_update_namespace),
+        }
         payloads = await self.store.question.pending_moderation(
             self.settings.question_moderation_chat_id,
-            (namespace,),
+            namespaces[operation],
+            author_tg_id=self.tg_id if operation == 'mine' else None,
         )
         total = len(payloads)
         page_count = max(1, (total + PENDING_QUESTIONS_PAGE_SIZE - 1) // PENDING_QUESTIONS_PAGE_SIZE)
@@ -237,20 +248,84 @@ class QuestionService(BaseService):
             )
         ])
 
+    async def get_random_filters(self) -> QuestionRandomFilters:
+        return QuestionRandomFilters.model_validate(await self.fsm.get_value('random_filters', {}))
+
+    async def show_random_filters(self):
+        await self.require_private_chat()
+        await self.fsm.set_state()
+        filters = await self.get_random_filters()
+        try:
+            return await self.answer([AnswerBody(
+                text=self.text.random_filters(filters),
+                reply_markup=self.IKB.random_filters(),
+            )])
+        except TelegramBadRequest as error:
+            if 'message is not modified' not in error.message:
+                raise
+
+    async def random_filter_action(self, action: str):
+        await self.require_private_chat()
+        if action == 'next':
+            return await self.random_question()
+        if action == 'reset':
+            await self.fsm.remove_value('random_filters')
+            return await self.show_random_filters()
+        if action in self.text.random_filter_prompts:
+            await self.fsm.update_data(random_filter_field=action)
+            await self.fsm.set_state(QuestionState.random_filter)
+            return await self.answer([AnswerBody(
+                text=self.text.random_filter_prompts[action],
+                reply_markup=self.IKB.random_filter_prompt(),
+            )])
+        return await self.show_random_filters()
+
+    async def random_filter_input(self):
+        await self.require_private_chat()
+        field = await self.fsm.get_value('random_filter_field')
+        if field not in self.text.random_filter_prompts:
+            return await self.show_random_filters()
+        value = self.message.text.strip()
+        filters = await self.get_random_filters()
+        try:
+            if field == 'difficulty':
+                filters.difficulty = filters.min_difficulty = filters.max_difficulty = None
+                if value != '-':
+                    match = re.fullmatch(r'(10|[1-9])(?:\s*[-–—]\s*(10|[1-9]))?', value)
+                    if not match:
+                        raise QuestionRandomFilterInputError(field)
+                    lower, upper = match.groups()
+                    if upper is None:
+                        filters.difficulty = int(lower)
+                    elif int(lower) <= int(upper):
+                        filters.min_difficulty, filters.max_difficulty = int(lower), int(upper)
+                    else:
+                        raise QuestionRandomFilterInputError(field)
+            elif field in ('include', 'exclude'):
+                if len(value) > 500:
+                    raise QuestionRandomFilterInputError(field)
+                fragments = [line.strip() for line in value.splitlines() if line.strip()]
+                setattr(filters, field, None if value == '-' else fragments or None)
+        except QuestionRandomFilterInputError as error:
+            return await self.answer([AnswerBody(
+                text=error.to_msg,
+                reply_markup=self.IKB.random_filter_prompt(),
+            )])
+        await self.fsm.update_data(random_filters=filters.model_dump())
+        return await self.show_random_filters()
+
     async def random_question(self, difficulty: int | None = None):
         await self.require_private_chat()
+        filters = await self.get_random_filters()
         if difficulty is not None and not 1 <= difficulty <= 10:
             raise QuestionDifficultyError()
+        if difficulty is not None:
+            filters.difficulty = difficulty
+            filters.min_difficulty = filters.max_difficulty = None
+            await self.fsm.update_data(random_filters=filters.model_dump())
         await self.clear_quiz()
         await self.fsm.set_state()
-        if difficulty is None:
-            return await self.answer([
-                AnswerBody(
-                    text=self.text.random_difficulty(),
-                    reply_markup=self.IKB.random_difficulty(),
-                )
-            ])
-        data = await self.logic.random_question(difficulty)
+        data = await self.logic.random_question(filters)
         question = data.question
         answers = list(question.answers)
         random.shuffle(answers)

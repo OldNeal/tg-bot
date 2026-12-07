@@ -18,6 +18,31 @@ class QuestionAnswersError(BotError):
 class QuestionExpiredError(BotError):
     msg = 'Этот вопрос уже недоступен. Запросите случайный вопрос заново'  
 
+class QuestionRandomExhaustedError(BotError):
+    status_code = 435
+    msg = 'Вопросы по этому фильтру закончились'
+
+    @property
+    def to_msg(self):
+        return f'{self.emodzi} {self.msg}'
+
+class QuestionRandomFilterInputError(BotError):
+    msg = 'Не удалось сохранить значение. {instruction}'
+    instructions = {
+        'difficulty': 'Введите сложность от 1 до 10 или диапазон, например 3-7.',
+        'include': 'Введите не более 500 символов.',
+        'exclude': 'Введите не более 500 символов.',
+        'correct_count': 'Введите целое число от 1.',
+        'incorrect_count': 'Введите целое число от 3.',
+    }
+
+    def __init__(self, field: str):
+        super().__init__(instruction=self.instructions[field], is_error=False)
+
+    @property
+    def to_msg(self):
+        return self.msg.format_map(self.kwargs)
+
 class QuestionPrivateChatError(BotError):
     msg = 'Эта функция доступна только в личном чате с ботом'
 

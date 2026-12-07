@@ -1,6 +1,6 @@
 from typing import Literal
 
-from aiogram import F, Router
+from aiogram import F, Router, flags
 from aiogram.enums import ChatType
 from aiogram.filters import Command
 from aiogram.types import CallbackQuery, Message
@@ -14,6 +14,7 @@ from app.service.utils import DEFAULT_BOT_ERROR_HANDLER
 from app.tg.args import Optionals, Requireds
 from app.tg.callback.base import MenuCall
 from app.tg.callback.items import (
+    ItemActionCall,
     ItemInfoCall,
     ItemInventoryCall,
     ItemInventoryPageCall,
@@ -24,12 +25,19 @@ from app.tg.callback.items import (
     ItemTransferUsersPageCall,
     ItemTransferPageCall,
     ItemTransferSelectCall,
+    ItemUseCall,
+    ItemUseChoiceCall,
+    ItemUsePageCall,
+    ItemUseSelectCall,
+    ItemUseSelectedActionCall,
+    ItemUseStepCall,
     ItemsPageCall,
 )
 from app.tg.fsm.state import ItemState
 from app.tg.fsm.utils import ItemFSM
 from app.tg.middlewares import ServiceMiddleware
 from app.tg.user_search import USER_SEARCH_FIELDS
+from app.validate.item_action import action_token
 
 items_router = Router()
 items_router.message.middleware(ServiceMiddleware(ItemService))
@@ -54,6 +62,16 @@ async def inventory_command(message: Message, service: ItemService):
 )
 async def items_command(message: Message, service: ItemService):
     await service.items()
+
+
+@items_router.message(Command('use'))
+@command(
+    name='use',
+    description='Выбрать предмет из инвентаря и использовать его',
+    error_handler=DEFAULT_BOT_ERROR_HANDLER,
+)
+async def use_item_command(message: Message, service: ItemService):
+    await service.use_selection()
 
 
 @items_router.message(Command('transfer'))
@@ -194,6 +212,54 @@ async def item_transfer_call(
     await service.start_transfer(callback_data.item_id, callback_data.page)
 
 
+@items_router.callback_query(ItemActionCall.filter((F.action == 'letter') & (F.source == 'inventory')))
+async def item_letter_call(
+    callback: CallbackQuery, callback_data: ItemActionCall, service: ItemService,
+):
+    await service.start_action(callback_data.item_id, callback_data.page, action_token('send_notification'))
+    await callback.answer()
+
+
+@items_router.callback_query(ItemUseCall.filter())
+async def item_use_call(callback: CallbackQuery, callback_data: ItemUseCall, service: ItemService):
+    await service.start_action(callback_data.item_id, callback_data.page, callback_data.action_token)
+    await callback.answer()
+
+
+@items_router.callback_query(ItemUsePageCall.filter())
+async def item_use_page_call(callback: CallbackQuery, callback_data: ItemUsePageCall, service: ItemService):
+    await service.use_selection(page=callback_data.page, from_selection=True)
+    await callback.answer()
+
+
+@items_router.callback_query(ItemUseSelectCall.filter())
+async def item_use_select_call(callback: CallbackQuery, callback_data: ItemUseSelectCall, service: ItemService):
+    await service.start_action(callback_data.item_id, callback_data.page, from_selection=True)
+    await callback.answer()
+
+
+@items_router.callback_query(ItemUseSelectedActionCall.filter())
+async def item_use_selected_action_call(
+    callback: CallbackQuery, callback_data: ItemUseSelectedActionCall, service: ItemService,
+):
+    await service.start_action(
+        callback_data.item_id, callback_data.page, callback_data.action_token, from_selection=True,
+    )
+    await callback.answer()
+
+
+@items_router.callback_query(ItemUseStepCall.filter())
+async def item_use_step_call(callback: CallbackQuery, callback_data: ItemUseStepCall, service: ItemService):
+    await service.action_step(callback_data.draft_id, callback_data.step)
+    await callback.answer()
+
+
+@items_router.callback_query(ItemUseChoiceCall.filter())
+async def item_use_choice_call(callback: CallbackQuery, callback_data: ItemUseChoiceCall, service: ItemService):
+    await service.action_choice(callback_data.draft_id, callback_data.step, callback_data.option)
+    await callback.answer()
+
+
 @items_router.callback_query(ItemTransferPageCall.filter())
 async def item_transfer_page_call(
     callback: CallbackQuery, callback_data: ItemTransferPageCall, service: ItemService,
@@ -249,6 +315,18 @@ async def item_transfer_input(message: Message, service: ItemService):
 @items_router.message(ItemState.transfer_quantity, F.text, ~F.text.startswith('/'), is_transfer_input)
 async def item_transfer_quantity_input(message: Message, service: ItemService):
     await service.transfer_quantity_input()
+
+
+@items_router.message(ItemState.letter_text, F.text, ~F.text.startswith('/'), is_transfer_input)
+@flags.is_logging(False)
+async def item_letter_text(message: Message, service: ItemService):
+    await service.letter_text_input()
+
+
+@items_router.message(ItemState.action_input, F.text, ~F.text.startswith('/'), is_transfer_input)
+@flags.is_logging(False)
+async def item_action_input(message: Message, service: ItemService):
+    await service.action_text_input()
 
 
 async def is_transfer_recipient_input(message: Message, state: FSMContext):

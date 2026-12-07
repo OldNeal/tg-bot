@@ -125,9 +125,9 @@ class BotLog:
     def message(self, msg: str, **kwargs):
         self.logger.log('MESSAGE', f'Text: {msg}', **kwargs)
 
-    def callback(self, callback_data: str, **kwargs):
-        prefix, data = callback_data.split(':', maxsplit=1)
-        self.logger.log('CALLBACK', f'Prefix: {prefix}, Data: {data}', **kwargs)
+    def callback(self, callback_data: str | None, *, full_name: str | None = None, **kwargs):
+        prefix, _, data = (callback_data or '').partition(':')
+        self.logger.log('CALLBACK', f'Prefix: {full_name or prefix}, Data: {data}', **kwargs)
         
     def start(self, **kwargs):
         self.logger.log('BOT START', f'Бот запущен', **kwargs)

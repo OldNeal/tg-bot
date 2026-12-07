@@ -14,6 +14,7 @@ from app.tg.callback.question import (
     QuestionMenuCall,
     QuestionMineCall, QuestionRandomCall, QuestionStartCreateCall,
     QuestionRandomDifficultyCall,
+    QuestionRandomFilterCall,
     QuestionStartJsonCreateCall, QuestionUserStatsCall, QuestionLimitsCall,
     QuestionLeaveQuizCall,
     QuestionEditCall,
@@ -63,7 +64,7 @@ async def question_command(
     if question_mode is None:
         await service.menu()
     elif question_mode == 'random':
-        await service.random_question()
+        await service.show_random_filters()
     elif question_mode == 'mine':
         await service.questions()
     elif question_mode == 'create':
@@ -84,6 +85,16 @@ async def question_command(
 )
 async def pending_questions_command(message: Message, service: QuestionService):
     await service.pending_questions()
+
+
+@question_router.message(Command('my_pending_questions'))
+@command(
+    name='my_pending_questions',
+    description='Показать мои вопросы на модерации',
+    error_handler=DEFAULT_BOT_ERROR_HANDLER,
+)
+async def my_pending_questions_command(message: Message, service: QuestionService):
+    await service.pending_questions('mine')
 
 
 @question_router.callback_query(PendingQuestionsRefreshCall.filter())
@@ -112,7 +123,21 @@ async def mine_call(callback: CallbackQuery, callback_data: QuestionMineCall, se
 
 @question_router.callback_query(QuestionRandomCall.filter())
 async def random_call(callback: CallbackQuery, callback_data: QuestionRandomCall, service: QuestionService):
-    await service.random_question()
+    await service.show_random_filters()
+
+
+@question_router.callback_query(QuestionRandomFilterCall.filter())
+async def random_filter_call(
+    callback: CallbackQuery,
+    callback_data: QuestionRandomFilterCall,
+    service: QuestionService,
+):
+    await service.random_filter_action(callback_data.action)
+
+
+@question_router.message(QuestionState.random_filter, F.text, ~F.text.startswith('/'))
+async def random_filter_input(message: Message, service: QuestionService):
+    await service.random_filter_input()
 
 @question_router.callback_query(QuestionRandomDifficultyCall.filter())
 async def random_difficulty_call(
@@ -120,7 +145,7 @@ async def random_difficulty_call(
     callback_data: QuestionRandomDifficultyCall,
     service: QuestionService,
 ):
-    await service.random_question(callback_data.difficulty)
+    await service.random_question(difficulty=callback_data.difficulty)
 
 @question_router.callback_query(QuestionStartCreateCall.filter())
 async def start_create_call(callback: CallbackQuery, callback_data: QuestionStartCreateCall, service: QuestionService):

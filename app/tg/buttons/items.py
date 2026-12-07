@@ -14,11 +14,18 @@ from app.tg.callback.items import (
     ItemTransferPageCall,
     ItemTransferSelectCall,
     ItemsPageCall,
-    ItemActionCall
+    ItemActionCall,
+    ItemUseCall,
+    ItemUseChoiceCall,
+    ItemUsePageCall,
+    ItemUseSelectCall,
+    ItemUseSelectedActionCall,
+    ItemUseStepCall,
 )
 from app.tg.text.base import BaseText
 from app.tg.user_search import USER_SEARCH_FIELDS
 from app.validate.core import AnswerInventory, AnswerItems, AnswerUsersBody, ItemInfo, Page
+from app.validate.item_action import ItemActionMetadata, action_token, item_actions
 
 ACTIVITY_POINTS_TAG = 'activity_point'
 
@@ -76,17 +83,47 @@ class ItemIKB(BotIKB):
         return self.builder.as_markup()
 
     def transfer_selection(self, data: AnswerInventory):
-        page = data.page.number if data.page else 0
-        for item in data.items:
+        return self._item_selection(data.items, data.page, ItemTransferSelectCall, ItemTransferPageCall)
+
+    def use_selection(self, items: list[ItemInfo], page: Page | None):
+        return self._item_selection(items, page, ItemUseSelectCall, ItemUsePageCall)
+
+    def _item_selection(
+        self, items: list[ItemInfo], page: Page | None,
+        select_call: type[ItemTransferSelectCall | ItemUseSelectCall], page_call: type[PageCall],
+    ):
+        page_number = page.number if page else 0
+        for item in items:
             self.builder.button(
                 text=self._item_label(item),
-                callback_data=ItemTransferSelectCall(item_id=item.item_id, page=page, tg_id=self.tg_id),
+                callback_data=select_call(item_id=item.item_id, page=page_number, tg_id=self.tg_id),
             )
         self.builder.adjust(1)
-        self._pages(data.page, ItemTransferPageCall)
+        self._pages(page, page_call)
         return self.builder.as_markup()
 
-    def transfer_recipient_fields(self, item_id: int, page: int):
+    def _use_actions(
+        self, item_id: int, page: int, actions: dict[str, ItemActionMetadata],
+        callback_type: type[ItemUseCall] = ItemUseCall,
+    ):
+        for tag, action in actions.items():
+            label = f'{action.button_emoji or ""} {action.button_text.strip()}'.strip()
+            self.builder.row(InlineKeyboardButton(
+                text=label[:60],
+                callback_data=callback_type(
+                    item_id=item_id, page=page, action_token=action_token(tag), tg_id=self.tg_id,
+                ).pack(),
+            ))
+
+    def use_actions(self, item_id: int, page: int, actions: dict[str, ItemActionMetadata]):
+        self._use_actions(item_id, page, actions, ItemUseSelectedActionCall)
+        self.builder.button(
+            text='↩️ К выбору предмета',
+            callback_data=ItemUsePageCall(page=page, tg_id=self.tg_id),
+        )
+        return self.builder.as_markup()
+
+    def transfer_recipient_fields(self, item_id: int, page: int, *, skip: ItemUseStepCall | None = None):
         for field, label in USER_SEARCH_FIELDS.items():
             self.builder.button(
                 text=label, callback_data=ItemTransferFieldCall(field=field, tg_id=self.tg_id),
@@ -96,6 +133,8 @@ class ItemIKB(BotIKB):
             callback_data=ItemTransferFieldCall(field='message', tg_id=self.tg_id),
         )
         self.builder.adjust(1, 2, 2, 1)
+        if skip is not None:
+            self._action_step_button('Пропустить', skip)
         return self.quantity_cancel(item_id, 'inventory', page)
 
     def transfer_recipient_back(self, item_id: int, page: int):
@@ -159,22 +198,21 @@ class ItemIKB(BotIKB):
                     tg_id=self.tg_id,
                 ),
             )
+        self.builder.adjust(2)
         if item.tag == ACTIVITY_POINTS_TAG:
-
-            self.builder.button(
+            self.builder.row(InlineKeyboardButton(
                 text='⚡ Лимиты активности',
                 callback_data=ItemActionCall(
                     item_id=item.item_id,
                     source=source,
                     page=page,
-                    owned_quantity=owned_quantity,
                     action='activity_limits',
                     tg_id=self.tg_id,
-                ),
-            )
-
-        self.builder.adjust(2, 1)
+                ).pack(),
+            ))
         if source == 'inventory':
+            if any(stack.quantity > 0 for stack in item.stacks or []):
+                self._use_actions(item.item_id, page, item_actions(item.actions))
             if item.quantity and item.quantity > 0:
                 self.builder.row(InlineKeyboardButton(
                     text='🎁 Передать',
@@ -188,9 +226,31 @@ class ItemIKB(BotIKB):
         self.builder.row(InlineKeyboardButton(text=back_text, callback_data=back_call))
         return self.builder.as_markup()
 
-    def quantity_cancel(self, item_id: int, source: str, page: int, owned_quantity: int | None = None):
+    def _action_step_button(self, label: str, callback: ItemUseStepCall):
+        self.builder.row(InlineKeyboardButton(
+            text=label[:60], callback_data=callback.pack(),
+        ))
+
+    def action_prompt(
+        self, item_id: int, page: int, *, button: tuple[str, ItemUseStepCall] | None = None,
+        choices: list[tuple[str, ItemUseChoiceCall]] | None = None,
+    ):
+        for label, callback in choices or []:
+            self._action_step_button(label, callback)
+        if button is not None:
+            self._action_step_button(*button)
+        return self.quantity_cancel(item_id, 'inventory', page)
+
+    def action_confirmation(self, item_id: int, page: int, callback: ItemUseStepCall):
+        self._action_step_button('✅ Подтвердить', callback)
+        return self.quantity_cancel(item_id, 'inventory', page, label='↩️ Отмена')
+
+    def quantity_cancel(
+        self, item_id: int, source: str, page: int, owned_quantity: int | None = None,
+        *, label: str = '↩️ К предмету',
+    ):
         return self.builder.row(InlineKeyboardButton(
-            text='↩️ К предмету',
+            text=label,
             callback_data=ItemInfoCall(
                 item_id=item_id,
                 source=source,

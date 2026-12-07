@@ -6,6 +6,7 @@ from aiogram.types import Message
 from aiogram.utils.deep_linking import create_deep_link, decode_payload
 from pydantic import ValidationError
 
+from app.tg.callback.organ import OrganFeatureAction
 from config import settings
 
 class BaseDeep(CallbackData, prefix='base'):
@@ -47,3 +48,7 @@ class QuestionDeep(MenuDeep, prefix='question'):
 
 class PromoCodeDeep(MenuDeep, prefix='promo'):
     pass
+
+class OrganFeatureDeep(BaseDeep, prefix='org'):
+    action: OrganFeatureAction
+    object_id: int = 0

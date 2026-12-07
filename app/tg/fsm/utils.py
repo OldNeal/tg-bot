@@ -92,6 +92,9 @@ class WikiFSM(FSMUtils):
 class OrganFSM(FSMUtils):
     prefixs = ['organ']
 
+class OrganFeaturesFSM(FSMUtils):
+    prefixs = ['organ_features']
+
 class StatsFSM(FSMUtils):
     prefixs = ['stats']
 

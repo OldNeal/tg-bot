@@ -35,6 +35,12 @@ class MainService(BaseService):
             )
         ])
 
+    async def disable_notifications(self):
+        data = await self.logic.user_settings()
+        values = values_by_tag(data.settings.groups)
+        values['get_notify'] = False
+        await self.logic.user_settings_redact(values)
+
     async def info(self, purpose_tg_id: int | None = None, *, user_id: int | None = None):
         data = await self.logic.info(purpose_tg_id=purpose_tg_id, user_id=user_id)
         return await self.answer([

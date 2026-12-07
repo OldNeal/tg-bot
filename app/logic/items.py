@@ -1,5 +1,7 @@
 from typing import Literal
 
+from pydantic import JsonValue
+
 from app.exception.items import ItemUnknownActionError
 from app.logic.base import BaseLogic
 from app.logic.utils import class_decor
@@ -18,6 +20,14 @@ class ItemLogic(BaseLogic):
 
     async def items(self, page: int | None = None):
         return await self.client.item_list(page=page)
+
+    async def use(
+        self, item_id: int, stack_id: int, arguments: dict[str, JsonValue],
+        purpose_user_id: int | None, *, action: str | None = None,
+    ):
+        return await self.client.item_use(self.schemas.QueryItemUse(
+            item_id=item_id, stack_id=stack_id, purpose_user_id=purpose_user_id, arguments=arguments, action=action,
+        ))
 
     async def transfer(
         self, item_id: int, quantity: int, recipient_tg_id: int | None = None,

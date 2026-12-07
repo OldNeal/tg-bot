@@ -3,6 +3,20 @@ import re
 from typing import Any
 
 
+def setting_value_text(parameter, choice_labels: dict | None = None) -> str:
+    text = getattr(parameter, 'text_value', None)
+    if text is not None:
+        return text
+
+    value = parameter.value
+    choices = getattr(parameter, 'choises', None) or choice_labels
+    if choices and isinstance(value, (str, int)):
+        value = choices.get(value, value)
+    if isinstance(value, bool):
+        return '✅ Да' if value else '❌ Нет'
+    return '❌' if value is None else str(value)
+
+
 def values_by_tag(groups) -> dict[str, Any]:
     return {
         parameter.tag: parameter.value
@@ -48,22 +62,27 @@ def is_setting_available(parameter, values: dict[str, Any]) -> bool:
     return True
 
 
-def coerce_setting_input(raw_value: str, parameter) -> Any:
-    type_name = (getattr(parameter, 'type_', None) or '').strip().lower()
-    aliases = {
-        'string': 'str',
-        'integer': 'int',
-        'long': 'int',
-        'number': 'float',
-        'double': 'float',
-        'boolean': 'bool',
-        'object': 'dict',
-        'array': 'list',
-    }
-    type_name = aliases.get(type_name, type_name)
+SETTING_INPUT_TYPES = frozenset({'str', 'text', 'int', 'float', 'bool', 'dict', 'list', 'json'})
+SETTING_INPUT_ALIASES = {
+    'string': 'str',
+    'integer': 'int',
+    'long': 'int',
+    'number': 'float',
+    'double': 'float',
+    'boolean': 'bool',
+    'object': 'dict',
+    'array': 'list',
+}
 
-    supported_types = {'str', 'text', 'int', 'float', 'bool', 'dict', 'list', 'json'}
-    if type_name not in supported_types:
+
+def setting_input_type(type_name: str | None) -> str:
+    type_name = (type_name or '').strip().lower()
+    return SETTING_INPUT_ALIASES.get(type_name, type_name)
+
+
+def coerce_setting_input(raw_value: str, parameter) -> Any:
+    type_name = setting_input_type(getattr(parameter, 'type_', None))
+    if type_name not in SETTING_INPUT_TYPES:
         example_value = getattr(parameter, 'value', None)
         if example_value is None:
             example_value = getattr(parameter, 'default_value', None)

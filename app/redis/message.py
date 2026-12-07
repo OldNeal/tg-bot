@@ -6,6 +6,7 @@ from app.redis.base import BaseHashs, BaseStore
 class MessageHashs(BaseHashs):
     TELEGRAM = 'message:telegram:*'
     GET_ACTIVITY_POINT = 'message:telegram:notify:get-activity-point'
+    LIMIT_EXHAUSTED = 'message:telegram:notify:limit-exhausted'
     ACCOUNT_LINK = 'message:telegram:notify:account-link'
     ITEM = 'message:telegram:notify:item:{action}'
     ORGAN = 'message:telegram:notify:organ:{action}'
@@ -16,14 +17,14 @@ class MessageHashs(BaseHashs):
 
     @classmethod
     def organ(cls, action: str):
-        if action not in {'rank', 'titul', 'kick', 'give'}:
+        if action not in {'rank', 'titul', 'kick', 'give', 'announcement'}:
             raise ValueError('Unknown organization notification action')
         return cls.ORGAN.format(action=action)
 
     @classmethod
     def item(cls, action: str):
-        if action not in {'give', 'take', 'transfer'}:
-            raise ValueError("action must be 'give', 'take' or 'transfer'")
+        if action not in {'give', 'take', 'transfer', 'letter'}:
+            raise ValueError('Unknown item notification action')
         return cls.ITEM.format(action=action)
 
 
