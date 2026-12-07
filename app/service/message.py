@@ -1,9 +1,17 @@
 from functools import partial
 from html import escape
+from time import monotonic
 
 from aiogram import Bot
 from aiogram.enums import ParseMode
-from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
+from aiogram.exceptions import (
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramNetworkError,
+    TelegramNotFound,
+    TelegramRetryAfter,
+    TelegramServerError,
+)
 from aiogram.methods import SendMessage
 from aiogram.types import LinkPreviewOptions
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -37,6 +45,7 @@ class MessageSender:
         self.account_links = account_link_store
         self.scheduler = scheduler
         self.settings = settings
+        self.retry_at = 0.0
 
         hashs = self.store.hashs
         self.notifications = {
@@ -92,7 +101,13 @@ class MessageSender:
                         ),
                         request_timeout=15,
                     )
-                except (TelegramForbiddenError, TelegramBadRequest):
+                except (TelegramForbiddenError, TelegramBadRequest, TelegramNotFound) as error:
+                    botlog.logger.warning(
+                        'Telegram отклонил приглашение к привязке аккаунта',
+                        key=delivery_key,
+                        chat_id=tg_id,
+                        reason=error.message,
+                    )
                     failed = True
                 else:
                     failed = False
@@ -120,20 +135,31 @@ class MessageSender:
         if kind == hashs.item('letter') and len(payload['text']) > 3800 and payload.get('telegram_queued') != '1':
             header = render({**payload, 'text': ''}).rstrip()
             texts = [MessageText.with_discord_warning(header, payload), escape(payload['text'])]
-        await BaseService.text_broadcast(
-            [
-                Answer(
-                    chat_tg_id=int(payload['tg_id']),
-                    text=text,
-                    reply_markup=NotificationIKB(int(payload['tg_id'])).notification(),
-                )
-                for text in texts
-            ],
-            bot=self.bot,
-        )
+        tg_id = int(payload['tg_id'])
+        keyboard = NotificationIKB(tg_id).notification()
+        try:
+            await BaseService.text_broadcast(
+                [Answer(chat_tg_id=tg_id, text=text, reply_markup=keyboard) for text in texts],
+                bot=self.bot,
+            )
+        except (TelegramBadRequest, TelegramForbiddenError, TelegramNotFound) as error:
+            if isinstance(error, TelegramBadRequest) and not any(
+                reason in error.message.casefold()
+                for reason in ('chat not found', 'user not found', 'user is deactivated')
+            ):
+                raise
+            botlog.logger.warning(
+                'Telegram-уведомление пропущено: получатель недоступен',
+                key=key,
+                chat_id=tg_id,
+                reason=error.message,
+            )
         await self.store.delete_if_unchanged(key, payload)
 
     async def send_pending(self) -> None:
+        if monotonic() < self.retry_at:
+            return
+
         async for key, payload in self.store.pending():
             try:
                 kind = self.notification_kind(key)
@@ -141,6 +167,20 @@ class MessageSender:
                     await self.send_account_link(key, payload)
                 else:
                     await self.send_notification(key, kind, payload)
+            except TelegramRetryAfter as error:
+                self.retry_at = monotonic() + error.retry_after
+                botlog.logger.warning(
+                    'Telegram ограничил отправку уведомлений',
+                    key=key,
+                    retry_after=error.retry_after,
+                )
+                return
+            except (TelegramNetworkError, TelegramServerError) as error:
+                botlog.logger.warning(
+                    'Временная ошибка доставки Telegram-уведомления',
+                    key=key,
+                    reason=error.message,
+                )
             except Exception:
                 botlog.logger.exception('Не удалось отправить Telegram-уведомление', key=key)
 

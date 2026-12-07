@@ -10,4 +10,4 @@ class DontHavePermissionException(LogsFilesException):
     msg = 'Нет доступа'
 
 class DontLogFileException(LogsFilesException):
-    msg = 'Только .log файлы'
+    msg = 'Только файлы .log и архивы .log.zip'
