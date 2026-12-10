@@ -2,7 +2,7 @@ from aiogram.fsm.context import FSMContext
 
 class FSMUtils:
     prefixs: list[str] = []
-    
+
     def __init__(self, state: FSMContext | None, prefix_two: str = ''):
         self._state = state
         self.prefix_two = prefix_two
@@ -10,24 +10,24 @@ class FSMUtils:
     @property
     def state(self):
         return self._state
- 
+
     def add_prefix(self, *prefix_two: str):
         return FSMUtils(self._state, (self.prefix + '_'.join(prefix_two)).removeprefix('_').removesuffix('_'))
 
     @property
     def prefix(self):
         return '_'.join(self.prefixs + [self.prefix_two])
-    
+
     async def get_value(self, key: str, default = None):
         return await self._state.get_value(self.prefix + key, default)
-    
+
     async def update_data(self, **kwargs):
         state_keys = await self.get_value('state_keys', [])
         return await self._state.update_data(**{self.prefix + k: v for k, v in kwargs.items()} | {self.prefix + 'state_keys': state_keys + [self.prefix + k for k in kwargs.keys() if self.prefix + k not in state_keys]})
-    
+
     async def set_state(self, new_state = None):
         return await self._state.set_state(new_state)
- 
+
     async def get_state(self):
         return await self._state.get_state()
 
@@ -37,7 +37,7 @@ class FSMUtils:
 
     async def clear(self):
         return await self._state.clear()
-    
+
     async def clear_this_state(self):
         data = await self._state.get_data()
         for key in data.get(self.prefix + 'state_keys', []):
@@ -61,10 +61,10 @@ class FSMUtils:
 
     async def save_message(self, chat_id: int, message_id: int):
         return await self.update_data(chat_id=chat_id, message_id=message_id)
-    
+
     async def get_message(self) -> tuple[int, int]:
         return await self.get_value('chat_id'), await self.get_value('message_id')
-    
+
     async def remove_message(self):
         await self.remove_value('chat_id')
         await self.remove_value('message_id')
@@ -118,3 +118,7 @@ class ChatFSM(FSMUtils):
 
 class AccountLinkFSM(FSMUtils):
     prefixs = ['account_link']
+
+
+class MiniGameFSM(FSMUtils):
+    prefixs = ['chess']

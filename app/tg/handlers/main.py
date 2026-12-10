@@ -46,12 +46,14 @@ from app.tg.handlers.items import items_router
 from app.tg.handlers.chat import chat_router
 from app.tg.handlers.promocode import promocode_router
 from app.tg.handlers.account_link import account_link_router
+from app.tg.handlers.minigame import minigame_router
 
 main_router = Router()
 main_router.message.middleware(ServiceMiddleware(MainService))
 main_router.callback_query.middleware(ServiceMiddleware(MainService))
 main_router.include_routers(
     account_link_router,
+    minigame_router,
     chat_router,
     beyonder_router,
     organ_router,

@@ -1,4 +1,5 @@
 aiogram==3.31.0
+python-chess==1.999
 clientele==2.3.0
 httpx2==2.13.1
 loguru==0.7.3
