@@ -7,6 +7,7 @@ from app.tg.callback.question import (
     QuestionCreateCall,
     QuestionModerationCall,
     PendingQuestionsPageCall,
+    PendingAuthorsCall,
     PendingQuestionsRefreshCall,
     QuestionMenuCall,
     QuestionMineCall,
@@ -26,19 +27,21 @@ from app.validate.core import Question, QuestionAnswer
 
 
 class QuestionIKB(BotIKB):
-    def pending_questions_refresh(self, operation: str = '', page: int = 0, page_count: int = 1):
+    def pending_questions_refresh(self, operation: str = '', page: int = 0, page_count: int = 1, author: int = 0):
         if operation != 'mine':
             for value, label in (('create', '➕ Создания'), ('update', '✏️ Изменения')):
                 self.builder.button(
                     text=label,
                     callback_data=PendingQuestionsRefreshCall(tg_id=self.tg_id, operation=value),
                 )
+        if operation in ('create', 'update'):
+            self.builder.button(text='👤 Авторы', callback_data=PendingAuthorsCall(tg_id=self.tg_id, operation=operation))
+            if author:
+                self.builder.button(text='✖️ Сбросить автора', callback_data=PendingAuthorsCall(tg_id=self.tg_id, operation=operation, mode='questions'))
         if operation:
             self.builder.button(
                 text='🔄 Обновить список',
-                callback_data=PendingQuestionsPageCall(
-                    tg_id=self.tg_id, operation=operation, page=page, refresh=True,
-                ),
+                callback_data=(PendingAuthorsCall(tg_id=self.tg_id, operation=operation, author=author, page=page, mode='questions') if author else PendingQuestionsPageCall(tg_id=self.tg_id, operation=operation, page=page, refresh=True)),
             )
         self.builder.adjust(2, 1)
         navigation = []
@@ -46,12 +49,26 @@ class QuestionIKB(BotIKB):
             if 0 <= target < page_count:
                 navigation.append(InlineKeyboardButton(
                     text=label,
-                    callback_data=PendingQuestionsPageCall(
-                        tg_id=self.tg_id, operation=operation, page=target,
-                    ).pack(),
+                    callback_data=(PendingAuthorsCall(tg_id=self.tg_id, operation=operation, author=author, page=target, mode='questions') if author else PendingQuestionsPageCall(tg_id=self.tg_id, operation=operation, page=target)).pack(),
                 ))
         if navigation:
             self.builder.row(*navigation)
+        return self.builder.as_markup()
+
+    def pending_authors(self, operation: str, authors: list[tuple[int, str, int]], page: int, page_count: int):
+        for author_id, name, count in authors:
+            self.builder.button(text=f'{name[:35]} ({count})', callback_data=PendingAuthorsCall(
+                tg_id=self.tg_id, operation=operation, author=author_id, mode='questions'))
+        self.builder.adjust(1)
+        navigation = []
+        for label, target in (('⬅️ Назад', page - 1), ('➡️ Вперёд', page + 1)):
+            if 0 <= target < page_count:
+                navigation.append(InlineKeyboardButton(text=label, callback_data=PendingAuthorsCall(
+                    tg_id=self.tg_id, operation=operation, page=target).pack()))
+        if navigation:
+            self.builder.row(*navigation)
+        self.builder.row(InlineKeyboardButton(text='↩️ Ко всем вопросам', callback_data=PendingQuestionsRefreshCall(
+            tg_id=self.tg_id, operation=operation).pack()))
         return self.builder.as_markup()
 
     def menu(self):
@@ -92,7 +109,6 @@ class QuestionIKB(BotIKB):
     def random_filters(self):
         for action, label in (
             ('next', '🎲 Получить вопрос'),
-            ('difficulty', '⚖️ Сложность'),
             ('include', '➕ Включить'),
             ('exclude', '➖ Исключить'),
             ('reset', '🔄 Сбросить фильтры'),
@@ -105,7 +121,7 @@ class QuestionIKB(BotIKB):
             text='↩️ К меню вопросов',
             callback_data=QuestionMenuCall(action='menu', tg_id=self.tg_id),
         )
-        return self.builder.adjust(1, 1, 2, 1, 1).as_markup()
+        return self.builder.adjust(1, 2, 1, 1).as_markup()
 
     def random_filter_prompt(self):
         self.builder.button(
@@ -207,7 +223,6 @@ class QuestionIKB(BotIKB):
         labels = {
             'body': '❔ Изменить вопрос',
             'description': '📜 Изменить описание',
-            'difficulty': '⚖️ Изменить сложность',
             'tags': '🏷 Изменить теги',
             'correct_answers': '✏️ Изменить правильные ответы',
             'incorrect_answers': '✏️ Изменить неправильные ответы',
@@ -238,7 +253,7 @@ class QuestionIKB(BotIKB):
     def edit_confirmation(self, question_id: int):
         labels = {
             'body': '❔ Изменить вопрос', 'description': '📜 Изменить описание',
-            'difficulty': '⚖️ Изменить сложность', 'tags': '🏷 Изменить теги',
+            'tags': '🏷 Изменить теги',
             'correct_answers': '✏️ Изменить правильные ответы',
             'incorrect_answers': '✏️ Изменить неправильные ответы',
         }
@@ -298,7 +313,6 @@ class QuestionIKB(BotIKB):
         labels = {
             'body': '❔ Текст вопроса',
             'description': '📜 Описание',
-            'difficulty': '⚖️ Сложность',
             'tags': '🏷 Теги',
             'correct_answers': '✅ Правильные ответы',
             'incorrect_answers': '❌ Неправильные ответы',
@@ -320,6 +334,6 @@ class QuestionIKB(BotIKB):
             ),
         )
         return self.builder.adjust(1).as_markup()
-    
+
     def deep_menu(self, message_id: int | None = None, chat_id: int | None = None):
         return self.builder.button(text='🗨️ Перейти в лс', url=QuestionDeep(message_id=message_id, chat_id=chat_id).url()).as_markup()

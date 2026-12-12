@@ -1,3 +1,6 @@
+from app.service.setting_list import SettingListMixin
+from app.validate.setting_list import is_list_setting
+from app.tg.callback.setting_list import ChatListCall
 import json5
 from aiogram.enums import ChatType, ChatMemberStatus
 from app.exception.base import PermissionError, JSONEnterError
@@ -10,7 +13,19 @@ from app.tg.fsm.utils import ChatFSM
 from app.tg.settings import coerce_setting_input, is_setting_available, selected_setting_group, values_by_tag
 
 
-class ChatService(BaseService):
+class ChatService(SettingListMixin, BaseService):
+    list_callback = ChatListCall
+    list_state = ChatState.setting_list_input.state
+
+    async def list_data(self, entity_id):
+        await self.check_access()
+        return await self.logic.chat_settings()
+
+    async def list_save(self, entity_id, values, tag):
+        return await self.logic.chat_settings_redact({tag: values[tag]})
+
+    async def list_back(self, entity_id):
+        return await self.get_chat_settings(is_json=False)
     logic_class = ChatLogic
     text_class = ChatText
     ikb_class = ChatIKB
@@ -137,6 +152,9 @@ class ChatService(BaseService):
         ), None)
         if parameter is None or not parameter.is_redact or parameter.is_hidden:
             return await self.get_chat_settings(is_json=False)
+
+        if is_list_setting(parameter):
+            return await self.list_screen(tag, 0)
 
         if isinstance(parameter.value, bool):
             await self.logic.chat_settings_redact({tag: not parameter.value})

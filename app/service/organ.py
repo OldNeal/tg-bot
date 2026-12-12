@@ -1,3 +1,6 @@
+from app.service.setting_list import SettingListMixin
+from app.validate.setting_list import is_list_setting
+from app.tg.callback.setting_list import OrganListCall
 import json, json5
 from secrets import randbelow
 
@@ -28,7 +31,18 @@ PAGE_SIZE = 8
 EVENT_TYPES = tuple(organ_text.EVENTS)
 
 
-class OrganService(BaseService):
+class OrganService(SettingListMixin, BaseService):
+    list_callback = OrganListCall
+    list_state = OrganState.setting_list_input.state
+
+    async def list_data(self, entity_id):
+        return await self.logic.settings_detail()
+
+    async def list_save(self, entity_id, values, tag):
+        return await self.logic.settings_redact(values)
+
+    async def list_back(self, entity_id):
+        return await self.get_settings(is_json=False)
     logic_class: type[OrganLogic] = OrganLogic
     logic: OrganLogic
     text_class: type[OrganText] = OrganText
@@ -475,6 +489,9 @@ class OrganService(BaseService):
             return await self.get_settings(is_json=False)
         if parameter.subparameters:
             return await self.setting_subparameters(tag)
+        if is_list_setting(parameter):
+            return await self.list_screen(tag, 0)
+
         if isinstance(parameter.value, bool):
             values[tag] = not parameter.value
             await self.logic.settings_redact(values)

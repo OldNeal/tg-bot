@@ -18,6 +18,9 @@ class ProfileCardServiceChecks(IsolatedAsyncioTestCase):
         self.service = object.__new__(ProfileCardService)
         self.service.logic = SimpleNamespace(
             own_card=AsyncMock(return_value=ProfileCardData(user_id=1, name='A < B')),
+            account_settings=AsyncMock(
+                return_value=SimpleNamespace(user=SimpleNamespace(setting=SimpleNamespace(use_rich_message=False))),
+            ),
         )
         self.service.text = ProfileCardText
         self.service.IKB = ProfileCardIKB(tg_id=123)

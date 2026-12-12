@@ -1,3 +1,4 @@
+from app.tg.callback.setting_list import UserListCall
 from telegram_click_aio.decorator import command
 from aiogram.types import Message, CallbackQuery
 from aiogram import Router, F
@@ -36,6 +37,7 @@ from app.tg.callback.main import (
 from app.tg.fsm.state import MainState
 from app.tg.deep.base import MenuDeep
 from app.tg.handlers.beyonder import beyonder_router
+from app.tg.handlers.history_edit import history_edit_router
 from app.tg.handlers.wiki import wiki_router
 from app.tg.handlers.organ import organ_router
 from app.tg.handlers.stats import stats_router
@@ -47,6 +49,8 @@ from app.tg.handlers.chat import chat_router
 from app.tg.handlers.promocode import promocode_router
 from app.tg.handlers.account_link import account_link_router
 from app.tg.handlers.minigame import minigame_router
+from app.tg.handlers.achievement import achievement_router
+from app.tg.handlers.shop import shop_router
 
 main_router = Router()
 main_router.message.middleware(ServiceMiddleware(MainService))
@@ -54,7 +58,9 @@ main_router.callback_query.middleware(ServiceMiddleware(MainService))
 main_router.include_routers(
     account_link_router,
     minigame_router,
+    shop_router,
     chat_router,
+    history_edit_router,
     beyonder_router,
     organ_router,
     wiki_router,
@@ -456,3 +462,13 @@ async def cmd(
     is_admin: bool = False
 ):
     await service.my_state_pop(command)
+
+
+@main_router.callback_query(UserListCall.filter())
+async def setting_list_call(callback: CallbackQuery, callback_data: UserListCall, service: MainService):
+    await service.list_action(callback_data)
+
+
+@main_router.message(MainState.setting_list_input, F.text, ~F.text.startswith('/'))
+async def setting_list_input(message: Message, service: MainService):
+    await service.list_input()

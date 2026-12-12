@@ -13,9 +13,8 @@ from app.validate.question import QuestionRandomFilters
 
 class QuestionText(BaseText):
     random_filter_prompts = {
-        'difficulty': 'Введите сложность от 1 до 10 или диапазон, например 3-7. Для любой сложности отправьте «-».',
-        'include': 'Введите фрагменты, каждый с новой строки. Все они должны встречаться в тексте вопроса, описании или тегах. Для очистки отправьте «-».',
-        'exclude': 'Введите фрагменты, каждый с новой строки. Вопрос будет исключён, если хотя бы один встретится в тексте вопроса, описании или тегах. Для очистки отправьте «-».',
+        'include': 'Введите фрагменты тегов, каждый с новой строки. Все они должны встречаться в тегах вопроса. Для очистки отправьте «-».',
+        'exclude': 'Введите фрагменты тегов, каждый с новой строки. Вопрос будет исключён, если хотя бы один встретится в его тегах. Для очистки отправьте «-».',
     }
 
     @classmethod
@@ -25,7 +24,7 @@ class QuestionText(BaseText):
     @classmethod
     def pending_questions(
         cls, payloads: list[dict], moderation_chat_id: int, operation: str,
-        *, total: int, start: int, page: int, page_count: int,
+        *, total: int, start: int, page: int, page_count: int, author: int = 0,
     ):
         lines = []
         for index, payload in enumerate(payloads, start=start + 1):
@@ -45,9 +44,20 @@ class QuestionText(BaseText):
             'create': ('➕ Создания вопросов', 'Необработанных заявок нет.'),
         }[operation]
         heading = cls.html(f'{title} ({total} шт.)').bold()
+        if author:
+            heading += cls.html.separator() + cls.html(f'Автор: {author}').escape()
         if page_count > 1:
             heading += cls.html.separator() + f'Страница {page + 1} из {page_count}'
         return heading + cls.html.separator(n=2).join(lines or [empty]).blockquote(expandable=True)
+
+    @classmethod
+    def pending_authors(cls, total: int, page: int, page_count: int):
+        text = cls.html(f'👤 Авторы вопросов на модерации ({total})').bold()
+        if page_count > 1:
+            text += cls.html.separator() + f'Страница {page + 1} из {page_count}'
+        if not total:
+            text += cls.html.separator(n=2) + 'Необработанных заявок нет.'
+        return text
 
     @classmethod
     def menu(cls):
@@ -55,14 +65,8 @@ class QuestionText(BaseText):
 
     @classmethod
     def random_filters(cls, filters: QuestionRandomFilters):
-        difficulty = 'любая'
-        if filters.difficulty is not None:
-            difficulty = str(filters.difficulty)
-        elif filters.min_difficulty is not None and filters.max_difficulty is not None:
-            difficulty = f'{filters.min_difficulty}–{filters.max_difficulty}'
         return cls.html(
             '🎲 Случайный вопрос\n\n'
-            f'Сложность: {difficulty}\n'
             f'Включить: {", ".join(filters.include or []) or "—"}\n'
             f'Исключить: {", ".join(filters.exclude or []) or "—"}'
         ).escape()
@@ -105,10 +109,8 @@ class QuestionText(BaseText):
 
     @classmethod
     def question_metadata(cls, question: Question):
-        difficulty = getattr(question, 'difficulty', None)
         tags = getattr(question, 'tags', None)
-        text = f'⚖️ Сложность: {difficulty if difficulty is not None else "не указана"}'
-        text += cls.html.separator(n=2) + '🏷 Теги:'
+        text = '🏷 Теги:'
         if tags:
             text += cls.html.separator() + cls.html('\n').join([cls.html(tag).escape() for tag in tags]).blockquote(True)
         else:
@@ -161,7 +163,6 @@ class QuestionText(BaseText):
         prompts = {
             'body': '✒️ Введите текст вопроса',
             'description': '📝 Введите описание или отправьте «-», чтобы пропустить',
-            'difficulty': '⚖️ Введите сложность целым числом от 1 до 10',
             'tags': '🏷 Введите теги, каждый с новой строки, или отправьте «-», чтобы пропустить',
             'correct': '✅ Введите правильные варианты ответа, каждый с новой строки',
             'incorrect': '❌ Введите неправильные варианты ответа, каждый с новой строки',
@@ -259,7 +260,6 @@ class QuestionText(BaseText):
         return cls.html.separator().join([
             cls.html('❔ ') + cls.html(data['body']).escape().code() + cls.html.separator(),
             cls.html('📜 Описание:') + (cls.html(description).escape().code().blockquote() if description else cls.html(' ❌') + cls.html.separator()),
-            cls.html(f"⚖️ Сложность: {data.get('difficulty') if data.get('difficulty') is not None else 'не указана'}") + cls.html.separator(),
             cls.html('🏷 Теги:') + (
                 cls.html('\n').join([cls.html(tag).escape() for tag in data.get('tags') or []]).blockquote(True)
                 if data.get('tags') else cls.html(' ❌')
@@ -300,7 +300,6 @@ class QuestionText(BaseText):
         labels = {
             'body': 'текст вопроса',
             'description': 'описание (или «-», чтобы очистить)',
-            'difficulty': 'сложность от 1 до 10',
             'tags': 'теги, каждый с новой строки (или «-», чтобы очистить)',
             'correct_answers': 'правильные ответы, каждый с новой строки',
             'incorrect_answers': 'неправильные ответы, каждый с новой строки',
@@ -312,7 +311,7 @@ class QuestionText(BaseText):
             + cls.html(str(current_value if current_value is not None else '❌'))
             .escape()
             .blockquote()
-            if field in ('body', 'description', 'difficulty')
+            if field in ('body', 'description')
             else cls.html.separator(n=2)
             + 'Текущие варианты:'
             + cls.html.separator()

@@ -81,3 +81,10 @@ class PendingQuestionsPageCall(PendingQuestionsRefreshCall, prefix='pqp', full_n
 
 class QuestionPageCall(PageCall, prefix='qp', full_name='question_page'):
     pass
+
+
+class PendingAuthorsCall(BaseCall, prefix='pqa', full_name='pending_authors'):
+    operation: str
+    author: int = 0
+    page: int = 0
+    mode: str = 'list'

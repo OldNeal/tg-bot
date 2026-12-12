@@ -1,6 +1,7 @@
 from aiogram.fsm.state import State, StatesGroup
 
 class MainState(StatesGroup):
+    setting_list_input = State()
     users_search = State()
     settings = State()
     setting_text = State()
@@ -8,6 +9,7 @@ class MainState(StatesGroup):
     link_code = State()
 
 class OrganState(StatesGroup):
+    setting_list_input = State()
     create = State()
     settings = State()
     titul = State()
@@ -26,6 +28,7 @@ class StatsState(StatesGroup):
     search = State()
 
 class NewsPaperState(StatesGroup):
+    setting_list_input = State()
     search = State()
     settings = State()
     setting_text = State()
@@ -52,6 +55,8 @@ class ItemState(StatesGroup):
 
 class BeyonderState(StatesGroup):
     method_action_study = State()
+    history_input = State()
+    history_confirm = State()
 
 
 class PromoCodeState(StatesGroup):
@@ -62,6 +67,7 @@ class PromoCodeState(StatesGroup):
 
 
 class ChatState(StatesGroup):
+    setting_list_input = State()
     settings = State()
     setting_text = State()
 

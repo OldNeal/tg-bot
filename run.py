@@ -4,6 +4,7 @@ from aiogram_sentinel import Sentinel
 
 from config import dp, bot, to_menu_cmds, settings, sentinel_config, scheduler
 from app.tg.handlers.base import base_router
+from app.tg.handlers.telegram_bridge import create_telegram_bridge
 from app.tg.middlewares import (BotLogMessageMiddleware,
                                 BotLogCallbackQueryMiddleware,
                                 ExceptionMessageMiddleware,
@@ -48,13 +49,17 @@ async def main():
             dp.callback_query.middleware(ExceptionCallbackQueryMiddleware())
             dp.message.middleware(ButtonUnavailableMiddleware())
             dp.callback_query.middleware(CommandUnavailableMiddleware())
+            if settings.telegram_bridge_source_id:
+                dp.include_router(create_telegram_bridge(
+                    settings.telegram_bridge_source_id, settings.telegram_bridge_file_limit,
+                ))
             await Sentinel().setup(dp, sentinel_config, base_router)
             botlog.start()
             message_sender.start()
             group_message_cleaner.start()
             if not scheduler.running:
                 scheduler.start()
-            await bot.delete_webhook(drop_pending_updates=True)
+            await bot.delete_webhook(drop_pending_updates=not settings.telegram_bridge_source_id)
             await to_menu_cmds()
             await dp.start_polling(bot)
     except Exception as e:

@@ -55,3 +55,7 @@ class BeyonderListPageCall(PageCall, prefix='blp', full_name='beyonder_list_page
 
 class BeyonderInfoByIdCall(BaseCall, prefix='bii', full_name='beyonder_info_id'):
     user_id: int
+
+
+class BeyonderHistoryEditCall(BaseCall, prefix='bhed', full_name='beyonder_history_edit'):
+    action: str

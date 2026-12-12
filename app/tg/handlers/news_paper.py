@@ -1,3 +1,4 @@
+from app.tg.callback.setting_list import PaperListCall
 from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import CallbackQuery, Message
@@ -747,3 +748,13 @@ async def newspaper_menu(
     service: NewsPaperService
 ):
     await service.menu()
+
+
+@news_paper_router.callback_query(PaperListCall.filter())
+async def setting_list_call(callback: CallbackQuery, callback_data: PaperListCall, service: NewsPaperService):
+    await service.list_action(callback_data)
+
+
+@news_paper_router.message(NewsPaperState.setting_list_input, F.text, ~F.text.startswith('/'))
+async def setting_list_input(message: Message, service: NewsPaperService):
+    await service.list_input()

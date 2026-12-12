@@ -22,6 +22,7 @@ from app.tg.callback.question import (
     QuestionQuizAnswerCall,
     QuestionSelectCall,
     PendingQuestionsPageCall,
+    PendingAuthorsCall,
     PendingQuestionsRefreshCall,
 )
 from app.tg.deep.base import QuestionDeep
@@ -115,6 +116,19 @@ async def pending_questions_refresh_call(
         await callback.answer('Список обновлён')
     else:
         await callback.answer()
+
+
+@question_router.callback_query(PendingAuthorsCall.filter())
+async def pending_authors_call(callback: CallbackQuery, callback_data: PendingAuthorsCall, service: QuestionService):
+    try:
+        if callback_data.mode == 'questions':
+            await service.pending_questions(callback_data.operation, callback_data.page, callback_data.author)
+        else:
+            await service.pending_authors(callback_data.operation, callback_data.page)
+    except TelegramBadRequest as error:
+        if 'message is not modified' not in error.message:
+            raise
+    await callback.answer()
 
 
 @question_router.callback_query(QuestionMineCall.filter())
