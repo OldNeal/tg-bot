@@ -92,7 +92,6 @@ class QuestionIKB(BotIKB):
     def random_filters(self):
         for action, label in (
             ('next', '🎲 Получить вопрос'),
-            ('difficulty', '⚖️ Сложность'),
             ('include', '➕ Включить'),
             ('exclude', '➖ Исключить'),
             ('reset', '🔄 Сбросить фильтры'),
@@ -105,7 +104,7 @@ class QuestionIKB(BotIKB):
             text='↩️ К меню вопросов',
             callback_data=QuestionMenuCall(action='menu', tg_id=self.tg_id),
         )
-        return self.builder.adjust(1, 1, 2, 1, 1).as_markup()
+        return self.builder.adjust(1, 2, 1, 1).as_markup()
 
     def random_filter_prompt(self):
         self.builder.button(
@@ -207,7 +206,6 @@ class QuestionIKB(BotIKB):
         labels = {
             'body': '❔ Изменить вопрос',
             'description': '📜 Изменить описание',
-            'difficulty': '⚖️ Изменить сложность',
             'tags': '🏷 Изменить теги',
             'correct_answers': '✏️ Изменить правильные ответы',
             'incorrect_answers': '✏️ Изменить неправильные ответы',
@@ -238,7 +236,7 @@ class QuestionIKB(BotIKB):
     def edit_confirmation(self, question_id: int):
         labels = {
             'body': '❔ Изменить вопрос', 'description': '📜 Изменить описание',
-            'difficulty': '⚖️ Изменить сложность', 'tags': '🏷 Изменить теги',
+            'tags': '🏷 Изменить теги',
             'correct_answers': '✏️ Изменить правильные ответы',
             'incorrect_answers': '✏️ Изменить неправильные ответы',
         }
@@ -298,7 +296,6 @@ class QuestionIKB(BotIKB):
         labels = {
             'body': '❔ Текст вопроса',
             'description': '📜 Описание',
-            'difficulty': '⚖️ Сложность',
             'tags': '🏷 Теги',
             'correct_answers': '✅ Правильные ответы',
             'incorrect_answers': '❌ Неправильные ответы',
@@ -320,6 +317,6 @@ class QuestionIKB(BotIKB):
             ),
         )
         return self.builder.adjust(1).as_markup()
-    
+
     def deep_menu(self, message_id: int | None = None, chat_id: int | None = None):
         return self.builder.button(text='🗨️ Перейти в лс', url=QuestionDeep(message_id=message_id, chat_id=chat_id).url()).as_markup()

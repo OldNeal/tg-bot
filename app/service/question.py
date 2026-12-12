@@ -18,7 +18,6 @@ from app.exception.question import (
     AnswerCorrectError,
     AnswerInCorrectError,
     QuestionBodyError,
-    QuestionDifficultyError,
     QuestionModerationPermissionError,
     QuestionModerationReasonError,
     QuestionModerationRequestError,
@@ -288,20 +287,7 @@ class QuestionService(BaseService):
         value = self.message.text.strip()
         filters = await self.get_random_filters()
         try:
-            if field == 'difficulty':
-                filters.difficulty = filters.min_difficulty = filters.max_difficulty = None
-                if value != '-':
-                    match = re.fullmatch(r'(10|[1-9])(?:\s*[-–—]\s*(10|[1-9]))?', value)
-                    if not match:
-                        raise QuestionRandomFilterInputError(field)
-                    lower, upper = match.groups()
-                    if upper is None:
-                        filters.difficulty = int(lower)
-                    elif int(lower) <= int(upper):
-                        filters.min_difficulty, filters.max_difficulty = int(lower), int(upper)
-                    else:
-                        raise QuestionRandomFilterInputError(field)
-            elif field in ('include', 'exclude'):
+            if field in ('include', 'exclude'):
                 if len(value) > 500:
                     raise QuestionRandomFilterInputError(field)
                 fragments = [line.strip() for line in value.splitlines() if line.strip()]
@@ -317,12 +303,6 @@ class QuestionService(BaseService):
     async def random_question(self, difficulty: int | None = None):
         await self.require_private_chat()
         filters = await self.get_random_filters()
-        if difficulty is not None and not 1 <= difficulty <= 10:
-            raise QuestionDifficultyError()
-        if difficulty is not None:
-            filters.difficulty = difficulty
-            filters.min_difficulty = filters.max_difficulty = None
-            await self.fsm.update_data(random_filters=filters.model_dump())
         await self.clear_quiz()
         await self.fsm.set_state()
         data = await self.logic.random_question(filters)
@@ -443,8 +423,6 @@ class QuestionService(BaseService):
                 'incorrect_answers': [answer.answer_id for answer in incorrect],
             },
         }
-        if 'difficulty' in question.model_fields_set:
-            values['difficulty'] = question.difficulty
         if 'tags' in question.model_fields_set:
             values['tags'] = question.tags or []
         await self.fsm.update_data(edit_question=values, edit_step='confirm', edit_id=question_id)
@@ -453,7 +431,7 @@ class QuestionService(BaseService):
 
     async def edit_field(self, question_id: int, field: str):
         values = await self.fsm.get_value('edit_question', {})
-        if field not in ('body', 'description', 'difficulty', 'tags', 'correct_answers', 'incorrect_answers') or not values:
+        if field not in ('body', 'description', 'tags', 'correct_answers', 'incorrect_answers') or not values:
             return await self.start_edit(question_id)
         await self.fsm.update_data(edit_step=field)
         step = {'correct_answers': 'correct', 'incorrect_answers': 'incorrect'}.get(field, field)
@@ -472,21 +450,13 @@ class QuestionService(BaseService):
         field = await self.fsm.get_value('edit_step')
         question_id = await self.fsm.get_value('edit_id')
         value = self.message.text or ''
-        if not values or not question_id or field not in ('body', 'description', 'difficulty', 'tags', 'correct_answers', 'incorrect_answers'):
+        if not values or not question_id or field not in ('body', 'description', 'tags', 'correct_answers', 'incorrect_answers'):
             return await self.questions()
         if field == 'body':
             if not value.strip(): raise QuestionBodyError()
             values[field] = value.strip()
         elif field == 'description':
             values[field] = None if value.strip() == '-' else value.strip()
-        elif field == 'difficulty':
-            try:
-                difficulty = int(value.strip())
-            except ValueError:
-                raise QuestionDifficultyError()
-            if not 1 <= difficulty <= 10:
-                raise QuestionDifficultyError()
-            values[field] = difficulty
         elif field == 'tags':
             values[field] = [] if value.strip() in ('', '-') else [tag.strip() for tag in value.splitlines() if tag.strip()]
         else:
@@ -510,7 +480,6 @@ class QuestionService(BaseService):
             question=QuestionCreate.model_validate({
                 'body': values['body'], 'description': values.get('description'),
                 'correct_answers': values['correct_answers'], 'incorrect_answers': values['incorrect_answers'],
-                **({'difficulty': values['difficulty']} if 'difficulty' in values else {}),
                 **({'tags': values['tags']} if 'tags' in values else {}),
             }),
         )
@@ -704,15 +673,8 @@ class QuestionService(BaseService):
             step = 'description'
         elif step == 'description':
             question_data['description'] = None if value.strip() == '-' else value.strip()
-            step = 'difficulty'
+            step = 'tags'
         elif step == 'difficulty':
-            try:
-                difficulty = int(value.strip())
-            except ValueError:
-                raise QuestionDifficultyError()
-            if not 1 <= difficulty <= 10:
-                raise QuestionDifficultyError()
-            question_data['difficulty'] = difficulty
             step = 'tags'
         elif step == 'tags':
             question_data['tags'] = [] if value.strip() in ('', '-') else [tag.strip() for tag in value.splitlines() if tag.strip()]
@@ -748,7 +710,7 @@ class QuestionService(BaseService):
 
     async def edit_create_field(self, field: str):
         await self.require_private_chat()
-        if field not in ('body', 'description', 'difficulty', 'tags', 'correct_answers', 'incorrect_answers'):
+        if field not in ('body', 'description', 'tags', 'correct_answers', 'incorrect_answers'):
             return await self.review_create()
         await self.fsm.update_data(create_step=field, create_editing=True)
         step_name = {
@@ -767,15 +729,13 @@ class QuestionService(BaseService):
     async def review_create(self):
         await self.require_private_chat()
         question_data = await self.fsm.get_value('create_question', {})
-        steps = ('body', 'description', 'difficulty', 'tags', 'correct_answers', 'incorrect_answers')
+        steps = ('body', 'description', 'tags', 'correct_answers', 'incorrect_answers')
         missing_step = next(
             (
                 step for step in steps
                 if (
                     step == 'body' and not question_data.get(step)
                     or step == 'description' and step not in question_data
-                    or step == 'difficulty' and not isinstance(question_data.get(step), int)
-                    or step == 'difficulty' and not 1 <= question_data.get(step, 0) <= 10
                     or step == 'tags' and step not in question_data
                     or step in ('correct_answers', 'incorrect_answers') and step not in question_data
                     or step == 'correct_answers' and not question_data.get(step)
@@ -829,7 +789,6 @@ class QuestionService(BaseService):
                 description=question_data.get('description'),
                 correct_answers=question_data['correct_answers'],
                 incorrect_answers=question_data['incorrect_answers'],
-                difficulty=question_data.get('difficulty', 1),
                 tags=question_data.get('tags') or None,
             ),
         )
@@ -910,7 +869,6 @@ class QuestionService(BaseService):
             if field not in (
                 'body',
                 'description',
-                'difficulty',
                 'tags',
                 'correct_answers',
                 'incorrect_answers',
@@ -959,8 +917,6 @@ class QuestionService(BaseService):
                     'description': q.description,
                     'answers': answers,
                 }
-                if 'difficulty' in q.model_fields_set:
-                    update_values['difficulty'] = q.difficulty
                 if 'tags' in q.model_fields_set:
                     update_values['tags'] = q.tags
                 update_request = QueryQuestionUpdate(question=QuestionUpdate(**update_values))
@@ -1007,13 +963,6 @@ class QuestionService(BaseService):
             updated_value = value.strip()
         elif field == 'description':
             updated_value = None if value.strip() == '-' else value.strip()
-        elif field == 'difficulty':
-            try:
-                updated_value = int(value.strip())
-            except ValueError:
-                raise QuestionDifficultyError()
-            if not 1 <= updated_value <= 10:
-                raise QuestionDifficultyError()
         elif field == 'tags':
             updated_value = None if value.strip() in ('', '-') else [tag.strip() for tag in value.splitlines() if tag.strip()]
         elif field in ('correct_answers', 'incorrect_answers'):

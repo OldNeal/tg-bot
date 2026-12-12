@@ -1,10 +1,10 @@
 from app.tg.text.base import Templates, BaseText
-from app.validate.core import AnswerBaseInfo, AnswerUserBody
+from app.validate.core import AnswerProfileInfo, AnswerUserBody
 from app.tg.settings import is_setting_available, selected_setting_group, values_by_tag, setting_value_text
 
 class MainText(BaseText):
-    def __init__(self, data: AnswerBaseInfo):
-        self.data: AnswerBaseInfo = data
+    def __init__(self, data: AnswerProfileInfo):
+        self.data: AnswerProfileInfo = data
 
     @classmethod
     def menu(self):
@@ -69,6 +69,20 @@ class MainText(BaseText):
                 f'🏷 ID: {user_id} ({user.user_id})',
                 f'🔗 Юз: {self.html(username or '❌').escape().openmessage(telegram.tg_id) if telegram else '❌'}',
             ] + member_text + beyonder_text)).blockquote()
+
+    def info_with_achievements(self):
+        achievements = self.data.achievements
+        if not achievements:
+            return self.info
+        title = self.html('🏆 Достижения').bold()
+        lines = []
+        for achievement in achievements:
+            custom_id = achievement.custom_emodzi_id
+            emoji = self.html(achievement.emodzi or '🏅').escape().emoji(
+                self.html(custom_id).escape() if custom_id else None,
+            )
+            lines.append(f'{emoji} {self.html(achievement.name).escape()}')
+        return f'{self.info}\n\n{title}' + self.html.joined(lines).blockquote()
 
     @classmethod
     def check_ping(self, core_ping: str | None = None):

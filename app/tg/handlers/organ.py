@@ -1,3 +1,4 @@
+from app.tg.callback.setting_list import OrganListCall
 from telegram_click_aio.decorator import command
 from aiogram import F, Router
 from aiogram.enums import ChatType
@@ -1330,3 +1331,13 @@ async def enter(message: Message, service: OrganService, state: FSMContext):
     async with form_isolation.lock(state.key):
         if await state.get_state() == OrganFeaturesState.input.state:
             await service.enter(message.text)
+
+
+@organ_router.callback_query(OrganListCall.filter())
+async def setting_list_call(callback: CallbackQuery, callback_data: OrganListCall, service: OrganService):
+    await service.list_action(callback_data)
+
+
+@organ_router.message(OrganState.setting_list_input, F.text, ~F.text.startswith('/'))
+async def setting_list_input(message: Message, service: OrganService):
+    await service.list_input()

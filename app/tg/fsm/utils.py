@@ -86,6 +86,25 @@ class MainFSM(FSMUtils):
 class BeyonderFSM(FSMUtils):
     prefixs = ['beyonder']
 
+class HistoryEditFSM(FSMUtils):
+    prefixs = ['history_edit']
+
+    async def migrate_legacy(self):
+        from app.tg.fsm.state import BeyonderState
+
+        if await self.get_state() not in (BeyonderState.history_input.state, BeyonderState.history_confirm.state):
+            return
+        data = await self._state.get_data()
+        legacy = BeyonderFSM(self._state)
+        if legacy.prefix + 'history_values' not in data:
+            return
+        keys = ('history_values', 'history_field', 'chat_id', 'message_id')
+        values = {key: data[legacy.prefix + key] for key in keys if legacy.prefix + key in data}
+        if await self.get_value('history_values') is None:
+            await self.update_data(**values)
+        for key in keys:
+            await legacy.remove_value(key)
+
 class WikiFSM(FSMUtils):
     prefixs = ['wiki']
 

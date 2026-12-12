@@ -1,3 +1,6 @@
+from app.service.setting_list import SettingListMixin
+from app.validate.setting_list import is_list_setting
+from app.tg.callback.setting_list import PaperListCall
 import json
 import json5
 from typing import Literal
@@ -24,7 +27,18 @@ class NewsPaperAction:
         return Literal[NewsPaperAction.subscribe, NewsPaperAction.unsubscribe, NewsPaperAction.notify, NewsPaperAction.make_editor, NewsPaperAction.fire_editor]
 
 
-class NewsPaperService(BaseService):
+class NewsPaperService(SettingListMixin, BaseService):
+    list_callback = PaperListCall
+    list_state = NewsPaperState.setting_list_input.state
+
+    async def list_data(self, entity_id):
+        return await self.logic.settings(entity_id)
+
+    async def list_save(self, entity_id, values, tag):
+        return await self.logic.settings_redact(entity_id, values)
+
+    async def list_back(self, entity_id):
+        return await self.get_settings(entity_id, is_json=False)
     logic_class: type[NewsPaperLogic] = NewsPaperLogic
     logic: NewsPaperLogic
     text_class: type[NewsPaperText] = NewsPaperText
@@ -272,6 +286,9 @@ class NewsPaperService(BaseService):
         ), None)
         if parameter is None or parameter.is_hidden or not parameter.is_redact:
             return await self.get_settings(news_paper_id, is_json=False)
+
+        if is_list_setting(parameter):
+            return await self.list_screen(tag, news_paper_id)
 
         if isinstance(parameter.value, bool):
             values[tag] = not parameter.value

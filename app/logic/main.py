@@ -1,9 +1,14 @@
 from app.exception.base import CoreError
+from app.logic.achievement import achievement_collection
 from app.logic.base import BaseLogic
 from app.logic.utils import class_decor
 
 @class_decor
 class MainLogic(BaseLogic):
+    async def earned_achievement_choices(self) -> dict[str, str]:
+        entries = await achievement_collection(self.client)
+        return {entry.code: entry.name for entry in entries if entry.earned_at is not None}
+
     async def settings_metadata(self):
         return await self.client.settings_metadata()
 

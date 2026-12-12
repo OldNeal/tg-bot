@@ -45,6 +45,8 @@ class Settings:
     redis_host = os.getenv('redis_host', '127.0.0.1')
     redis_port = int(os.getenv('redis_port', 6379))
     redis_password = os.getenv('redis_password')
+    telegram_bridge_source_id = int(os.getenv('telegram_bridge_source_id') or '0')
+    telegram_bridge_file_limit = int(os.getenv('telegram_bridge_file_limit') or 10 * 1024 * 1024)
     telegram_group_message_ttl = int(os.getenv('telegram_group_message_ttl', '300'))
 
     telegram_notifications_enabled = os.getenv('telegram_notifications_enabled', 'true').strip().lower() in {'t', 'true', '1'}
@@ -118,15 +120,17 @@ sentinel_config = SentinelConfig(
 cmds = {
     'info':'💳 Получить свою карточку',
     'menu':'🧭 Открыть главное меню',
-    'inventory':'🎒 Посмотреть свой инвентарь',
-    'use':'📦 Использовать предмет из инвентаря',
-    'transfer':'🎁 Передать предмет другому игроку',
 
     'beyonder':'🧪 Карточка потустороннего',
     'drink':'🧪 Выпить зелье',
     'upseq':'🔝 Продвинуться',
     'time':'⌛ Узнать дату продвижения',
     'kill':'☠️ Потерять контроль',
+
+    'inventory':'🎒 Посмотреть свой инвентарь',
+    'use':'📦 Использовать предмет из инвентаря',
+    'transfer':'🎁 Передать предмет другому игроку',
+    'achievements':'🏆 Посмотреть свои достижения',
 
     'organ':'🏛️ Меню организаций',
     'member':'🎎 Карточка участника',
@@ -150,6 +154,7 @@ cmds = {
     'promo': '🎁 Активировать промокод',
 
     'items':'📦 Список предметов',
+    'shop':'🛒 Магазин',
     'stats':'📊 Получить статистику',
     'help':'📚 Получить справку',
 }
@@ -163,6 +168,7 @@ private_cmds = {
 
 private_admin_cmds = {
     'promo_create': '🎟 Создать промокод',
+    'history_add': '📜 Добавить запись истории',
 }
 
 admin_cmds = cmds | private_cmds | private_admin_cmds | {

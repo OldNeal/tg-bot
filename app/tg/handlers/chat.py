@@ -1,3 +1,4 @@
+from app.tg.callback.setting_list import ChatListCall
 from aiogram import F, Router
 from aiogram.filters import Command
 from telegram_click_aio.decorator import command
@@ -91,3 +92,13 @@ async def chat_settings_text(message: Message, service: ChatService):
 @chat_router.message(ChatState.setting_text, F.text, ~F.text.startswith('/'))
 async def chat_setting_text(message: Message, service: ChatService):
     await service.redact_chat_setting_text()
+
+
+@chat_router.callback_query(ChatListCall.filter())
+async def setting_list_call(callback: CallbackQuery, callback_data: ChatListCall, service: ChatService):
+    await service.list_action(callback_data)
+
+
+@chat_router.message(ChatState.setting_list_input, F.text, ~F.text.startswith('/'))
+async def setting_list_input(message: Message, service: ChatService):
+    await service.list_input()

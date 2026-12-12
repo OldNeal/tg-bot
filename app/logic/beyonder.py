@@ -13,6 +13,9 @@ class BeyonderLogic(BaseLogic):
     async def advancement_history(self, user_id: int, page: int, per_page: int):
         return await self.client.advancement_history(user_id, page=page, per_page=per_page)
 
+    async def create_advancement_history(self, user_id, data):
+        return await self.client.advancement_create(data, user_id, headers=self.admin_headers(is_admin=True))
+
     async def restore_advancement_history(self):
         return await self.client.advancement_restore()
 

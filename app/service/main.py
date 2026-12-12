@@ -1,3 +1,6 @@
+from app.service.setting_list import SettingListMixin
+from app.validate.setting_list import is_list_setting
+from app.tg.callback.setting_list import UserListCall
 from aiogram.enums import ChatType
 from aiogram.filters import CommandObject
 import json5
@@ -15,7 +18,19 @@ from app.exception.base import JSONEnterError
 from app.tg.settings import coerce_setting_input, is_setting_available, selected_setting_group, values_by_tag
 from app.tg.user_search import parse_user_search
 
-class MainService(BaseService):
+class MainService(SettingListMixin, BaseService):
+    list_has_achievements = True
+    list_callback = UserListCall
+    list_state = MainState.setting_list_input.state
+
+    async def list_data(self, entity_id):
+        return await self.logic.user_settings()
+
+    async def list_save(self, entity_id, values, tag):
+        return await self.logic.user_settings_redact({tag: values[tag]})
+
+    async def list_back(self, entity_id):
+        return await self.get_user_settings(is_json=False)
     logic_class: type[MainLogic] = MainLogic
     logic: MainLogic
     text_class: type[MainText] = MainText
@@ -36,16 +51,13 @@ class MainService(BaseService):
         ])
 
     async def disable_notifications(self):
-        data = await self.logic.user_settings()
-        values = values_by_tag(data.settings.groups)
-        values['get_notify'] = False
-        await self.logic.user_settings_redact(values)
+        await self.logic.user_settings_redact({'get_notify': False})
 
     async def info(self, purpose_tg_id: int | None = None, *, user_id: int | None = None):
         data = await self.logic.info(purpose_tg_id=purpose_tg_id, user_id=user_id)
         return await self.answer([
             AnswerBody(
-                text=self.text(data).info,
+                text=self.text(data).info_with_achievements(),
                 data=data,
                 reply_markup=self.IKB.info(data)
             )
@@ -264,7 +276,6 @@ class MainService(BaseService):
     async def default_user_settings(self, tag: str | None = None, is_all: bool = False):
         if tag and not is_all:
             data = await self.logic.user_settings()
-            values = values_by_tag(data.settings.groups)
             parameter = next((
                 parameter
                 for group in data.settings.groups
@@ -273,8 +284,7 @@ class MainService(BaseService):
             ), None)
             if parameter is None:
                 return await self.get_user_settings(is_json=False)
-            values[tag] = getattr(parameter, 'default_value', None)
-            await self.logic.user_settings_redact(values)
+            await self.logic.user_settings_redact({tag: parameter.default_value})
         else:
             await self.logic.user_settings_default(parametr=tag, is_all=is_all)
         await self.callback.answer('⚙️ Настройка сброшена' if tag else '⚙️ Настройки сброшены')
@@ -292,9 +302,12 @@ class MainService(BaseService):
         if parameter is None or not parameter.is_redact or parameter.is_hidden:
             return await self.get_user_settings(is_json=False)
 
+        if is_list_setting(parameter):
+            return await self.list_screen(tag, 0)
+
         if isinstance(parameter.value, bool):
             values[tag] = not parameter.value
-            await self.logic.user_settings_redact(values)
+            await self.logic.user_settings_redact({tag: values[tag]})
         elif getattr(parameter, 'choises', None) or tag in self.USER_SETTING_CHOICES:
             choices = getattr(parameter, 'choises', None) or self.USER_SETTING_CHOICES[tag]
             options = list(choices) if isinstance(choices, dict) else list(choices)
@@ -302,12 +315,12 @@ class MainService(BaseService):
                 return await self.get_user_settings(is_json=False)
             current_index = options.index(parameter.value) if parameter.value in options else -1
             values[tag] = options[(current_index + 1) % len(options)]
-            await self.logic.user_settings_redact(values)
+            await self.logic.user_settings_redact({tag: values[tag]})
         elif getattr(parameter, 'allowed_values', None):
             options = list(parameter.allowed_values)
             current_index = options.index(parameter.value) if parameter.value in options else -1
             values[tag] = options[(current_index + 1) % len(options)]
-            await self.logic.user_settings_redact(values)
+            await self.logic.user_settings_redact({tag: values[tag]})
         else:
             await self.fsm.set_state(MainState.setting_text)
             await self.fsm.update_data(user_setting_tag=tag)
@@ -342,9 +355,7 @@ class MainService(BaseService):
                 reply_markup=self.IKB.user_settings_text_prompt(tag, not parameter.is_default_value),
             )])
             return False
-        current_values = values_by_tag(data.settings.groups)
-        current_values[tag] = value
-        await self.logic.user_settings_redact(current_values)
+        await self.logic.user_settings_redact({tag: value})
         saved_message = await self.fsm.get_message()
         await self.fsm.set_state()
         if all(saved_message):

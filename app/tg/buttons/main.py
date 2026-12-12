@@ -3,6 +3,7 @@ from aiogram.types import CopyTextButton, InlineKeyboardButton, InlineKeyboardMa
 from aiogram.enums import ButtonStyle
 
 from app.tg.buttons.base import BotIKB, MenuCall
+from app.tg.callback.achievement import AchievementPageCall
 from app.tg.callback.beyonder import BeyonderInfoByIdCall
 from app.tg.callback.chat import ChatInfoCall
 from app.tg.callback.main import (
@@ -29,30 +30,37 @@ from app.tg.callback.items import ItemInventoryCall
 from app.tg.callback.promocode import PromoCodeCall
 from app.tg.text.base import BaseText
 from app.tg.text.emodzi import Emodzi
-from app.validate.core import AnswerBaseInfo, AnswerUserBody
+from app.validate.core import AnswerProfileInfo, AnswerUserBody
 from app.tg.settings import is_setting_available, selected_setting_group, values_by_tag
 from app.tg.user_search import USER_SEARCH_FIELDS
+from app.validate.achievement import AchievementOrigin
 
 
-class MainIKB(BotIKB):    
+class MainIKB(BotIKB):
     search_fields = USER_SEARCH_FIELDS
 
     def menu(self, show_chat: bool = False):
         self.builder.button(text='👤 Аккаунт', callback_data=MenuCall(where='user', tg_id=self.tg_id))
+        self.builder.button(text='📦 Предметы', callback_data=MenuCall(where='items', tg_id=self.tg_id))
+        self.builder.button(
+            text='🏆 Достижения',
+            callback_data=AchievementPageCall(tg_id=self.tg_id, show_all=True, origin=AchievementOrigin.MENU),
+        )
+        self.builder.button(text='🛒 Магазин', callback_data=MenuCall(where='shop', tg_id=self.tg_id))
+        self.builder.button(text='🎟 Промокод', callback_data=PromoCodeCall(action='activate_menu', tg_id=self.tg_id))
         self.builder.button(text='🏛️ Организации', callback_data=MenuCall(where='organ', tg_id=self.tg_id))
         self.builder.button(text='📰 Газеты', callback_data=MenuCall(where='newspaper', tg_id=self.tg_id))
         self.builder.button(text='📚 Вики', callback_data=MenuCall(where='wiki', tg_id=self.tg_id))
         self.builder.button(text='📯 Викторина', callback_data=MenuCall(where='question', tg_id=self.tg_id))
-        self.builder.button(text='📦 Предметы', callback_data=MenuCall(where='items', tg_id=self.tg_id))
         self.builder.button(text='👥 Пользователи', callback_data=MenuCall(where='users', tg_id=self.tg_id))
         self.builder.button(text='📊 Статистика', callback_data=MenuCall(where='stats', tg_id=self.tg_id))
-        if show_chat:
-            self.builder.button(text='💬 Чат', callback_data=ChatInfoCall(tg_id=self.tg_id))
-        self.builder.button(text='🎟 Активировать промокод', callback_data=PromoCodeCall(action='activate_menu', tg_id=self.tg_id))
         self.builder.button(text='❔ Справка', callback_data=MenuCall(where='help', tg_id=self.tg_id))
-        return self.builder.adjust(1, 2, 2, 2, 2 if show_chat else 1, 1, 1).as_markup()
+        self.builder.adjust(1, 2, 2, 2, 2, 2, 1)
+        if show_chat:
+            self.builder.row(InlineKeyboardButton(text='💬 Чат', callback_data=ChatInfoCall(tg_id=self.tg_id).pack()))
+        return self.builder.as_markup()
 
-    def info(self, data: AnswerBaseInfo):
+    def info(self, data: AnswerProfileInfo):
         purpose = data.purpose
         telegram = purpose.telegram if purpose else None
         info_user = purpose or data.user
@@ -72,13 +80,17 @@ class MainIKB(BotIKB):
                 text='🎒 Инвентарь',
                 callback_data=ItemInventoryCall(tg_id=self.tg_id),
             )
+            self.builder.button(
+                text='🏆 Достижения',
+                callback_data=AchievementPageCall(tg_id=self.tg_id, origin=AchievementOrigin.INFO),
+            )
         self.builder.button(text='👤 Аккаунт', callback_data=MainUserInfoCall(
                     user_id=data.user.user_id,
                     tg_id=self.tg_id,
                 ))
         return self.builder.adjust(1).as_markup()
 
-    def user_info(self, data: AnswerBaseInfo, *, show_discord: bool = False):
+    def user_info(self, data: AnswerProfileInfo, *, show_discord: bool = False):
         purpose = data.purpose
         telegram = purpose.telegram if purpose else None
         if telegram is None:
@@ -201,7 +213,7 @@ class MainIKB(BotIKB):
 
     def back_to_list(self):
         return self.builder.button(text='↩️ Назад', callback_data=MainUsersCall(tg_id=self.tg_id)).as_markup()
-    
+
     def my_state(self):
         self.builder.button(text='🔄️ Обновить', callback_data=MyStateCall(tg_id=self.tg_id))
         return self.builder.as_markup()
