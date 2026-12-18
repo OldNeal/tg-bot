@@ -6,6 +6,7 @@ from app.tg.buttons.base import BotIKB, MenuCall
 from app.tg.callback.achievement import AchievementPageCall
 from app.tg.callback.beyonder import BeyonderInfoByIdCall
 from app.tg.callback.chat import ChatInfoCall
+from app.tg.callback.player import PlayerCardCall
 from app.tg.callback.main import (
     MainBackCall,
     MainInfoByIdCall,
@@ -51,6 +52,7 @@ class MainIKB(BotIKB):
         self.builder.button(text='🏛️ Организации', callback_data=MenuCall(where='organ', tg_id=self.tg_id))
         self.builder.button(text='📰 Газеты', callback_data=MenuCall(where='newspaper', tg_id=self.tg_id))
         self.builder.button(text='📚 Вики', callback_data=MenuCall(where='wiki', tg_id=self.tg_id))
+        self.builder.button(text='🎮 Карточка игрока', callback_data=PlayerCardCall(tg_id=self.tg_id))
         self.builder.button(text='📯 Викторина', callback_data=MenuCall(where='question', tg_id=self.tg_id))
         self.builder.button(text='👥 Пользователи', callback_data=MenuCall(where='users', tg_id=self.tg_id))
         self.builder.button(text='📊 Статистика', callback_data=MenuCall(where='stats', tg_id=self.tg_id))

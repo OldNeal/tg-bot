@@ -1,5 +1,8 @@
+from html import escape
+
+from app.core.schemas import ChessStoredBoard
 from app.tg.text.base import BaseText
-from app.validate.minigame import ChessBoardState, MiniGameRound
+from app.validate.minigame import MiniGameRound
 
 
 class MiniGameText(BaseText):
@@ -20,30 +23,62 @@ class MiniGameText(BaseText):
             'Сыграем ещё раз?',
         ))
 
-    @classmethod
-    def chess_resigned(cls, white_turn: bool) -> str:
-        side = 'Белые' if white_turn else 'Чёрные'
-        winner = 'чёрные' if white_turn else 'белые'
-        return f'🏳 {side} сдались. Победили {winner}. Новая партия: /chess'
+    @staticmethod
+    def _name(player) -> str:
+        return escape(player.name) if player else '—'
 
     @classmethod
-    def chess_board(cls, board: ChessBoardState):
+    def chess_lobby(cls, board: ChessStoredBoard) -> str:
+        header = f'<b>♟️ Шахматный вызов · №{board.game_id}</b>'
+        owner = cls._name(board.owner)
+        opponent = cls._name(board.opponent)
+        players = f'👤 {owner}  ⚔️  {opponent}' if board.opponent else f'👤 {owner} ищет соперника'
+        if board.status == 'cancelled':
+            return f'{header}\n\n{players}\n\n❌ Вызов отменён'
+        if board.status == 'declined':
+            return f'{header}\n\n{players}\n\n❌ Вызов отклонён'
+        status = '🎨 Выберите цвет фигур или доверьтесь жребию'
+        if board.status == 'pending':
+            if board.opponent:
+                status = '⏳ Ожидается ответ соперника. Вы можете выбрать цвет фигур'
+            else:
+                status = '⏳ Вызов может принять любой игрок. Цвет фигур можно выбрать после принятия вызова'
+                return f'{header}\n\n{players}\n\n{status}'
+        colors = {'white': 'белые', 'black': 'чёрные', 'random': 'жребий', None: 'ещё не выбран'}
+        choices = f'{owner} · {colors[board.owner_color]}'
+        if board.opponent:
+            choices += f'\n{opponent} · {colors[board.opponent_color]}'
+        return f'{header}\n\n{players}\n\n{status}\n<blockquote>{choices}</blockquote>'
+
+    @classmethod
+    def chess_board(cls, board: ChessStoredBoard) -> str:
         def pieces_text(pieces):
             return ' '.join(
-                cls.html('♟️').custom_emoji(ChessEmodzi.TRANSPARENT[piece])
-                for piece in pieces
+                cls.html('♟️').custom_emoji(ChessEmodzi.TRANSPARENT[piece]) for piece in pieces
             ) or '—'
 
-        white = pieces_text(board.captured_by_white)
-        black = pieces_text(board.captured_by_black)
-        captures = f'<blockquote>Белые взяли: {white}\nЧёрные взяли: {black}</blockquote>'
+        header = f'<b>♟️ Шахматы · партия №{board.game_id}</b>'
+        if board.opponent:
+            white, black = (board.owner, board.opponent) if board.owner_is_white else (board.opponent, board.owner)
+            header += f'\n\n⚪️ Белые · {cls._name(white)}\n⚫️ Чёрные · {cls._name(black)}'
+        else:
+            header += f'\n\n👤 {cls._name(board.owner)} играет за обе стороны'
+
+        captures = (f'<blockquote>⚪️ Белые взяли: {pieces_text(board.captured_by_white)}\n'
+                    f'⚫️ Чёрные взяли: {pieces_text(board.captured_by_black)}</blockquote>')
         if board.finished:
-            result = 'Ничья' if board.winner is None else ('Победили белые' if board.winner else 'Победили чёрные')
-            return f'♟ {"Мат! " if board.is_checkmate else ""}{result}. Новая партия: /chess\n\n{captures}'
-        turn = 'белых' if board.white_turn else 'чёрных'
-        prompt = (f'Выбрано: {board.selected}. Зелёный — ход, красный — атака или защита. Нажмите на фигуру ещё раз, чтобы отменить выбор.'
-                  if board.selected else 'Синим показаны ваши фигуры. Выберите фигуру.')
-        return f'♟ {"Шах! " if board.is_check else ""}Ход {turn}. {prompt}\n\n{captures}'
+            result = 'Ничья.' if board.winner is None else ('Победили белые.' if board.winner else 'Победили чёрные.')
+            if board.is_checkmate:
+                result = f'Мат. {result}'
+            elif board.result == 'resignation':
+                result = f'{"Чёрные" if board.winner else "Белые"} сдались. {result}'
+            return f'{header}\n\n🏁 <b>{result}</b>\n\n{captures}'
+
+        turn = '⚪️ Ход белых' if board.white_turn else '⚫️ Ход чёрных'
+        check = '\n⚠️ <b>Шах!</b>' if board.is_check else ''
+        prompt = (f'Выбрана клетка <code>{escape(board.selected)}</code> · доступные ходы отмечены зелёным'
+                  if board.selected else 'Выберите фигуру на доске')
+        return f'{header}\n\n<b>{turn}</b>{check}\n{prompt}\n\n{captures}'
 
 
 class ChessEmodzi:

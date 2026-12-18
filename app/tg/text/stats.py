@@ -13,6 +13,7 @@ LEADERBOARD_TITLES: dict[LeaderboardKind, str] = {
     'streak': '🔥 Серии активности',
     'authors': '🪶 Авторы недели',
     'questions': '🧩 Самые сложные вопросы',
+    'chess': '♟️ Шахматисты сезона',
 }
 
 LEADERBOARD_RULES: dict[LeaderboardKind, str] = {
@@ -20,6 +21,7 @@ LEADERBOARD_RULES: dict[LeaderboardKind, str] = {
     'streak': 'Активные дни подряд. Считаются серии, продолжающиеся сегодня или со вчерашнего дня.',
     'authors': 'Число разных игроков, ответивших на вопросы автора за неделю.',
     'questions': 'Доля неправильных первых ответов. Учитываются вопросы с 20 игроками и более.',
+    'chess': 'Сезон длится календарный месяц. Победа приносит 1 очко, ничья — ½.',
 }
 
 
@@ -38,6 +40,8 @@ def _leaderboard_line(kind: LeaderboardKind, entry: LeaderboardEntry) -> str:
         score = f'{score}% ({entry.count}/{entry.total})'
     elif kind == 'streak':
         score = f'{score} дн. (рекорд {entry.count})'
+    elif kind == 'chess':
+        score = f'{score} очк. · партий: {entry.total}'
     return f'{entry.rank}. {escape(name)} — {score}'
 
 
@@ -83,6 +87,6 @@ class StatsText(BaseText):
             label = 'Место вашей организации' if kind == 'orgs' else 'Ваше место'
             lines.extend(('', f'<b>{label}</b>', _leaderboard_line(kind, data.personal)))
             if data.gap is not None:
-                unit = {'orgs': ' п. п.', 'streak': ' дн.', 'authors': ' чел.'}[kind]
+                unit = {'orgs': ' п. п.', 'streak': ' дн.', 'authors': ' чел.', 'chess': ' очк.'}[kind]
                 lines.append(f'До следующей позиции · {_number(data.gap)}{unit}')
         return '\n'.join(lines)

@@ -52,3 +52,7 @@ class PromoCodeDeep(MenuDeep, prefix='promo'):
 class OrganFeatureDeep(BaseDeep, prefix='org'):
     action: OrganFeatureAction
     object_id: int = 0
+
+
+class ChessPgnDeep(BaseDeep, prefix='chpgn'):
+    game_id: int

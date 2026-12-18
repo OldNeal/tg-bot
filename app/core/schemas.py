@@ -747,6 +747,130 @@ class ChatSettingValidate(pydantic.BaseModel):
     message_ttl_minutes: int | None
 
 
+class ChessBoardQuery(pydantic.BaseModel):
+    game: typing.Union["ChessGameData", None]
+    selected: str | None
+
+
+class ChessBoardState(pydantic.BaseModel):
+    game: "ChessGameData"
+    squares: list[list[str | None]]
+    white_turn: bool
+    finished: bool
+    is_check: bool = False
+    is_checkmate: bool = False
+    captured_by_white: list[str] = []
+    captured_by_black: list[str] = []
+    winner: typing.Optional[bool | None] = None
+    selected: typing.Optional[str | None] = None
+    movable_squares: list[str] = []
+    legal_squares: list[str] = []
+    attacked_squares: list[str] = []
+
+
+class ChessChallengeQuery(pydantic.BaseModel):
+    opponent_user_id: int | None
+
+
+class ChessColorQuery(pydantic.BaseModel):
+    color: str
+
+
+class ChessGameData(pydantic.BaseModel):
+    fen: str
+    moves: typing.Optional[list[str]] = None
+
+
+class ChessHistory(pydantic.BaseModel):
+    games: list["ChessHistoryGame"]
+    page: int
+    per_page: int
+    count: int
+
+
+class ChessHistoryGame(pydantic.BaseModel):
+    game_id: int
+    started_at: str
+    finished_at: str | None
+    status: str
+    result: str | None
+    winner: bool | None
+    game: "ChessGameData"
+    current_fen: str
+    half_moves: int
+    captured_by_white: list[str]
+    captured_by_black: list[str]
+    owner_user_id: typing.Optional[int | None] = None
+    opponent_user_id: typing.Optional[int | None] = None
+    owner_is_white: bool = True
+
+
+class ChessJoinQuery(pydantic.BaseModel):
+    token: str
+
+
+class ChessParticipant(pydantic.BaseModel):
+    user_id: int
+    name: str
+    tg_id: typing.Optional[int | None] = None
+
+
+class ChessPgn(pydantic.BaseModel):
+    pgn: str
+
+
+class ChessPlayerCard(pydantic.BaseModel):
+    player: "ChessParticipant"
+    statistics: "ChessStatistics"
+
+
+class ChessSelectQuery(pydantic.BaseModel):
+    game: "ChessGameData"
+    selected: typing.Optional[str | None] = None
+    square: str
+
+
+class ChessSquareQuery(pydantic.BaseModel):
+    square: str
+
+
+class ChessStatistics(pydantic.BaseModel):
+    games_started: int = 0
+    games_finished: int = 0
+    active: int = 0
+    checkmates: int = 0
+    draws: int = 0
+    resignations: int = 0
+    moves: int = 0
+
+
+class ChessStoredBoard(pydantic.BaseModel):
+    game: "ChessGameData"
+    squares: list[list[str | None]]
+    white_turn: bool
+    finished: bool
+    is_check: bool = False
+    is_checkmate: bool = False
+    captured_by_white: list[str] = []
+    captured_by_black: list[str] = []
+    winner: typing.Optional[bool | None] = None
+    selected: typing.Optional[str | None] = None
+    movable_squares: list[str] = []
+    legal_squares: list[str] = []
+    attacked_squares: list[str] = []
+    game_id: int
+    opponent_user_id: typing.Optional[int | None] = None
+    status: str
+    result: typing.Optional[str | None] = None
+    owner: typing.Optional[typing.Union["ChessParticipant", None]] = None
+    opponent: typing.Optional[typing.Union["ChessParticipant", None]] = None
+    owner_is_white: bool = True
+    owner_color: typing.Optional[str | None] = None
+    opponent_color: typing.Optional[str | None] = None
+    invite_token: typing.Optional[str | None] = None
+    pgn: typing.Optional[str | None] = None
+
+
 class ConfirmDiscordAccountLink(pydantic.BaseModel):
     accept_deletion: typing.Literal[True]
     code: typing.Optional[str | None] = None
@@ -920,6 +1044,19 @@ class OrganSettingValidate(pydantic.BaseModel):
 class Page(pydantic.BaseModel):
     number: int
     max: int
+
+
+class PlayerCard(pydantic.BaseModel):
+    user_id: int
+    player_id: typing.Optional[int | None] = None
+    name: str
+    tg_id: typing.Optional[int | None] = None
+    games: "PlayerGames"
+
+
+class PlayerGames(pydantic.BaseModel):
+    chess: "ChessStatistics"
+    erudite: typing.Optional[typing.Union["RatingInfo", None]] = None
 
 
 class Point(pydantic.BaseModel):
@@ -2105,6 +2242,11 @@ class QuestionLimitHeaders(pydantic.BaseModel):
     chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
+class PlayerCardHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
 class ItemGiveHeaders(pydantic.BaseModel):
     user_id: int = pydantic.Field(serialization_alias="user_id")
     is_admin: bool = pydantic.Field(serialization_alias="is_admin")
@@ -2394,6 +2536,69 @@ class LogsFileGetHeaders(pydantic.BaseModel):
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class LogsFileNamesHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class ChessBoardHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class ChessSelectHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class ChessGameHistoryHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class ChessGameStartHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class ChessChallengeCreateHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class ChessStatisticsHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class ChessPlayerCardHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class ChessGameBoardHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class ChessGamePgnHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class ChessGameSelectHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class ChessGameJoinHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class ChessGameColorHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class ChessGameActionHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
     chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 

@@ -31,3 +31,11 @@ class ChessKingInCheckError(ChessMoveError):
 
 class ChessChoosePieceError(BotError):
     msg = 'Выберите фигуру стороны, которая ходит'
+
+
+class ChessOpponentError(BotError):
+    msg = 'Выберите другого игрока'
+
+
+class ChessAwaitingOpponentError(BotError):
+    msg = 'Сначала дождитесь, пока другой игрок примет вызов'

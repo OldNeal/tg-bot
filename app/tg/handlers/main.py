@@ -51,6 +51,7 @@ from app.tg.handlers.account_link import account_link_router
 from app.tg.handlers.minigame import minigame_router
 from app.tg.handlers.achievement import achievement_router
 from app.tg.handlers.shop import shop_router
+from app.tg.handlers.player import player_router
 
 main_router = Router()
 main_router.message.middleware(ServiceMiddleware(MainService))
@@ -58,7 +59,9 @@ main_router.callback_query.middleware(ServiceMiddleware(MainService))
 main_router.include_routers(
     account_link_router,
     minigame_router,
+    achievement_router,
     shop_router,
+    player_router,
     chat_router,
     history_edit_router,
     beyonder_router,

@@ -150,3 +150,7 @@ class ChatFSM(FSMUtils):
 
 class AccountLinkFSM(FSMUtils):
     prefixs = ['account_link']
+
+
+class MiniGameFSM(FSMUtils):
+    prefixs = ['chess']

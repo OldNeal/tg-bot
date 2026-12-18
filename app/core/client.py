@@ -1049,6 +1049,14 @@ async def question_limit(result: schemas.AnswerQuestionLimit | schemas.BaseExcep
 
 
 
+@client.get("/player", response_map={200: schemas.PlayerCard, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 404: schemas.BaseExceptionResponse, 409: schemas.BaseExceptionResponse, 419: schemas.BaseExceptionResponse, 420: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 427: schemas.BaseExceptionResponse, 429: schemas.BaseExceptionResponse, 430: schemas.BaseExceptionResponse, 431: schemas.BaseExceptionResponse, 432: schemas.BaseExceptionResponse, 433: schemas.BaseExceptionResponse, 434: schemas.BaseExceptionResponse, 435: schemas.BaseExceptionResponse, 436: schemas.BaseExceptionResponse, 437: schemas.BaseExceptionResponse, 438: schemas.BaseExceptionResponse, 439: schemas.BaseExceptionResponse, 440: schemas.BaseExceptionResponse, 441: schemas.BaseExceptionResponse, 442: schemas.BaseExceptionResponse, 443: schemas.BaseExceptionResponse, 444: schemas.BaseExceptionResponse, 445: schemas.BaseExceptionResponse, 446: schemas.BaseExceptionResponse, 447: schemas.BaseExceptionResponse, 448: schemas.BaseExceptionResponse, 449: schemas.BaseExceptionResponse, 450: schemas.BaseExceptionResponse, 451: schemas.BaseExceptionResponse, 452: schemas.BaseExceptionResponse, 453: schemas.BaseExceptionResponse, 454: schemas.BaseExceptionResponse, 455: schemas.BaseExceptionResponse, 456: schemas.BaseExceptionResponse, 457: schemas.BaseExceptionResponse, 458: schemas.BaseExceptionResponse, 459: schemas.BaseExceptionResponse, 460: schemas.BaseExceptionResponse, 461: schemas.BaseExceptionResponse, 462: schemas.BaseExceptionResponse, 463: schemas.BaseExceptionResponse, 464: schemas.BaseExceptionResponse, 465: schemas.BaseExceptionResponse, 466: schemas.BaseExceptionResponse, 467: schemas.BaseExceptionResponse, 468: schemas.BaseExceptionResponse, 469: schemas.BaseExceptionResponse, 470: schemas.BaseExceptionResponse, 471: schemas.BaseExceptionResponse, 472: schemas.BaseExceptionResponse, 473: schemas.BaseExceptionResponse, 474: schemas.BaseExceptionResponse, 476: schemas.BaseExceptionResponse, 477: schemas.BaseExceptionResponse, 478: schemas.BaseExceptionResponse, 479: schemas.BaseExceptionResponse, 481: schemas.BaseExceptionResponse, 482: schemas.BaseExceptionResponse, 483: schemas.BaseExceptionResponse, 484: schemas.BaseExceptionResponse, 485: schemas.BaseExceptionResponse, 486: schemas.BaseExceptionResponse, 487: schemas.BaseExceptionResponse, 488: schemas.BaseExceptionResponse, 489: schemas.BaseExceptionResponse, 490: schemas.BaseExceptionResponse, 491: schemas.BaseExceptionResponse, 492: schemas.BaseExceptionResponse, 493: schemas.BaseExceptionResponse, 494: schemas.BaseExceptionResponse, 495: schemas.BaseExceptionResponse, 496: schemas.BaseExceptionResponse, 497: schemas.BaseExceptionResponse, 498: schemas.BaseExceptionResponse, 499: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+
+async def player_card(result: schemas.BaseExceptionResponse | schemas.HTTPValidationError | schemas.PlayerCard) -> schemas.BaseExceptionResponse | schemas.HTTPValidationError | schemas.PlayerCard:
+    """Player Card
+    """
+    return result
+
+
 @client.post("/item/give", response_map={200: schemas.AnswerItemChange, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 432: schemas.BaseExceptionResponse, 437: schemas.BaseExceptionResponse, 438: schemas.BaseExceptionResponse, 481: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
 
 async def item_give(result: schemas.AnswerItemChange | schemas.BaseExceptionResponse | schemas.HTTPValidationError, data: schemas.QueryItemChange) -> schemas.AnswerItemChange | schemas.BaseExceptionResponse | schemas.HTTPValidationError:
@@ -1544,6 +1552,116 @@ async def logs_file_names(result: schemas.AnswerLogFileNames | schemas.BaseExcep
     """Logs File Names
     """
     return result
+
+
+@client.post("/chess/board", response_map={200: schemas.ChessBoardState, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 404: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 432: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+
+async def chess_board(result: schemas.BaseExceptionResponse | schemas.ChessBoardState | schemas.HTTPValidationError, data: schemas.ChessBoardQuery) -> schemas.BaseExceptionResponse | schemas.ChessBoardState | schemas.HTTPValidationError:
+    """Chess Board
+    """
+    return result
+
+
+@client.post("/chess/select", response_map={200: schemas.ChessBoardState, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 404: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 432: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+
+async def chess_select(result: schemas.BaseExceptionResponse | schemas.ChessBoardState | schemas.HTTPValidationError, data: schemas.ChessSelectQuery) -> schemas.BaseExceptionResponse | schemas.ChessBoardState | schemas.HTTPValidationError:
+    """Chess Select
+    """
+    return result
+
+
+
+@client.get("/chess/games", response_map={200: schemas.ChessHistory, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 404: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 432: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+
+async def chess_game_history(result: schemas.BaseExceptionResponse | schemas.ChessHistory | schemas.HTTPValidationError, page: typing.Optional[int] = None, per_page: typing.Optional[int] = None) -> schemas.BaseExceptionResponse | schemas.ChessHistory | schemas.HTTPValidationError:
+    """Chess Game History
+    """
+    return result
+
+
+@client.post("/chess/games", response_map={200: schemas.ChessStoredBoard, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 404: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 432: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+
+async def chess_game_start(result: schemas.BaseExceptionResponse | schemas.ChessStoredBoard | schemas.HTTPValidationError) -> schemas.BaseExceptionResponse | schemas.ChessStoredBoard | schemas.HTTPValidationError:
+    """Chess Game Start
+    """
+    return result
+
+
+@client.post("/chess/challenges", response_map={200: schemas.ChessStoredBoard, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 404: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 432: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+
+async def chess_challenge_create(result: schemas.BaseExceptionResponse | schemas.ChessStoredBoard | schemas.HTTPValidationError, data: schemas.ChessChallengeQuery) -> schemas.BaseExceptionResponse | schemas.ChessStoredBoard | schemas.HTTPValidationError:
+    """Chess Challenge Create
+    """
+    return result
+
+
+
+@client.get("/chess/statistics", response_map={200: schemas.ChessStatistics, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 404: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 432: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+
+async def chess_statistics(result: schemas.BaseExceptionResponse | schemas.ChessStatistics | schemas.HTTPValidationError) -> schemas.BaseExceptionResponse | schemas.ChessStatistics | schemas.HTTPValidationError:
+    """Chess Statistics
+    """
+    return result
+
+
+
+@client.get("/chess/player", response_map={200: schemas.ChessPlayerCard, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 404: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 432: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+
+async def chess_player_card(result: schemas.BaseExceptionResponse | schemas.ChessPlayerCard | schemas.HTTPValidationError) -> schemas.BaseExceptionResponse | schemas.ChessPlayerCard | schemas.HTTPValidationError:
+    """Chess Player Card
+    """
+    return result
+
+
+
+@client.get("/chess/games/{game_id}", response_map={200: schemas.ChessStoredBoard, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 404: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 432: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+
+async def chess_game_board(result: schemas.BaseExceptionResponse | schemas.ChessStoredBoard | schemas.HTTPValidationError, game_id: int) -> schemas.BaseExceptionResponse | schemas.ChessStoredBoard | schemas.HTTPValidationError:
+    """Chess Game Board
+    """
+    return result
+
+
+
+@client.get("/chess/games/{game_id}/pgn", response_map={200: schemas.ChessPgn, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 404: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 432: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+
+async def chess_game_pgn(result: schemas.BaseExceptionResponse | schemas.ChessPgn | schemas.HTTPValidationError, game_id: int) -> schemas.BaseExceptionResponse | schemas.ChessPgn | schemas.HTTPValidationError:
+    """Chess Game Pgn
+    """
+    return result
+
+
+@client.post("/chess/games/{game_id}/select", response_map={200: schemas.ChessStoredBoard, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 404: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 432: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+
+async def chess_game_select(result: schemas.BaseExceptionResponse | schemas.ChessStoredBoard | schemas.HTTPValidationError, data: schemas.ChessSquareQuery, game_id: int) -> schemas.BaseExceptionResponse | schemas.ChessStoredBoard | schemas.HTTPValidationError:
+    """Chess Game Select
+    """
+    return result
+
+
+@client.post("/chess/games/{game_id}/join", response_map={200: schemas.ChessStoredBoard, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 404: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 432: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+
+async def chess_game_join(result: schemas.BaseExceptionResponse | schemas.ChessStoredBoard | schemas.HTTPValidationError, data: schemas.ChessJoinQuery, game_id: int) -> schemas.BaseExceptionResponse | schemas.ChessStoredBoard | schemas.HTTPValidationError:
+    """Chess Game Join
+    """
+    return result
+
+
+@client.post("/chess/games/{game_id}/color", response_map={200: schemas.ChessStoredBoard, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 404: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 432: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+
+async def chess_game_color(result: schemas.BaseExceptionResponse | schemas.ChessStoredBoard | schemas.HTTPValidationError, data: schemas.ChessColorQuery, game_id: int) -> schemas.BaseExceptionResponse | schemas.ChessStoredBoard | schemas.HTTPValidationError:
+    """Chess Game Color
+    """
+    return result
+
+
+@client.post("/chess/games/{game_id}/{action}", response_map={200: schemas.ChessStoredBoard, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 404: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 432: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+
+async def chess_game_action(result: schemas.BaseExceptionResponse | schemas.ChessStoredBoard | schemas.HTTPValidationError, game_id: int, action: str) -> schemas.BaseExceptionResponse | schemas.ChessStoredBoard | schemas.HTTPValidationError:
+    """Chess Game Action
+    """
+    return result
+
 
 
 @client.get("/", response_map={200: schemas.AnswerMain, 403: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 432: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
