@@ -2,6 +2,7 @@ import json
 import random
 import re
 from datetime import datetime, timedelta, timezone
+from functools import wraps
 from apscheduler.jobstores.base import JobLookupError
 
 from config import scheduler
@@ -22,13 +23,37 @@ from app.exception.question import (
     QuestionModerationReasonError,
     QuestionModerationRequestError,
     QuestionPrivateChatError,
-    QuestionRandomFilterInputError,
 )
 from app.validate.core import QueryQuestionCreate, QueryQuestionUpdate, QuestionCreate, QuestionUpdate, QuestionAnswerUpdate
-from app.validate.question import QuestionRandomFilters
 
 ANSWER_QUESTION_TIME_LIMIT_MIN = 1
 PENDING_QUESTIONS_PAGE_SIZE = 10
+
+def moderation_lock(source):
+    def decorate(function):
+        @wraps(function)
+        async def wrapped(self, *args, **kwargs):
+            if source == 'callback':
+                message_id = self.message.message_id
+            elif source == 'author':
+                message_id = args[1] if len(args) > 1 else kwargs['message_id']
+            else:
+                message_id = await self.fsm.get_value(source)
+            if not message_id:
+                raise QuestionModerationRequestError()
+            lock = self.store.question.client.lock(
+                f'question_moderation_lock:{self.settings.question_moderation_chat_id}:{message_id}',
+                timeout=300, blocking_timeout=5,
+            )
+            if not await lock.acquire():
+                raise QuestionModerationRequestError()
+            try:
+                return await function(self, *args, **kwargs)
+            finally:
+                await lock.release()
+        return wrapped
+    return decorate
+
 
 class QuestionService(BaseService):
     logic_class: type[QuestionLogic] = QuestionLogic
@@ -123,9 +148,127 @@ class QuestionService(BaseService):
                     page_count=page_count,
                     author=author,
                 ),
-                reply_markup=self.IKB.new.pending_questions_refresh(operation, page, page_count, author),
+                reply_markup=self.IKB.new.pending_questions_refresh(operation, page, page_count, author, payloads[start:start + PENDING_QUESTIONS_PAGE_SIZE]),
             )
         ])
+
+    async def load_pending(self, author_id: int, message_id: int):
+        raw = await self.store.question.get_moderation(
+            self.settings.question_moderation_chat_id, author_id, message_id,
+            (self.question_create_namespace, self.question_update_namespace),
+        )
+        try:
+            payload = json.loads(raw)
+            if (int(payload['author_tg_id']) != author_id
+                or int(payload['moderation_message_id']) != message_id
+                or payload.get('status', 'pending') != 'pending'):
+                raise ValueError()
+            QueryQuestionCreate.model_validate(payload['request'])
+        except (TypeError, ValueError, KeyError):
+            raise QuestionModerationRequestError()
+        return payload
+
+    async def save_pending_change(self, payload: dict):
+        namespace = self.question_update_namespace if payload.get('operation') == 'update' else self.question_create_namespace
+        await self.store.question.save_moderation(namespace, self.settings.question_moderation_chat_id, payload, self.settings.data_ttl)
+        try:
+            await self.bot.edit_message_text(
+                text=self.text.moderation_payload(payload),
+                chat_id=self.settings.question_moderation_chat_id,
+                message_id=int(payload['moderation_message_id']),
+                reply_markup=(self.IKB.new.moderation_request(int(payload['author_tg_id']), operation=payload.get('operation', 'create'))
+                              if payload.get('status', 'pending') == 'pending' else None),
+            )
+        except TelegramBadRequest as error:
+            if 'message is not modified' not in error.message.lower():
+                raise
+
+    @moderation_lock('author')
+    async def pending_own_action(self, action: str, message_id: int, page: int = 0, field: str = ''):
+        await self.require_private_chat()
+        payload = await self.load_pending(self.tg_id, message_id)
+        if action == 'withdraw':
+            payload['status'] = 'withdrawn'
+            await self.save_pending_change(payload)
+            await self.fsm.set_state()
+            return await self.pending_questions('mine', page)
+        if action == 'field':
+            if field not in ('body', 'description', 'tags', 'correct_answers', 'incorrect_answers'):
+                raise QuestionModerationRequestError()
+            await self.fsm.update_data(pending_message_id=message_id, pending_page=page, pending_field=field)
+            await self.fsm.set_state(QuestionState.pending_edit)
+            return await self.answer_question_step([AnswerBody(
+                text=self.text.create_prompt(field, payload['request']['question'].get(field)),
+                reply_markup=self.IKB.new.pending_own(message_id, page, prompt=True),
+            )])
+        if action not in ('open', 'confirm'):
+            raise QuestionModerationRequestError()
+        await self.fsm.set_state()
+        text = self.text.moderation_payload(payload)
+        if action == 'confirm':
+            text += self.text.html.separator(n=2) + 'Отозвать эту заявку?'
+        return await self.answer_question_step([AnswerBody(
+            text=text, reply_markup=self.IKB.new.pending_own(message_id, page, confirm=action == 'confirm'),
+        )])
+
+    @moderation_lock('pending_message_id')
+    async def pending_own_input(self):
+        await self.require_private_chat()
+        message_id = await self.fsm.get_value('pending_message_id')
+        page = await self.fsm.get_value('pending_page', 0)
+        field = await self.fsm.get_value('pending_field')
+        payload = await self.load_pending(self.tg_id, message_id)
+        value = (self.message.text or '').strip()
+        if field == 'body':
+            if not value:
+                raise QuestionBodyError()
+            updated = value
+        elif field == 'description':
+            updated = None if value == '-' else value
+        elif field == 'tags':
+            updated = [] if value in ('', '-') else [line.strip() for line in value.splitlines() if line.strip()]
+        elif field in ('correct_answers', 'incorrect_answers'):
+            updated = [line.strip() for line in value.splitlines() if line.strip()]
+            if field == 'correct_answers' and not updated:
+                raise AnswerCorrectError()
+            if field == 'incorrect_answers' and len(updated) < 3:
+                raise AnswerInCorrectError()
+            if payload.get('operation') == 'update':
+                ids = payload.setdefault('answer_ids', {})
+                ids[field] = ids.get(field, [])[:len(updated)]
+        else:
+            raise QuestionModerationRequestError()
+        request = QueryQuestionCreate.model_validate(payload['request'])
+        question = request.question.model_copy(update={field: updated})
+        payload['request'] = request.model_copy(update={'question': question}).model_dump(mode='json', exclude_unset=True)
+        await self.save_pending_change(payload)
+        await self.fsm.set_state()
+        return await self.answer_question_step([AnswerBody(
+            text=self.text.moderation_payload(payload), reply_markup=self.IKB.new.pending_own(message_id, page),
+        )])
+
+    async def pending_random(self, operation: str = '', author: int = 0, page: int = 0):
+        await self.require_moderator()
+        if operation not in ('', 'create', 'update'):
+            raise QuestionModerationRequestError()
+        namespaces = {
+            '': (self.question_create_namespace, self.question_update_namespace),
+            'create': (self.question_create_namespace,),
+            'update': (self.question_update_namespace,),
+        }
+        payloads = await self.store.question.pending_moderation(
+            self.settings.question_moderation_chat_id, namespaces[operation], author_tg_id=author or None,
+        )
+        if not payloads:
+            return await self.answer([AnswerBody(
+                text=self.text.pending_random_empty(),
+                reply_markup=self.IKB.new.pending_random(operation, author, page),
+            )])
+        payload = random.choice(payloads)
+        return await self.answer([AnswerBody(
+            text=self.text.pending_random(payload, self.settings.question_moderation_chat_id),
+            reply_markup=self.IKB.new.pending_random(operation, author, page),
+        )])
 
     async def pending_authors(self, operation: str, page: int = 0):
         await self.require_moderator()
@@ -236,11 +379,11 @@ class QuestionService(BaseService):
         question_id: int,
         message_id: int,
     ):
-        await self.logic.answer_incorrect(question_id)
+        answer = await self.logic.answer_incorrect(question_id)
         try:
             return await self.text_broadcast([
                 Answer(
-                    text=self.text.quiz_timeout(),
+                    text=self.text.quiz_timeout(answer),
                     reply_markup=self.IKB.new.quiz_result(),
                     edit_message=True,
                     chat_tg_id=chat_id,
@@ -255,12 +398,11 @@ class QuestionService(BaseService):
 
     async def leave_quiz(self):
         question_id = await self.fsm.get_value('quiz_question_id')
-        if question_id:
-            await self.logic.answer_incorrect(question_id)
+        answer = await self.logic.answer_incorrect(question_id) if question_id else None
         await self.clear_quiz()
         return await self.answer([
             AnswerBody(
-                text=self.text.leave_quiz(),
+                text=self.text.leave_quiz(answer),
                 reply_markup=self.IKB.quiz_result(),
             )
         ])
@@ -275,71 +417,18 @@ class QuestionService(BaseService):
             )
         ])
 
-    async def get_random_filters(self) -> QuestionRandomFilters:
-        return QuestionRandomFilters.model_validate(await self.fsm.get_value('random_filters', {}))
-
-    async def show_random_filters(self):
+    async def random_question(self):
         await self.require_private_chat()
-        await self.fsm.set_state()
-        filters = await self.get_random_filters()
-        try:
-            return await self.answer([AnswerBody(
-                text=self.text.random_filters(filters),
-                reply_markup=self.IKB.random_filters(),
-            )])
-        except TelegramBadRequest as error:
-            if 'message is not modified' not in error.message:
-                raise
-
-    async def random_filter_action(self, action: str):
-        await self.require_private_chat()
-        if action == 'next':
-            return await self.random_question()
-        if action == 'reset':
-            await self.fsm.remove_value('random_filters')
-            return await self.show_random_filters()
-        if action in self.text.random_filter_prompts:
-            await self.fsm.update_data(random_filter_field=action)
-            await self.fsm.set_state(QuestionState.random_filter)
-            return await self.answer([AnswerBody(
-                text=self.text.random_filter_prompts[action],
-                reply_markup=self.IKB.random_filter_prompt(),
-            )])
-        return await self.show_random_filters()
-
-    async def random_filter_input(self):
-        await self.require_private_chat()
-        field = await self.fsm.get_value('random_filter_field')
-        if field not in self.text.random_filter_prompts:
-            return await self.show_random_filters()
-        value = self.message.text.strip()
-        filters = await self.get_random_filters()
-        try:
-            if field in ('include', 'exclude'):
-                if len(value) > 500:
-                    raise QuestionRandomFilterInputError(field)
-                fragments = [line.strip() for line in value.splitlines() if line.strip()]
-                setattr(filters, field, None if value == '-' else fragments or None)
-        except QuestionRandomFilterInputError as error:
-            return await self.answer([AnswerBody(
-                text=error.to_msg,
-                reply_markup=self.IKB.random_filter_prompt(),
-            )])
-        await self.fsm.update_data(random_filters=filters.model_dump())
-        return await self.show_random_filters()
-
-    async def random_question(self, difficulty: int | None = None):
-        await self.require_private_chat()
-        filters = await self.get_random_filters()
         await self.clear_quiz()
         await self.fsm.set_state()
-        data = await self.logic.random_question(filters)
+        player_rating = (await self.logic.user_statistics()).rating
+        data = await self.logic.random_question()
         question = data.question
         answers = list(question.answers)
         random.shuffle(answers)
         result = await self.answer([
             AnswerBody(
-                text=self.text.quiz(question, answers, ANSWER_QUESTION_TIME_LIMIT_MIN),
+                text=self.text.quiz(question, answers, ANSWER_QUESTION_TIME_LIMIT_MIN, player_rating=player_rating),
                 data=data,
                 reply_markup=self.IKB.quiz(question.question_id, answers),
                 edit_message=False
@@ -360,7 +449,8 @@ class QuestionService(BaseService):
             id=job_id,
             replace_existing=True,
         )
-        await self.delete_callback_message()
+        if self.callback:
+            await self.delete_callback_message()
         return result
 
     async def submit_quiz_answer(self, question_id: int, answer_id: int):
@@ -369,7 +459,7 @@ class QuestionService(BaseService):
         answer = await self.logic.answer(question_id, answer_id)
         return await self.answer([
             AnswerBody(
-                text=self.text.quiz_result(answer.is_correct, answer.activity_points),
+                text=self.text.quiz_result(answer),
                 reply_markup=self.IKB.quiz_result(),
             )
         ])
@@ -534,7 +624,7 @@ class QuestionService(BaseService):
         data = await self.logic.user_statistics()
         return await self.answer([
             AnswerBody(
-                text=self.text.user_statistics(data.statistics),
+                text=self.text.user_statistics(data),
                 reply_markup=self.IKB.back_to_menu(),
             )
         ])
@@ -866,6 +956,7 @@ class QuestionService(BaseService):
         )
         return message
 
+    @moderation_lock('callback')
     async def moderate(
         self,
         action: str,
@@ -967,6 +1058,7 @@ class QuestionService(BaseService):
             return created
         raise QuestionModerationRequestError()
 
+    @moderation_lock('moderation_message_id')
     async def moderation_edit_input(self):
         value = self.message.text
         await self.require_moderator()
@@ -984,6 +1076,7 @@ class QuestionService(BaseService):
         ):
             raise QuestionModerationRequestError()
 
+        payload = await self.load_pending(int(payload['author_tg_id']), int(message_id))
         request = QueryQuestionCreate.model_validate(payload['request'])
         if field == 'body':
             if not value.strip():
@@ -1023,6 +1116,7 @@ class QuestionService(BaseService):
         )
         await self.clear_moderation_state()
 
+    @moderation_lock('moderation_message_id')
     async def moderation_rejection_reason(self):
         reason = self.message.text
         await self.require_moderator()
@@ -1040,6 +1134,7 @@ class QuestionService(BaseService):
         if not reason.strip():
             raise QuestionModerationReasonError()
 
+        payload = await self.load_pending(int(payload['author_tg_id']), int(message_id))
         payload['status'] = 'rejected'
         payload['reason'] = reason.strip()
         namespace = self.question_update_namespace if payload.get('operation') == 'update' else self.question_create_namespace

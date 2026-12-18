@@ -1,9 +1,10 @@
 from aiogram.types import CopyTextButton, InlineKeyboardButton, InlineKeyboardMarkup, DisabledButton
 
 from app.tg.buttons.base import BotIKB, MenuCall, CancelCall
-from app.tg.callback.stats import StatsBackCall, StatsPageCall, StatsPathsCall
+from app.tg.callback.stats import StatsBackCall, StatsLeaderboardCall, StatsPageCall, StatsPathsCall
 from app.tg.callback.beyonder import BeyonderListPageCall
 from app.tg.callback.back_values import StatsBackValues
+from app.tg.text.stats import LEADERBOARD_TITLES
 from app.validate.core import AnswerPathInfo
 
 class StatsIKB(BotIKB):    
@@ -12,8 +13,19 @@ class StatsIKB(BotIKB):
 
     def all(self):
         self.builder.button(text='🔍 Статистика путей', callback_data=StatsPathsCall(tg_id=self.tg_id))
+        self.builder.button(text='🏆 Рейтинги', callback_data=StatsLeaderboardCall(tg_id=self.tg_id))
         self.builder.button(text='↩️ В главное меню', callback_data=MenuCall(where='main', tg_id=self.tg_id))
         return self.builder.adjust(1).as_markup()
+
+    def leaderboards(self):
+        for kind, title in LEADERBOARD_TITLES.items():
+            self.builder.button(text=title, callback_data=StatsLeaderboardCall(kind=kind, tg_id=self.tg_id))
+        self.builder.button(text='↩️ К статистике', callback_data=StatsBackCall(where=StatsBackValues.all, tg_id=self.tg_id))
+        return self.builder.adjust(1).as_markup()
+
+    def leaderboard(self):
+        self.builder.button(text='↩️ К рейтингам', callback_data=StatsLeaderboardCall(tg_id=self.tg_id))
+        return self.builder.as_markup()
         
     def paths(self, paths: list[AnswerPathInfo], max_page: int, page: int, value: str, where: str | None = None):
         for path in sorted(paths, key=lambda x: x.path_id):

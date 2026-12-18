@@ -7,9 +7,9 @@ from app.validate.shop import has_free_price
 
 class ShopText(BaseText):
     @staticmethod
-    def item(item: ItemInfo | dict) -> str:
+    def item(item: ItemInfo | dict, multiplier: int = 1) -> str:
         item = ItemInfo.model_validate(item)
-        return f'{escape(item.emodzi or "📦")} {escape(item.name)} × {item.quantity or 1}'
+        return f'{escape(item.emodzi or "📦")} {escape(item.name)} × {(item.quantity or 1) * multiplier}'
 
     @staticmethod
     def catalog(count: int, page: int, pages: int) -> str:
@@ -41,3 +41,18 @@ class ShopText(BaseText):
         if not result.paid:
             return f'🎁 Получено бесплатно: {cls.item(result.item)}'
         return f'✅ Куплено: {cls.item(result.item)}\nОплачено: {", ".join(cls.item(item) for item in result.paid)}'
+
+    @classmethod
+    def purchase_quantity(cls, offer: ShopOffer, price: str, maximum: int, *, is_reply: bool) -> str:
+        items = offer.prices[price]
+        cost = ', '.join(cls.item(item) for item in items) if items else 'бесплатно'
+        text = f'🛒 <b>{escape(offer.item.name)}</b>\n\nЦена за 1 шт.: {cost}\n\nВведите количество от 1 до {maximum}'
+        if is_reply:
+            text += '\nОтветьте на это сообщение'
+        return text
+
+    @classmethod
+    def purchase_confirmation(cls, offer: ShopOffer, price: str, quantity: int) -> str:
+        items = offer.prices[price]
+        cost = ', '.join(cls.item(item, quantity) for item in items) if items else 'бесплатно'
+        return f'🛒 <b>Подтверждение покупки</b>\n\n{cls.item(offer.item, quantity)}\nК оплате: {cost}\n\nПодтвердите покупку'

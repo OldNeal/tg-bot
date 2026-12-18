@@ -1,54 +1,50 @@
 from app.validate.core import (
-    AnswerQuestion,
+    AnswerQuestionAnswer,
     AnswerQuestionLimit,
     AnswerQuestionStatistics,
+    AnswerUserQuestionStatistics,
     Question,
     QuestionAnswer,
-    UserQuestionStatistics,
+    RatingInfo,
 )
 from app.tg.text.base import BaseText
 from app.tg.text.emodzi import Emodzi
-from app.validate.question import QuestionRandomFilters
 
 
 class QuestionText(BaseText):
-    random_filter_prompts = {
-        'include': 'Введите фрагменты тегов, каждый с новой строки. Все они должны встречаться в тегах вопроса. Для очистки отправьте «-».',
-        'exclude': 'Введите фрагменты тегов, каждый с новой строки. Вопрос будет исключён, если хотя бы один встретится в его тегах. Для очистки отправьте «-».',
-    }
-
     @classmethod
     def pending_questions_menu(cls):
-        return cls.html('❔ Необработанные вопросы').bold() + '\n\nВыберите список заявок: создания или изменения.'
+        return cls.html('❔ Необработанные вопросы').bold() + '\n\nВыберите список заявок или откройте случайную заявку.'
 
     @classmethod
     def pending_questions(
         cls, payloads: list[dict], moderation_chat_id: int, operation: str,
         *, total: int, start: int, page: int, page_count: int, author: int = 0,
     ):
-        lines = []
-        for index, payload in enumerate(payloads, start=start + 1):
-            question = payload['request']['question']['body']
-            if len(question) > 180:
-                question = question[:179] + '…'
-            line = cls.html(f'{index}. {question}').escape()
-            if operation == 'mine':
-                label = 'Изменение' if payload.get('operation') == 'update' else 'Новый вопрос'
-                line += f' — {label}'
-            else:
-                line = line.message_href(int(payload['moderation_message_id']), chat_id=moderation_chat_id)
-            lines.append(line)
         title, empty = {
             'mine': ('⏳ Мои вопросы на модерации', 'У вас нет вопросов на модерации.'),
             'update': ('✏️ Изменения вопросов', 'Необработанных заявок нет.'),
-            'create': ('➕ Создания вопросов', 'Необработанных заявок нет.'),
+            'create': ('➕ Новые вопросы', 'Необработанных заявок нет.'),
         }[operation]
         heading = cls.html(f'{title} ({total} шт.)').bold()
         if author:
             heading += cls.html.separator() + cls.html(f'Автор: {author}').escape()
         if page_count > 1:
             heading += cls.html.separator() + f'Страница {page + 1} из {page_count}'
-        return heading + cls.html.separator(n=2).join(lines or [empty]).blockquote(expandable=True)
+        if not payloads:
+            heading += cls.html.separator(n=2) + empty
+        return heading
+
+    @classmethod
+    def pending_random(cls, payload: dict, moderation_chat_id: int):
+        link = cls.html('Открыть заявку для модерации').message_href(
+            int(payload['moderation_message_id']), chat_id=moderation_chat_id,
+        )
+        return cls.html('🎲 Случайная заявка').bold() + cls.html.separator(n=2) + cls.moderation_payload(payload) + cls.html.separator(n=2) + link
+
+    @classmethod
+    def pending_random_empty(cls):
+        return '❌ По выбранным условиям заявки не найдены'
 
     @classmethod
     def pending_authors(cls, total: int, page: int, page_count: int):
@@ -64,14 +60,6 @@ class QuestionText(BaseText):
         return '❔ Меню вопросов'
 
     @classmethod
-    def random_filters(cls, filters: QuestionRandomFilters):
-        return cls.html(
-            '🎲 Случайный вопрос\n\n'
-            f'Включить: {", ".join(filters.include or []) or "—"}\n'
-            f'Исключить: {", ".join(filters.exclude or []) or "—"}'
-        ).escape()
-
-    @classmethod
     def limits(cls, data: AnswerQuestionLimit):
         return '❔ Лимиты ответов на вопросы' + cls.html.separator().join([
             (
@@ -83,12 +71,12 @@ class QuestionText(BaseText):
         ]).blockquote()
 
     @classmethod
-    def leave_quiz(cls):
-        return '❌ Вы не отвкетили на вопрос'
+    def leave_quiz(cls, answer: AnswerQuestionAnswer | None):
+        return cls.quiz_outcome('❌ Вы не ответили на вопрос', answer)
     
     @classmethod
-    def quiz_timeout(cls):
-        return '❌ Время закончилось'
+    def quiz_timeout(cls, answer: AnswerQuestionAnswer):
+        return cls.quiz_outcome('❌ Время закончилось', answer)
     
     @classmethod
     def unknown_subcommand(cls, subcommand: str):
@@ -208,16 +196,37 @@ class QuestionText(BaseText):
 
     @classmethod
     def question_card(cls, question: Question, statistics: AnswerQuestionStatistics):
-        return f'{cls.question(question, include_metadata=False)}{cls.html.separator(n=2)}{cls.statistics(statistics, question)}'
+        return cls.html.separator(n=2).join([
+            cls.question(question, include_metadata=False),
+            cls.rating_line('📈 Рейтинг вопроса', question.rating),
+            cls.statistics(statistics, question),
+        ])
 
     @classmethod
-    def quiz(cls, question: Question, answers: list[QuestionAnswer], limit_min: int = 1):
+    def rating_line(cls, label: str, rating: RatingInfo | None):
+        value = cls.html.float_format(rating.value).replace('.', ',') if rating is not None else 'нет данных'
+        return cls.html(f'{label} — {value}')
+
+    @classmethod
+    def quiz_ratings(cls, question_rating: RatingInfo | None, player_rating: RatingInfo | None):
+        return cls.html.separator().join([
+            cls.rating_line('📈 Ваш рейтинг', player_rating),
+            cls.rating_line('📈 Рейтинг вопроса', question_rating),
+        ])
+
+    @classmethod
+    def quiz(
+        cls, question: Question, answers: list[QuestionAnswer], limit_min: int = 1,
+        *, player_rating: RatingInfo | None = None,
+    ):
         answer_lines = [
             cls.html(f'{index}. ').bold() + cls.html(answer.body).escape()
             for index, answer in enumerate(answers, start=1)
         ]
         return (
             cls.question(question)
+            + cls.html.separator(n=2)
+            + cls.quiz_ratings(question.rating, player_rating)
             + cls.html.separator(n=2)
             + cls.html('🎯 Варианты ответа:').bold()
             + cls.html.separator()
@@ -227,12 +236,18 @@ class QuestionText(BaseText):
         )
 
     @classmethod
-    def quiz_result(
-        cls,
-        is_correct: bool,
-        activity_points: int = 0
-    ):
-        return f'✅ Правильно, держите {activity_points} {Emodzi.activity_point_emodzi()}' if is_correct else '❌ Неправильно'
+    def quiz_result(cls, answer: AnswerQuestionAnswer):
+        text = (
+            f'✅ Правильно, держите {answer.activity_points} {Emodzi.activity_point_emodzi()}'
+            if answer.is_correct else '❌ Неправильно'
+        )
+        return cls.quiz_outcome(text, answer)
+
+    @classmethod
+    def quiz_outcome(cls, text: str, answer: AnswerQuestionAnswer | None):
+        if answer is None:
+            return text
+        return cls.html(text) + cls.html.separator(n=2) + cls.quiz_ratings(answer.question.rating, answer.player_rating)
 
     @classmethod
     def create_confirmation(cls, data: dict):
@@ -287,6 +302,8 @@ class QuestionText(BaseText):
         status = data.get('status', 'pending')
         if status == 'approved':
             text += cls.html.separator(n=2) + ('✅ Изменения опубликованы' if data.get('operation') == 'update' else '✅ Вопрос создан')
+        elif status == 'withdrawn':
+            text += cls.html.separator(n=2) + '🗑 Заявка отозвана автором'
         elif status == 'rejected':
             text += (
                 cls.html.separator(n=2)
@@ -341,8 +358,10 @@ class QuestionText(BaseText):
         return cls.html(f'❌ Ваш вопрос "{cls.html(question).escape()}" отклонён. Причина: {cls.html(reason).escape()}')
 
     @classmethod
-    def user_statistics(cls, statistics: UserQuestionStatistics):
+    def user_statistics(cls, data: AnswerUserQuestionStatistics):
+        statistics = data.statistics
         return cls.html('📊 Статистика ваших ответов').bold() + cls.html.separator().join([
+            cls.rating_line('📈 Ваш рейтинг', data.rating),
             cls.html(f'🧮 Всего ответов: {statistics.total}'),
             cls.html(f'✅ Правильные: {statistics.correct}'),
             cls.html(f'❌ Неправильные: {statistics.incorrect}'),

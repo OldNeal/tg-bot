@@ -2,16 +2,16 @@ from app.logic.base import BaseLogic
 from app.logic.utils import class_decor
 
 
+SHOP_PAGE_SIZE = 8
+
+
 @class_decor
 class ShopLogic(BaseLogic):
     async def offers_page(self, page: int):
-        result = await self.client.shop_pages(page=page, per_page=8)
-        if isinstance(result, self.schemas.HTTPValidationError):
-            raise CoreError('Core отклонил запрос на просмотр магазина')
-        return result
+        return await self.client.shop_pages(page=page, per_page=SHOP_PAGE_SIZE)
 
     async def offers(self):
         return await self.client.shop_list()
 
-    async def buy(self, code: str, price: str):
-        return await self.client.shop_buy(self.schemas.ShopBuy(price=price, quantity=1), code=code)
+    async def buy(self, code: str, price: str, quantity: int = 1):
+        return await self.client.shop_buy(self.schemas.ShopBuy(price=price, quantity=quantity), code=code)

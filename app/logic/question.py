@@ -2,7 +2,6 @@ from app.exception.question import QuestionRandomExhaustedError
 from app.logic.base import BaseLogic
 from app.logic.utils import class_decor
 from app.validate.core import BaseExceptionResponse
-from app.validate.question import QuestionRandomFilters
 
 
 @class_decor
@@ -30,10 +29,8 @@ class QuestionLogic(BaseLogic):
     async def limits(self):
         return await self.client.question_limit()
 
-    async def random_question(self, filters: QuestionRandomFilters):
-        result = await self.client.question_random(
-            **filters.model_dump(exclude_none=True, exclude_defaults=True),
-        )
+    async def random_question(self):
+        result = await self.client.question_random()
         if (
             isinstance(result, BaseExceptionResponse)
             and result.status_code == QuestionRandomExhaustedError.status_code

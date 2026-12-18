@@ -240,6 +240,7 @@ class BaseService:
                 reply_message_id=body.reply_message_id,
                 is_ephemeral=body.is_ephemeral,
                 delete_after=body.delete_after,
+                auto_delete=body.auto_delete,
                 is_replace_callback_query_message=body.is_replace_callback_query_message,
                 is_send_to_private=body.is_send_to_private
                 ) for body in answer_body_list

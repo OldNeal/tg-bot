@@ -141,7 +141,7 @@ class BotLogCallbackQueryMiddleware(BaseMiddleware):
         is_logging = get_flag(data, 'is_logging', default=True)
         callback = event
         request_id = uuid.uuid4().hex
-        with botlog.logger.contextualize(tg_id=callback.from_user.id, chat_id=callback.message.chat.id, callback_id=event.id, request_id=request_id):
+        with botlog.logger.contextualize(tg_id=callback.from_user.id, chat_id=callback.message.chat.id if callback.message else None, callback_id=event.id, request_id=request_id):
             if is_logging:
                 callback_data = data.get('callback_data')
                 full_name = callback_data.full_name if isinstance(callback_data, BaseCall) else None
@@ -223,24 +223,25 @@ class ExceptionCallbackQueryMiddleware(BaseMiddleware):
         callback_data: BaseCall = data.get('callback_data')
         check_is_user = True
         answer_text = ''
+        chat_id = event.message.chat.id if event.message else None
         try:
             if check_is_user and callback_data.is_check:
                 if event.from_user.id != callback_data.tg_id:
-                    raise ALienCallbackError('This user enter is alien event keyboard', tg_id=event.from_user.id, chat_id=event.message.chat.id)
+                    raise ALienCallbackError('This user enter is alien event keyboard', tg_id=event.from_user.id, chat_id=chat_id)
             result = await handler(event, data)
             return result, event
         except BotError as bote:
-            botlog.logger.trace(f'AioPartPath: {bote}', tg_id=event.from_user.id, chat_id=event.message.chat.id)
+            botlog.logger.trace(f'AioPartPath: {bote}', tg_id=event.from_user.id, chat_id=chat_id)
             if is_send_exception:
-                await event.answer(f'{TextHTML(bote.to_msg).escape()[:4000]}', show_alert=True)
+                await event.answer(f'{TextHTML(bote.to_msg).escape()[:200]}', show_alert=True)
         except (TelegramBadRequest, TelegramForbiddenError) as e:
-            botlog.logger.warning(f'AioPartPath: {e}', tg_id=event.from_user.id, chat_id=event.message.chat.id)
+            botlog.logger.warning(f'AioPartPath: {e}', tg_id=event.from_user.id, chat_id=chat_id)
         except Exception as e:
             str_e = str(e)
-            botlog.logger.error(f'AioPartPath: {e}', tg_id=event.from_user.id, chat_id=event.message.chat.id)
+            botlog.logger.error(f'AioPartPath: {e}', tg_id=event.from_user.id, chat_id=chat_id)
             if is_send_exception:
                 if event.from_user.id == settings.owner:
-                    answer_text = f'{PythonError.msg}: {str_e[:4000]}'
+                    answer_text = f'{PythonError.msg}: {str_e[:200]}'
                 else:
                     answer_text = f'{PythonError.msg}'
                 await event.answer(answer_text, show_alert=True)

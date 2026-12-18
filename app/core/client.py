@@ -339,18 +339,19 @@ async def achievement_catalog(result: schemas.BaseExceptionResponse | schemas.HT
 
 
 
-@client.get("/achievements/collection/pages", response_map={200: schemas.AchievementSeriesPage, 403: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 432: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
-
-async def achievement_collection_pages(result: schemas.AchievementSeriesPage | schemas.BaseExceptionResponse | schemas.HTTPValidationError, page: typing.Optional[int] = None, per_page: typing.Optional[int] = None, show_all: typing.Optional[bool] = None, sort_progress: typing.Optional[bool] = None) -> schemas.AchievementSeriesPage | schemas.BaseExceptionResponse | schemas.HTTPValidationError:
-    """Achievement Collection Pages
-    """
-    return result
-
-
 @client.get("/achievements/collection", response_map={200: schemas.ResponseAchievementCollectionAchievementsCollectionGet, 403: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 432: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
 
 async def achievement_collection(result: schemas.BaseExceptionResponse | schemas.HTTPValidationError | schemas.ResponseAchievementCollectionAchievementsCollectionGet) -> schemas.BaseExceptionResponse | schemas.HTTPValidationError | schemas.ResponseAchievementCollectionAchievementsCollectionGet:
     """Achievement Collection
+    """
+    return result
+
+
+
+@client.get("/achievements/collection/pages", response_map={200: schemas.AchievementSeriesPage, 403: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 432: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+
+async def achievement_collection_pages(result: schemas.AchievementSeriesPage | schemas.BaseExceptionResponse | schemas.HTTPValidationError, page: typing.Optional[int] = None, per_page: typing.Optional[int] = None, show_all: typing.Optional[bool] = None, sort_progress: typing.Optional[bool] = None) -> schemas.AchievementSeriesPage | schemas.BaseExceptionResponse | schemas.HTTPValidationError:
+    """Achievement Collection Pages
     """
     return result
 
@@ -1047,6 +1048,7 @@ async def question_limit(result: schemas.AnswerQuestionLimit | schemas.BaseExcep
     return result
 
 
+
 @client.post("/item/give", response_map={200: schemas.AnswerItemChange, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 432: schemas.BaseExceptionResponse, 437: schemas.BaseExceptionResponse, 438: schemas.BaseExceptionResponse, 481: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
 
 async def item_give(result: schemas.AnswerItemChange | schemas.BaseExceptionResponse | schemas.HTTPValidationError, data: schemas.QueryItemChange) -> schemas.AnswerItemChange | schemas.BaseExceptionResponse | schemas.HTTPValidationError:
@@ -1129,6 +1131,7 @@ async def shop_pages(result: schemas.BaseExceptionResponse | schemas.HTTPValidat
     """Shop Pages
     """
     return result
+
 
 
 @client.get("/shop/{code}", response_map={200: schemas.ShopOffer, 403: schemas.BaseExceptionResponse, 404: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 432: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse, 503: schemas.BaseExceptionResponse})
@@ -1517,6 +1520,15 @@ async def stats_all(result: schemas.AnswerAllStats | schemas.BaseExceptionRespon
 
 
 
+@client.get("/stats/leaderboards/{kind}", response_map={200: schemas.AnswerLeaderboard, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 432: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+
+async def stats_leaderboard(result: schemas.AnswerLeaderboard | schemas.BaseExceptionResponse, kind: str) -> schemas.AnswerLeaderboard | schemas.BaseExceptionResponse:
+    """Stats Leaderboard
+    """
+    return result
+
+
+
 @client.get("/logs/file/get/{category}/{file_name}", response_map={200: schemas.LogsFileGet200Response, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 432: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
 
 async def logs_file_get(result: schemas.BaseExceptionResponse | schemas.HTTPValidationError | schemas.LogsFileGet200Response, category: str, file_name: str) -> schemas.BaseExceptionResponse | schemas.HTTPValidationError | schemas.LogsFileGet200Response:
@@ -1532,7 +1544,6 @@ async def logs_file_names(result: schemas.AnswerLogFileNames | schemas.BaseExcep
     """Logs File Names
     """
     return result
-
 
 
 @client.get("/", response_map={200: schemas.AnswerMain, 403: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 432: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})

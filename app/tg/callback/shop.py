@@ -13,3 +13,7 @@ class ShopOfferCall(BaseCall, prefix='shof', full_name='shop_offer'):
 class ShopBuyCall(BaseCall, prefix='shb', full_name='shop_buy'):
     token: str
     page: int
+
+
+class ShopConfirmCall(BaseCall, prefix='shc', full_name='shop_confirm'):
+    draft_id: str

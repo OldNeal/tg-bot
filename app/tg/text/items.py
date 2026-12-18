@@ -9,12 +9,19 @@ from app.validate.item_action import ItemActionArgument, ItemActionDraft, ItemAc
 
 class ItemText(BaseText):
     @classmethod
+    def action_quantity(cls, item: ItemInfo, maximum: int, *, is_reply: bool) -> str:
+        text = f'{cls._item_name(item)}\nВведите количество для использования, от 1 до {maximum}.'
+        if is_reply:
+            text += '\nОтветьте на это сообщение.'
+        return text
+
+    @classmethod
     def action_confirmation(cls, draft: ItemActionDraft, users: dict[int, AnswerUserBody]) -> str:
         action = draft.metadata
         title = TextHTML(action.button_text.strip()[:120].rstrip('?')).escape()
         emoji = TextHTML(action.button_emoji or '📦').escape()
         heading = f'{emoji} {title}?'
-        sections = [heading]
+        sections = [f'{heading}\nКоличество: {draft.quantity} шт.']
         if action.description:
             sections.append(TextHTML(action.description[:500]).escape())
 
@@ -86,9 +93,9 @@ class ItemText(BaseText):
         return '\n'.join(prompt)
 
     @classmethod
-    def action_done(cls, action: ItemActionMetadata, data: AnswerItemChange) -> str:
+    def action_done(cls, action: ItemActionMetadata, data: AnswerItemChange, quantity: int = 1) -> str:
         name = TextHTML(action.button_text.strip()).escape()
-        return f'✅ Выполнено действие «{name}» для предмета {cls._item_name(data.item)}.'
+        return f'✅ Выполнено действие «{name}» для предмета {cls._item_name(data.item)} × {quantity}.'
 
     @classmethod
     def _item_name(cls, item: ItemInfo):

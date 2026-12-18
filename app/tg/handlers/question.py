@@ -23,6 +23,8 @@ from app.tg.callback.question import (
     QuestionSelectCall,
     PendingQuestionsPageCall,
     PendingAuthorsCall,
+    PendingRandomCall,
+    PendingOwnCall,
     PendingQuestionsRefreshCall,
 )
 from app.tg.deep.base import QuestionDeep
@@ -65,7 +67,7 @@ async def question_command(
     if question_mode is None:
         await service.menu()
     elif question_mode == 'random':
-        await service.show_random_filters()
+        await service.random_question()
     elif question_mode == 'mine':
         await service.questions()
     elif question_mode == 'create':
@@ -118,6 +120,27 @@ async def pending_questions_refresh_call(
         await callback.answer()
 
 
+@question_router.callback_query(PendingOwnCall.filter())
+async def pending_own_call(callback: CallbackQuery, callback_data: PendingOwnCall, service: QuestionService):
+    await service.pending_own_action(callback_data.action, callback_data.message_id, callback_data.page, callback_data.field)
+    await callback.answer()
+
+
+@question_router.message(QuestionState.pending_edit, F.text, ~F.text.startswith('/'))
+async def pending_own_input(message: Message, service: QuestionService):
+    await service.pending_own_input()
+
+
+@question_router.callback_query(PendingRandomCall.filter())
+async def pending_random_call(callback: CallbackQuery, callback_data: PendingRandomCall, service: QuestionService):
+    try:
+        await service.pending_random(callback_data.operation, callback_data.author, callback_data.page)
+    except TelegramBadRequest as error:
+        if 'message is not modified' not in error.message:
+            raise
+    await callback.answer()
+
+
 @question_router.callback_query(PendingAuthorsCall.filter())
 async def pending_authors_call(callback: CallbackQuery, callback_data: PendingAuthorsCall, service: QuestionService):
     try:
@@ -137,7 +160,7 @@ async def mine_call(callback: CallbackQuery, callback_data: QuestionMineCall, se
 
 @question_router.callback_query(QuestionRandomCall.filter())
 async def random_call(callback: CallbackQuery, callback_data: QuestionRandomCall, service: QuestionService):
-    await service.show_random_filters()
+    await service.random_question()
 
 
 @question_router.callback_query(QuestionRandomFilterCall.filter())
@@ -146,12 +169,10 @@ async def random_filter_call(
     callback_data: QuestionRandomFilterCall,
     service: QuestionService,
 ):
-    await service.random_filter_action(callback_data.action)
-
-
-@question_router.message(QuestionState.random_filter, F.text, ~F.text.startswith('/'))
-async def random_filter_input(message: Message, service: QuestionService):
-    await service.random_filter_input()
+    if callback_data.action == 'next':
+        await service.random_question()
+    else:
+        await service.menu()
 
 @question_router.callback_query(QuestionRandomDifficultyCall.filter())
 async def random_difficulty_call(
@@ -159,7 +180,7 @@ async def random_difficulty_call(
     callback_data: QuestionRandomDifficultyCall,
     service: QuestionService,
 ):
-    await service.random_question(difficulty=callback_data.difficulty)
+    await service.random_question()
 
 @question_router.callback_query(QuestionStartCreateCall.filter())
 async def start_create_call(callback: CallbackQuery, callback_data: QuestionStartCreateCall, service: QuestionService):

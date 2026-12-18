@@ -2,6 +2,14 @@ from html import escape
 
 
 class MessageText:
+    @staticmethod
+    def achievement(payload: dict[str, str]) -> str:
+        emodzi = escape(payload['emodzi'])
+        name = escape(payload['name'])
+        rewards = escape(payload['rewards'])
+        text = f'🏆 Получено достижение: {emodzi} {name}'
+        return f'{text}\n\nНаграды:\n{rewards}' if rewards else text
+
     @classmethod
     def limit_exhausted(cls, payload: dict[str, str]) -> str:
         label = {

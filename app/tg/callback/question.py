@@ -88,3 +88,16 @@ class PendingAuthorsCall(BaseCall, prefix='pqa', full_name='pending_authors'):
     author: int = 0
     page: int = 0
     mode: str = 'list'
+
+
+class PendingRandomCall(BaseCall, prefix='pqrand', full_name='pending_random'):
+    operation: str = ''
+    author: int = 0
+    page: int = 0
+
+
+class PendingOwnCall(BaseCall, prefix='pqo', full_name='pending_own'):
+    action: str
+    message_id: int
+    page: int = 0
+    field: str = ''

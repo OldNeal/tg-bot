@@ -8,7 +8,7 @@ from app.core import schemas
 
 
 class ChatContextClient:
-    def __init__(self, client, chat: Chat, *, headers: dict[str, str]):
+    def __init__(self, client, chat: Chat | None, *, headers: dict[str, str]):
         self._client = client
         self._chat = chat
         self._chat_data: schemas.AnswerChatBody | None = None
@@ -37,7 +37,7 @@ class ChatContextClient:
 
         @wraps(method)
         async def request(*args, headers=None, **kwargs):
-            contextual = self._chat.type != ChatType.PRIVATE
+            contextual = self._chat is not None and self._chat.type != ChatType.PRIVATE
             if contextual and not self._context_loaded and name != 'chat_telegram':
                 await self._load_chat()
 

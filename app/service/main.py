@@ -4,6 +4,10 @@ from app.tg.callback.setting_list import UserListCall
 from aiogram.enums import ChatType
 from aiogram.filters import CommandObject
 import json5
+import asyncio
+from time import perf_counter
+
+from aiogram.exceptions import TelegramAPIError
 
 from app.exception.base import PermissionError
 from app.service.base import BaseService, AnswerBody
@@ -64,9 +68,23 @@ class MainService(SettingListMixin, BaseService):
         ])
 
     async def ping(self):
-        core_ping = await self.logic.test_core_connect()
+        async def telegram_ping():
+            start = perf_counter()
+            try:
+                await asyncio.wait_for(self.bot.get_me(), timeout=5)
+            except (TelegramAPIError, asyncio.TimeoutError, OSError):
+                return None
+            return int((perf_counter() - start) * 1000)
+
+        async def core_ping():
+            try:
+                return await asyncio.wait_for(self.logic.test_core_connect(), timeout=5)
+            except asyncio.TimeoutError:
+                return None
+
+        core_latency, tg_ping = await asyncio.gather(core_ping(), telegram_ping())
         return await self.answer([
-            AnswerBody(text=self.text.check_ping(core_ping), is_rich_text=await self.use_rich_message())
+            AnswerBody(text=self.text.check_ping(core_latency, tg_ping), is_rich_text=await self.use_rich_message())
         ])
 
     async def my_state(self):

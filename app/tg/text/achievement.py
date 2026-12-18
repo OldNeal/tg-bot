@@ -25,7 +25,8 @@ class AchievementText(BaseText):
         if currency and currency.custom_emodzi_id:
             currency_emoji = currency_emoji.emoji(cls.html(currency.custom_emodzi_id).escape())
         reward = f'🎁 Награда: {currency_emoji} {currency_name} × {points}'
-        resources = ([level.resource_reward] if level.resource_reward is not None else []) + level.additional_rewards
+        resources = [level.resource_reward] if level.resource_reward is not None else []
+        resources.extend(level.additional_rewards or ())
         for resource in resources:
             item = resource.item
             fallback = Emodzi.activity_point_emodzi() if resource.item_tag == 'activity_point' else '📦'

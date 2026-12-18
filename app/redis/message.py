@@ -8,6 +8,7 @@ class MessageHashs(BaseHashs):
     GET_ACTIVITY_POINT = 'message:telegram:notify:get-activity-point'
     LIMIT_EXHAUSTED = 'message:telegram:notify:limit-exhausted'
     ACCOUNT_LINK = 'message:telegram:notify:account-link'
+    ACHIEVEMENT = 'message:telegram:notify:achievement'
     ITEM = 'message:telegram:notify:item:{action}'
     ORGAN = 'message:telegram:notify:organ:{action}'
 

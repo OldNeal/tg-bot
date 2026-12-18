@@ -69,7 +69,7 @@ class AchievementRarity(str, enum.Enum):
 
 
 class AchievementSeriesPage(pydantic.BaseModel):
-    series: list[list[AchievementProgress]]
+    series: list[list["AchievementProgress"]]
     templates: list[str | None]
     page: int
     pages: int
@@ -300,6 +300,14 @@ class AnswerItems(pydantic.BaseModel):
     count: int = 0
 
 
+class AnswerLeaderboard(pydantic.BaseModel):
+    entries: list["LeaderboardEntry"]
+    personal: typing.Optional[typing.Union["LeaderboardEntry", None]] = None
+    gap: typing.Optional[float | None] = None
+    period_start: typing.Optional[str | None] = None
+    period_end: typing.Optional[str | None] = None
+
+
 class AnswerLogFileNames(pydantic.BaseModel):
     names: list[str]
 
@@ -519,6 +527,7 @@ class AnswerQuestionAnswer(pydantic.BaseModel):
     is_correct: bool
     question: "Question"
     activity_points: int = 0
+    player_rating: typing.Optional[typing.Union["RatingInfo", None]] = None
 
 
 class AnswerQuestionLimit(pydantic.BaseModel):
@@ -686,6 +695,7 @@ class AnswerUserQuestionStatistics(pydantic.BaseModel):
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
     chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     statistics: "UserQuestionStatistics"
+    rating: typing.Optional[typing.Union["RatingInfo", None]] = None
 
 
 class AnswerUserSetting(pydantic.BaseModel):
@@ -823,6 +833,15 @@ class ItemInfo(pydantic.BaseModel):
 
 class JsonValue(pydantic.BaseModel):
     pass
+
+class LeaderboardEntry(pydantic.BaseModel):
+    entity_id: int
+    name: str
+    rank: int
+    score: float
+    count: typing.Optional[int | None] = None
+    total: typing.Optional[int | None] = None
+
 
 class MemberInfo(pydantic.BaseModel):
     titul: str | None
@@ -981,6 +1000,7 @@ class QueryItemUse(pydantic.BaseModel):
     purpose_user_id: typing.Optional[int | None] = None
     item_id: int
     stack_id: int
+    quantity: int = 1
     arguments: typing.Optional[dict[str, typing.Any]] = None
 
 
@@ -1059,6 +1079,7 @@ class Question(pydantic.BaseModel):
     tags: typing.Optional[list[str]] = None
     question_id: int
     answers: list["QuestionAnswer"]
+    rating: typing.Optional[typing.Union["RatingInfo", None]] = None
 
 
 class QuestionAnswer(pydantic.BaseModel):
@@ -1094,6 +1115,7 @@ class QuestionSummary(pydantic.BaseModel):
     tags: typing.Optional[list[str]] = None
     question_id: int
     total_answers: int
+    rating: typing.Optional[typing.Union["RatingInfo", None]] = None
 
 
 class QuestionUpdate(pydantic.BaseModel):
@@ -1103,6 +1125,12 @@ class QuestionUpdate(pydantic.BaseModel):
     tags: typing.Optional[list[str] | None] = None
     is_hidden: typing.Optional[bool | None] = None
     answers: typing.Optional[list["QuestionAnswerUpdate"] | None] = None
+
+
+class RatingInfo(pydantic.BaseModel):
+    value: float
+    deviation: float
+    volatility: float
 
 
 class ReaderInfo(pydantic.BaseModel):
@@ -1288,7 +1316,7 @@ class ShopOffer(pydantic.BaseModel):
 
 
 class ShopOfferPage(pydantic.BaseModel):
-    offers: list[ShopOffer]
+    offers: list["ShopOffer"]
     count: int
     page: int
     pages: int
@@ -1340,6 +1368,7 @@ class UserSettingValidate(pydantic.BaseModel):
     get_notify: bool
     notify_activity_points: bool = True
     notify_limits: bool = True
+    notify_achievement: bool = True
     notify_item_give: bool = True
     notify_item_take: bool = True
     notify_item_transfer: bool = True
@@ -1638,6 +1667,11 @@ class ResponseAchievementCollectionAchievementsCollectionGet(ListResponse[Achiev
     pass
 
 class AchievementCollectionHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class AchievementCollectionPagesHeaders(pydantic.BaseModel):
     user_id: int = pydantic.Field(serialization_alias="user_id")
     chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
@@ -2121,6 +2155,11 @@ class ShopListHeaders(pydantic.BaseModel):
     chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
+class ShopPagesHeaders(pydantic.BaseModel):
+    user_id: int = pydantic.Field(serialization_alias="user_id")
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
 class ShopOfferHeaders(pydantic.BaseModel):
     user_id: int = pydantic.Field(serialization_alias="user_id")
     chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
@@ -2335,6 +2374,11 @@ class GetGroupHeaders(pydantic.BaseModel):
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 
 class StatsAllHeaders(pydantic.BaseModel):
+    chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
+    chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
+
+class StatsLeaderboardHeaders(pydantic.BaseModel):
+    user_id: int | None = pydantic.Field(serialization_alias="user_id")
     chat_settings: str | None = pydantic.Field(serialization_alias="chat_settings")
     chat_id: int | None = pydantic.Field(serialization_alias="chat_id")
 

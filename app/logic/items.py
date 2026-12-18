@@ -23,10 +23,11 @@ class ItemLogic(BaseLogic):
 
     async def use(
         self, item_id: int, stack_id: int, arguments: dict[str, JsonValue],
-        purpose_user_id: int | None, *, action: str | None = None,
+        purpose_user_id: int | None, *, action: str | None = None, quantity: int = 1,
     ):
         return await self.client.item_use(self.schemas.QueryItemUse(
-            item_id=item_id, stack_id=stack_id, purpose_user_id=purpose_user_id, arguments=arguments, action=action,
+            item_id=item_id, stack_id=stack_id, purpose_user_id=purpose_user_id,
+            arguments=arguments, action=action, quantity=quantity,
         ))
 
     async def transfer(

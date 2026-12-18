@@ -1,3 +1,4 @@
+from app.validate.stats import LeaderboardKind
 from app.tg.callback.base import BackCall, BaseCall, PageCall
 
 class StatsCall(BaseCall, prefix='stats', full_name='stats'):
@@ -12,3 +13,7 @@ class StatsPathsCall(StatsCall, prefix='sp', full_name='stats_paths'):
 class StatsPageCall(PageCall, prefix='sp2', full_name='stats_page'):
     page: int
     value: str
+
+
+class StatsLeaderboardCall(BaseCall, prefix='slb', full_name='stats_leaderboard'):
+    kind: LeaderboardKind | None = None

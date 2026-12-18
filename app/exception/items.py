@@ -21,6 +21,10 @@ class ItemTransferQuantityError(BotError):
     msg = 'Введите количество предмета целым числом больше нуля'
 
 
+class ItemQuantityRangeError(BotError):
+    msg = 'Введите целое количество от 1 до {maximum}.'
+
+
 class ItemTransferRecipientError(BotError):
     msg = 'Ответьте на сообщение получателя, перешлите его с открытым автором или выберите поиск по Telegram ID'
 

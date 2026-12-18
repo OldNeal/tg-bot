@@ -174,7 +174,7 @@ private_admin_cmds = {
 }
 
 admin_cmds = cmds | private_cmds | private_admin_cmds | {
-    'ping':'⌛ Проверить задержку Core',
+    'ping':'⌛ Проверить задержку Core и Telegram',
     'downseq':'⬇️ Понизить последовательность',
     'mystate':'🗂️ Ваши куки',
     'mystateclear':'🗑️ Очистить куки',

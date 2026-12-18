@@ -76,6 +76,7 @@ class ItemActionDraft(BaseModel):
     action: str
     stack_id: int
     metadata: ItemActionMetadata
+    quantity: int = Field(default=1, ge=1)
     values: dict[str, JsonValue] = Field(default_factory=dict)
     skipped: list[str] = Field(default_factory=list)
 

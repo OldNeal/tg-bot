@@ -20,8 +20,8 @@ class BaseDeep(CallbackData, prefix='base'):
                 if not message.text or not message.text.startswith("/start"):
                     return False
                 parts = message.text.split(maxsplit=1)
-                payload = decode_payload(parts[1])
                 try:
+                    payload = decode_payload(parts[1])
                     data = cls.unpack(payload)
                 except (ValueError, UnicodeDecodeError, IndexError) as e:
                     return False

@@ -8,11 +8,12 @@ from app.tg.callback.question import (
     QuestionModerationCall,
     PendingQuestionsPageCall,
     PendingAuthorsCall,
+    PendingRandomCall,
+    PendingOwnCall,
     PendingQuestionsRefreshCall,
     QuestionMenuCall,
     QuestionMineCall,
     QuestionRandomCall,
-    QuestionRandomFilterCall,
     QuestionStartCreateCall,
     QuestionStartJsonCreateCall,
     QuestionUserStatsCall,
@@ -27,13 +28,27 @@ from app.validate.core import Question, QuestionAnswer
 
 
 class QuestionIKB(BotIKB):
-    def pending_questions_refresh(self, operation: str = '', page: int = 0, page_count: int = 1, author: int = 0):
+    def pending_questions_refresh(self, operation: str = '', page: int = 0, page_count: int = 1, author: int = 0, payloads: list[dict] | None = None):
+        if operation in ('mine', 'create', 'update'):
+            for payload in payloads or []:
+                body = ' '.join(payload['request']['question']['body'].split()) or 'Вопрос без текста'
+                label = body[:40] + ('…' if len(body) > 40 else '')
+                message_id = int(payload['moderation_message_id'])
+                if operation == 'mine':
+                    self.builder.button(text=label, callback_data=PendingOwnCall(
+                        tg_id=self.tg_id, action='open', message_id=message_id, page=page))
+                else:
+                    chat_id = str(settings.question_moderation_chat_id)
+                    self.builder.button(text=label, url=f'https://t.me/c/{chat_id[4:]}/{message_id}')
         if operation != 'mine':
-            for value, label in (('create', '➕ Создания'), ('update', '✏️ Изменения')):
+            for value, label in (('create', '➕ Новые вопросы'), ('update', '✏️ Изменения вопросов')):
                 self.builder.button(
                     text=label,
                     callback_data=PendingQuestionsRefreshCall(tg_id=self.tg_id, operation=value),
                 )
+        if operation != 'mine':
+            self.builder.button(text='🎲 Случайная заявка', callback_data=PendingRandomCall(
+                tg_id=self.tg_id, operation=operation, author=author, page=page))
         if operation in ('create', 'update'):
             self.builder.button(text='👤 Авторы', callback_data=PendingAuthorsCall(tg_id=self.tg_id, operation=operation))
             if author:
@@ -43,7 +58,7 @@ class QuestionIKB(BotIKB):
                 text='🔄 Обновить список',
                 callback_data=(PendingAuthorsCall(tg_id=self.tg_id, operation=operation, author=author, page=page, mode='questions') if author else PendingQuestionsPageCall(tg_id=self.tg_id, operation=operation, page=page, refresh=True)),
             )
-        self.builder.adjust(2, 1)
+        self.builder.adjust(1)
         navigation = []
         for label, target in (('⬅️ Назад', page - 1), ('➡️ Вперёд', page + 1)):
             if 0 <= target < page_count:
@@ -54,6 +69,33 @@ class QuestionIKB(BotIKB):
         if navigation:
             self.builder.row(*navigation)
         return self.builder.as_markup()
+
+    def pending_own(self, message_id: int, page: int, *, confirm: bool = False, prompt: bool = False):
+        if not confirm and not prompt:
+            for field, label in (('body', '❔ Текст вопроса'), ('description', '📜 Описание'),
+                                 ('tags', '🏷 Теги'), ('correct_answers', '✅ Правильные ответы'),
+                                 ('incorrect_answers', '❌ Неправильные ответы')):
+                self.builder.button(text=label, callback_data=PendingOwnCall(
+                    tg_id=self.tg_id, action='field', message_id=message_id, page=page, field=field))
+            self.builder.button(text='🗑 Отозвать заявку', callback_data=PendingOwnCall(
+                tg_id=self.tg_id, action='confirm', message_id=message_id, page=page))
+        if confirm:
+            self.builder.button(text='🗑 Подтвердить отзыв', callback_data=PendingOwnCall(
+                tg_id=self.tg_id, action='withdraw', message_id=message_id, page=page))
+        if confirm or prompt:
+            self.builder.button(text='↩️ К заявке', callback_data=PendingOwnCall(
+                tg_id=self.tg_id, action='open', message_id=message_id, page=page))
+        else:
+            self.builder.button(text='↩️ К моим заявкам', callback_data=PendingQuestionsPageCall(
+                tg_id=self.tg_id, operation='mine', page=page))
+        return self.builder.adjust(1).as_markup()
+
+    def pending_random(self, operation: str, author: int, page: int):
+        self.builder.button(text='🎲 Другая случайная заявка', callback_data=PendingRandomCall(
+            tg_id=self.tg_id, operation=operation, author=author, page=page))
+        self.builder.button(text='↩️ К каталогу', callback_data=PendingAuthorsCall(
+            tg_id=self.tg_id, operation=operation, author=author, page=page, mode='questions'))
+        return self.builder.adjust(1).as_markup()
 
     def pending_authors(self, operation: str, authors: list[tuple[int, str, int]], page: int, page_count: int):
         for author_id, name, count in authors:
@@ -105,30 +147,6 @@ class QuestionIKB(BotIKB):
             callback_data=MenuCall(where='main', tg_id=self.tg_id),
         )
         return self.builder.adjust(1, 2, 2, 2, 1).as_markup()
-
-    def random_filters(self):
-        for action, label in (
-            ('next', '🎲 Получить вопрос'),
-            ('include', '➕ Включить'),
-            ('exclude', '➖ Исключить'),
-            ('reset', '🔄 Сбросить фильтры'),
-        ):
-            self.builder.button(
-                text=label,
-                callback_data=QuestionRandomFilterCall(action=action, tg_id=self.tg_id),
-            )
-        self.builder.button(
-            text='↩️ К меню вопросов',
-            callback_data=QuestionMenuCall(action='menu', tg_id=self.tg_id),
-        )
-        return self.builder.adjust(1, 2, 1, 1).as_markup()
-
-    def random_filter_prompt(self):
-        self.builder.button(
-            text='↩️ К фильтрам',
-            callback_data=QuestionRandomCall(tg_id=self.tg_id),
-        )
-        return self.builder.as_markup()
 
     def back_to_menu(self):
         self.builder.button(
@@ -207,10 +225,6 @@ class QuestionIKB(BotIKB):
     def quiz_result(self):
         self.builder.button(
             text='🎲 Другой вопрос',
-            callback_data=QuestionRandomFilterCall(action='next', tg_id=self.tg_id),
-        )
-        self.builder.button(
-            text='⚙️ Фильтры',
             callback_data=QuestionRandomCall(tg_id=self.tg_id),
         )
         self.builder.button(

@@ -34,9 +34,9 @@ from app.tg.text.main import MainText
 from app.tg.user_search import USER_SEARCH_FIELDS, parse_user_search
 from app.validate.core import AnswerUserBody
 from app.validate.item_action import ItemActionDraft, action_token, item_actions
+from app.validate.item_quantity import MAX_ITEM_VALUE, parse_item_quantity
 
 
-MAX_ITEM_VALUE = 2_147_483_647
 MAX_TELEGRAM_ID = (1 << 52) - 1
 
 
@@ -264,9 +264,9 @@ class ItemService(BaseService):
             await self._check_use_selection()
         self._validate_item_context(item_id, 'inventory', page)
         item = await self.logic.item_info(item_id, source='inventory')
-        stack = next((stack for stack in item.stacks or [] if stack.quantity > 0), None)
+        stacks = [stack for stack in item.stacks or [] if stack.quantity > 0]
         actions = item_actions(item.actions)
-        if stack is None or not actions:
+        if not stacks or not actions:
             raise ItemUseUnavailableError()
         if from_selection:
             await self._check_use_selection()
@@ -283,12 +283,41 @@ class ItemService(BaseService):
         if len(matches) != 1:
             raise ItemUseUnavailableError()
         [tag] = matches
-        draft = ItemActionDraft(id=uuid4().hex, action=tag, stack_id=stack.id, metadata=actions[tag])
+        draft = ItemActionDraft(id=uuid4().hex, action=tag, stack_id=stacks[0].id, metadata=actions[tag])
+        maximum = min(MAX_ITEM_VALUE, max(stack.quantity for stack in stacks))
+        if maximum > 1:
+            [prompt] = await self.answer([AnswerBody(
+                text=self.text.action_quantity(item, maximum, is_reply=self.chat.type != ChatType.PRIVATE),
+                reply_markup=self.IKB.quantity_cancel(item_id, 'inventory', page),
+            )])
+            await self.fsm.clear_this_state()
+            await self.fsm.update_data(item_id=item_id, page=page, action_draft=draft.dump())
+            await self.fsm.save_message(prompt.chat.id, prompt.message_id)
+            await self.fsm.set_state(ItemState.action_quantity)
+            return
+
         text, markup = self._action_prompt(draft, item_id, page)
         [prompt] = await self.answer([AnswerBody(text=text, reply_markup=markup)])
         await self.fsm.clear_this_state()
         await self.fsm.update_data(item_id=item_id, page=page)
         await self._save_action_step(draft, prompt.message_id)
+
+    async def action_quantity_input(self):
+        if await self.fsm.get_state() != ItemState.action_quantity.state:
+            return
+        draft = await self._get_action_draft()
+        if draft is None:
+            raise ItemUseUnavailableError()
+        item_id, _, _ = await self._transfer_context()
+        item = await self.logic.item_info(item_id, source='inventory')
+        stacks = [stack for stack in item.stacks or [] if stack.quantity > 0]
+        if not stacks:
+            raise ItemUseUnavailableError()
+        maximum = min(MAX_ITEM_VALUE, max(stack.quantity for stack in stacks))
+        quantity = parse_item_quantity(self.message.text or '', maximum)
+        stack = next(stack for stack in stacks if stack.quantity >= quantity)
+        updated = draft.model_copy(update={'id': uuid4().hex, 'stack_id': stack.id, 'quantity': quantity})
+        await self._advance_action(draft, updated)
 
     def _action_prompt(
         self, draft: ItemActionDraft, item_id: int, page: int,
@@ -317,7 +346,7 @@ class ItemService(BaseService):
         argument = draft.next_argument
         await self.fsm.save_message(self.chat.id, prompt_id)
         await self.fsm.update_data(
-            action_draft=draft.dump(), quantity=1, recipient_field='choose',
+            action_draft=draft.dump(), quantity=draft.quantity, recipient_field='choose',
             thread_id=self.message.message_thread_id, recipient_criteria=None, recipient_users=[],
         )
         if argument is None:
@@ -424,13 +453,15 @@ class ItemService(BaseService):
                 ), None)
                 data = await self.logic.use(
                     item_id, draft.stack_id, arguments,
-                    recipient if isinstance(recipient, int) else None, action=draft.action,
+                    recipient if isinstance(recipient, int) else None, action=draft.action, quantity=draft.quantity,
                 )
                 if await self._get_action_draft() != current:
                     return
                 await self.fsm.set_state()
                 await self.fsm.clear_this_state()
-                await self._update_transfer_prompt(self.text.action_done(draft.metadata, data), item_id, page, prompt_id)
+                await self._update_transfer_prompt(
+                    self.text.action_done(draft.metadata, data, draft.quantity), item_id, page, prompt_id,
+                )
         except LockError:
             return
 

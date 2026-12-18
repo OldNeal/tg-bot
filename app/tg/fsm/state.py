@@ -35,12 +35,12 @@ class NewsPaperState(StatesGroup):
     create = State()
 
 class QuestionState(StatesGroup):
-    random_filter = State()
     create = State()
     edit = State()
     json_create = State()
     moderation_edit = State()
     moderation_reason = State()
+    pending_edit = State()
 
 class ItemState(StatesGroup):
     quantity = State()
@@ -50,8 +50,15 @@ class ItemState(StatesGroup):
     transfer_quantity = State()
     transfer_recipient = State()
     letter_text = State()
+    action_quantity = State()
     action_input = State()
     action_confirm = State()
+
+
+class ShopState(StatesGroup):
+    quantity = State()
+    confirm = State()
+
 
 class BeyonderState(StatesGroup):
     method_action_study = State()

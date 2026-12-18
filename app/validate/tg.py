@@ -10,6 +10,7 @@ class AnswerBody(BaseValidate):
     is_reply_answer: bool = False
     reply_message_id: int | None = None
     edit_message: bool | None = None
+    auto_delete: bool = True
     is_ephemeral: bool = False
     is_replace_callback_query_message: bool | None = None
     delete_after: int | None = None
@@ -21,7 +22,6 @@ class Answer(AnswerBody):
     message_id: int | None = None
     message_thread_id: int | None = None
     callback_id: str | None = None
-    auto_delete: bool = True
 
     @property
     def send_tg_id(self):

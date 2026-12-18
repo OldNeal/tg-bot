@@ -1,4 +1,6 @@
+from aiogram.enums import ChatType
 from aiogram.fsm.context import FSMContext
+from aiogram.types import Message
 
 class FSMUtils:
     prefixs: list[str] = []
@@ -65,6 +67,13 @@ class FSMUtils:
     async def get_message(self) -> tuple[int, int]:
         return await self.get_value('chat_id'), await self.get_value('message_id')
 
+    async def is_prompt_reply(self, message: Message) -> bool:
+        chat_id, prompt_id = await self.get_message()
+        return chat_id == message.chat.id and prompt_id is not None and (
+            message.chat.type == ChatType.PRIVATE
+            or (message.reply_to_message is not None and message.reply_to_message.message_id == prompt_id)
+        )
+
     async def remove_message(self):
         await self.remove_value('chat_id')
         await self.remove_value('message_id')
@@ -127,6 +136,10 @@ class ItemFSM(FSMUtils):
     prefixs = ['item']
 
 
+class ShopFSM(FSMUtils):
+    prefixs = ['shop']
+
+
 class PromoCodeFSM(FSMUtils):
     prefixs = ['promocode']
 
@@ -137,7 +150,3 @@ class ChatFSM(FSMUtils):
 
 class AccountLinkFSM(FSMUtils):
     prefixs = ['account_link']
-
-
-class MiniGameFSM(FSMUtils):
-    prefixs = ['chess']

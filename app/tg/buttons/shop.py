@@ -3,7 +3,7 @@ from aiogram.types import InlineKeyboardButton
 from app.core.schemas import ItemInfo, ShopOffer
 from app.tg.buttons.base import BotIKB
 from app.tg.callback.base import MenuCall
-from app.tg.callback.shop import ShopBuyCall, ShopOfferCall, ShopPageCall
+from app.tg.callback.shop import ShopBuyCall, ShopConfirmCall, ShopOfferCall, ShopPageCall
 from app.validate.shop import has_free_price, offer_token, price_token
 
 
@@ -43,3 +43,13 @@ class ShopIKB(BotIKB):
     def back_to_catalog(self, page: int):
         self.builder.button(text='🛒 Вернуться в магазин', callback_data=ShopPageCall(tg_id=self.tg_id, page=page))
         return self.builder.as_markup()
+
+    def purchase(self, offer: ShopOffer, page: int, draft_id: str | None = None):
+        if draft_id is not None:
+            self.builder.button(
+                text='✅ Подтвердить', callback_data=ShopConfirmCall(tg_id=self.tg_id, draft_id=draft_id),
+            )
+        self.builder.button(
+            text='↩️ К товару', callback_data=ShopOfferCall(tg_id=self.tg_id, token=offer_token(offer.code), page=page),
+        )
+        return self.builder.adjust(1).as_markup()

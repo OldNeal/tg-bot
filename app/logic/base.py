@@ -1,4 +1,4 @@
-from datetime import datetime
+from time import perf_counter
 from aiogram.enums import ChatType, ChatMemberStatus
 from aiogram.exceptions import TelegramAPIError
 from config import bot
@@ -48,7 +48,7 @@ class BaseLogic:
     platform = 'telegram'
 
     def __init__(
-        self, user: User, chat: Chat, purpose_tg_id: int | None = None, *, user_id: int, **kwargs,
+        self, user: User, chat: Chat | None, purpose_tg_id: int | None = None, *, user_id: int, **kwargs,
     ):
         self.user = user
         self.chat = chat
@@ -180,15 +180,14 @@ class BaseLogic:
     @classmethod
     async def test_core_connect(cls, logged: bool = True, is_raise: bool = False):
         try:
-            start = datetime.now()
+            start = perf_counter()
             response = await cls.core_client.main_endpoint()
-            if response:
-                end = datetime.now()
-                result = f'{int((end - start).total_seconds()*1000)}'
+            if isinstance(response, schemas.AnswerMain):
+                result = int((perf_counter() - start) * 1000)
                 if logged:
                     botlog.logger.info('Core работает', ping=result, url=cls.core_client.client.config.base_url)
-                return response
-        except Exception as e:
+                return result
+        except Exception:
             exc = CoreTimeoutError(url=cls.core_client.client.config.base_url)
             if is_raise:
                 raise exc

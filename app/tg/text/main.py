@@ -85,8 +85,10 @@ class MainText(BaseText):
         return f'{self.info}\n\n{title}' + self.html.joined(lines).blockquote()
 
     @classmethod
-    def check_ping(self, core_ping: str | None = None):
-        return f'⌛ Задержка CORE - {core_ping} мс.'
+    def check_ping(self, core_ping: int | None = None, tg_ping: int | None = None):
+        core = f'{core_ping} мс' if core_ping is not None else 'недоступен'
+        telegram = f'{tg_ping} мс' if tg_ping is not None else 'недоступен'
+        return f'⌛ Задержка CORE: {core}\n⌛ Задержка Telegram API: {telegram}'
 
     @classmethod
     def state_clear(self):

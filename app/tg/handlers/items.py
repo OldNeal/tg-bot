@@ -9,7 +9,7 @@ from telegram_click_aio.argument import Argument
 from telegram_click_aio.decorator import command
 
 from app.exception.items import ItemTransferCommandError
-from app.service.items import MAX_ITEM_VALUE, MAX_TELEGRAM_ID, ItemService
+from app.service.items import MAX_TELEGRAM_ID, ItemService
 from app.service.utils import DEFAULT_BOT_ERROR_HANDLER
 from app.tg.args import Optionals, Requireds
 from app.tg.callback.base import MenuCall
@@ -38,6 +38,7 @@ from app.tg.fsm.utils import ItemFSM
 from app.tg.middlewares import ServiceMiddleware
 from app.tg.user_search import USER_SEARCH_FIELDS
 from app.validate.item_action import action_token
+from app.validate.item_quantity import MAX_ITEM_VALUE
 
 items_router = Router()
 items_router.message.middleware(ServiceMiddleware(ItemService))
@@ -315,6 +316,15 @@ async def item_transfer_input(message: Message, service: ItemService):
 @items_router.message(ItemState.transfer_quantity, F.text, ~F.text.startswith('/'), is_transfer_input)
 async def item_transfer_quantity_input(message: Message, service: ItemService):
     await service.transfer_quantity_input()
+
+
+async def is_action_quantity_input(message: Message, state: FSMContext):
+    return await ItemFSM(state).is_prompt_reply(message)
+
+
+@items_router.message(ItemState.action_quantity, F.text, ~F.text.startswith('/'), is_action_quantity_input)
+async def item_action_quantity_input(message: Message, service: ItemService):
+    await service.action_quantity_input()
 
 
 @items_router.message(ItemState.letter_text, F.text, ~F.text.startswith('/'), is_transfer_input)

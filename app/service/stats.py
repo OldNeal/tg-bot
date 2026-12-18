@@ -1,3 +1,4 @@
+from app.validate.stats import LeaderboardKind
 from app.service.base import BaseService, AnswerBody
 from app.logic.stats import StatsLogic
 from app.tg.text.stats import StatsText
@@ -27,6 +28,14 @@ class StatsService(BaseService):
                 reply_markup=self.IKB.all(),
             )
         ])
+
+    async def leaderboard(self, kind: LeaderboardKind | None):
+        if kind is None:
+            return await self.answer([AnswerBody(text='🏆 Топы', reply_markup=self.IKB.leaderboards())])
+        data = await self.logic.leaderboard(kind)
+        return await self.answer([AnswerBody(
+            text=self.text.leaderboard(kind, data), data=data, reply_markup=self.IKB.leaderboard(),
+        )])
 
     async def paths(self, value: str | None = None, page: int | None = None):
         value = value or await self.fsm.get_value('value')
