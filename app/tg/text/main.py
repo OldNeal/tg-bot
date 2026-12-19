@@ -15,7 +15,7 @@ class MainText(BaseText):
         choice_labels = {
             'notify_platform': {'auto': 'Все подключённые платформы', 'telegram': 'Telegram', 'discord': 'Discord', 'both': 'Telegram и Discord'},
             'notify_type': {
-                'ephemeral_message': 'Эфемерное сообщение',
+                'ephemeral_message': 'Сообщение только для вас',
                 'private_chat': 'В личный чат с ботом',
             },
         }
@@ -67,7 +67,7 @@ class MainText(BaseText):
         username = telegram.username if telegram else None
         return f'{self.html(user.emodzi or '🪪').custom_emoji(user.custom_emodzi_id) if user.custom_emodzi_id else user.emodzi or '🪪'} ' + self.user_mention(user) + self.html(self.html.joined([
                 f'🏷 ID: {user_id} ({user.user_id})',
-                f'🔗 Юз: {self.html(username or '❌').escape().openmessage(telegram.tg_id) if telegram else '❌'}',
+                f'🔗 Имя пользователя: {self.html(username or '❌').escape().openmessage(telegram.tg_id) if telegram else '❌'}',
             ] + member_text + beyonder_text)).blockquote()
 
     def info_with_achievements(self):
@@ -88,7 +88,7 @@ class MainText(BaseText):
     def check_ping(self, core_ping: int | None = None, tg_ping: int | None = None):
         core = f'{core_ping} мс' if core_ping is not None else 'недоступен'
         telegram = f'{tg_ping} мс' if tg_ping is not None else 'недоступен'
-        return f'⌛ Задержка CORE: {core}\n⌛ Задержка Telegram API: {telegram}'
+        return f'⌛ Задержка сервера: {core}\n⌛ Задержка Telegram API: {telegram}'
 
     @classmethod
     def state_clear(self):
@@ -170,8 +170,8 @@ class MainText(BaseText):
 
     @classmethod
     def user_delete_confirm(cls, user: AnswerUserBody):
-        return f'🗑 {cls.html('Вы').escape().openmessage(user.telegram.tg_id)} хотите удалить свой аккаунт? После удаления все ваши данные удаляются и сбрасывается прогресс. Позже их уже нельзя будет востановить'
+        return f'🗑 {cls.html('Вы').escape().openmessage(user.telegram.tg_id)} хотите удалить свой аккаунт? Все данные и игровой прогресс будут удалены. Восстановить их будет нельзя'
 
     @classmethod
     def get_activity_points(self, activity_points: int):
-        return f'🪙 Получены очки активнрности: {activity_points}'
+        return f'🪙 Получены очки активности: {activity_points}'

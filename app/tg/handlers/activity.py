@@ -1,3 +1,4 @@
+from app.command_metadata import COMMAND_METADATA
 from aiogram import F, Router, flags
 from aiogram.filters import Command
 from aiogram.types import Message, CallbackQuery
@@ -17,7 +18,7 @@ activity_router.callback_query.middleware(ServiceMiddleware(ActivityService))
 @activity_router.message(Command('activity_reset'))
 @command(
     name='activity_reset',
-    description='Сброс лимита очков активности',
+    description=COMMAND_METADATA['activity_reset']['description'],
     arguments=[Optionals.tg_id, Optionals.is_admin],
     error_handler=DEFAULT_BOT_ERROR_HANDLER,
 )
@@ -33,7 +34,7 @@ async def activity_reset_command(
 @activity_router.message(Command('activity_reset_global'))
 @command(
     name='activity_reset_global',
-    description='Сброс лимита очков активности у всех пользователей (владелец)',
+    description=COMMAND_METADATA['activity_reset_global']['description'],
     arguments=[Optionals.is_admin],
     error_handler=DEFAULT_BOT_ERROR_HANDLER,
 )

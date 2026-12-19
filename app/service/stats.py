@@ -31,7 +31,7 @@ class StatsService(BaseService):
 
     async def leaderboard(self, kind: LeaderboardKind | None):
         if kind is None:
-            return await self.answer([AnswerBody(text='🏆 Топы', reply_markup=self.IKB.leaderboards())])
+            return await self.answer([AnswerBody(text=self.text.leaderboards(), reply_markup=self.IKB.leaderboards())])
         data = await self.logic.leaderboard(kind)
         return await self.answer([AnswerBody(
             text=self.text.leaderboard(kind, data), data=data, reply_markup=self.IKB.leaderboard(),

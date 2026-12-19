@@ -183,7 +183,7 @@ class BeyonderText(BaseText):
 
         return self.user_mention(self.data.purpose) + self.html(self.html.joined([
             f'🏷 ID: {user.tg_id} ({self.data.purpose.user_id})',
-            f'🔗 Юз: {self.html(user.username or '❌').escape().openmessage(user.tg_id)}'
+            f'🔗 Имя пользователя: {self.html(user.username or '❌').escape().openmessage(user.tg_id)}'
             ] + beyonder)).blockquote()
     
     def list(self, max_page: int, page: int, count: int):

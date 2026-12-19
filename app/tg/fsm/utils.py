@@ -92,6 +92,12 @@ class FSMUtils:
 class MainFSM(FSMUtils):
     prefixs = ['main']
 
+class HelpFSM(FSMUtils):
+    prefixs = ['help_ai']
+
+class LLMChatFSM(FSMUtils):
+    prefixs = ['ai_chat']
+
 class BeyonderFSM(FSMUtils):
     prefixs = ['beyonder']
 

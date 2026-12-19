@@ -1,3 +1,4 @@
+from app.command_metadata import COMMAND_METADATA
 from aiogram import F, Router
 from aiogram.enums import ChatType
 from aiogram.filters import Command, CommandStart
@@ -30,7 +31,7 @@ async def promo_deep(message: Message, service: PromoCodeService, message_id=Non
 
 
 @promocode_router.message(Command('promo_create', 'promocode_create'))
-@command(name='promo_create', description='Создать промокод (администраторы, только ЛС)', arguments=[
+@command(name='promo_create', description=COMMAND_METADATA['promo_create']['description'], arguments=[
     promo_args.code,
     promo_args.total_activation_limit,
     promo_args.user_activation_limit,
@@ -54,13 +55,13 @@ async def create_command(
 
 
 @promocode_router.message(Command('promo_list', 'promocodes'))
-@command(name='promo_list', description='Свои промокоды (только ЛС)', error_handler=DEFAULT_BOT_ERROR_HANDLER)
+@command(name='promo_list', description=COMMAND_METADATA['promo_list']['description'], error_handler=DEFAULT_BOT_ERROR_HANDLER)
 async def list_command(message: Message, service: PromoCodeService):
     await service.listing()
 
 
 @promocode_router.message(Command('promo', 'promocode'))
-@command(name='promo', description='Активировать промокод (только ЛС)', arguments=[promo_args.code], error_handler=DEFAULT_BOT_ERROR_HANDLER)
+@command(name='promo', description=COMMAND_METADATA['promo']['description'], arguments=[promo_args.code], error_handler=DEFAULT_BOT_ERROR_HANDLER)
 async def activate_command(message: Message, service: PromoCodeService, code=None):
     if code is None:
         return await service.start('activate')

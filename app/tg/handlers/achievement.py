@@ -1,3 +1,4 @@
+from app.command_metadata import COMMAND_METADATA
 from aiogram import Router
 from aiogram.filters import Command
 from aiogram.types import CallbackQuery, Message
@@ -17,7 +18,7 @@ achievement_router.callback_query.middleware(ServiceMiddleware(AchievementServic
 @achievement_router.message(Command('achievements'))
 @command(
     name='achievements',
-    description='Посмотреть свои достижения',
+    description=COMMAND_METADATA['achievements']['description'],
     arguments=[],
     error_handler=DEFAULT_BOT_ERROR_HANDLER,
 )

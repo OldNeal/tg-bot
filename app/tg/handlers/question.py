@@ -1,3 +1,4 @@
+from app.command_metadata import COMMAND_METADATA
 from telegram_click_aio.decorator import command
 from aiogram import F, Router, flags
 from aiogram.exceptions import TelegramBadRequest
@@ -55,7 +56,7 @@ async def menu(message: Message, service: QuestionService, message_id: int | Non
 @question_router.message(Command('question'))
 @command(
     name='question',
-    description='Вопросы: random, mine, create, json, stats',
+    description=COMMAND_METADATA['question']['description'],
     arguments=[Optionals.question_mode],
     error_handler=DEFAULT_BOT_ERROR_HANDLER,
 )
@@ -83,7 +84,7 @@ async def question_command(
 @question_router.message(Command('pending_questions'))
 @command(
     name='pending_questions',
-    description='Показать необработанные вопросы',
+    description=COMMAND_METADATA['pending_questions']['description'],
     error_handler=DEFAULT_BOT_ERROR_HANDLER,
 )
 async def pending_questions_command(message: Message, service: QuestionService):
@@ -93,7 +94,7 @@ async def pending_questions_command(message: Message, service: QuestionService):
 @question_router.message(Command('my_pending_questions'))
 @command(
     name='my_pending_questions',
-    description='Показать мои вопросы на модерации',
+    description=COMMAND_METADATA['my_pending_questions']['description'],
     error_handler=DEFAULT_BOT_ERROR_HANDLER,
 )
 async def my_pending_questions_command(message: Message, service: QuestionService):
@@ -265,6 +266,8 @@ async def create_call(
 ):
     if callback_data.action == 'edit':
         await service.edit_create_field(callback_data.field)
+    elif callback_data.action == 'similar':
+        await service.similar_create()
     elif callback_data.action == 'submit':
         await service.submit_create(callback_data.is_anonim)
     elif callback_data.action == 'cancel':
@@ -300,6 +303,11 @@ async def edit_text(message: Message, service: QuestionService):
 @question_router.message(QuestionState.json_create, F.text, ~F.text.startswith('/'))
 async def create_json_text(message: Message, service: QuestionService):
     await service.create_json_input()
+
+
+@question_router.message(QuestionState.json_create, F.document)
+async def create_json_document(message: Message, service: QuestionService):
+    await service.create_json_document()
 
 
 @question_router.message(QuestionState.moderation_edit, F.text, ~F.text.startswith('/'))

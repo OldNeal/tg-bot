@@ -1,6 +1,7 @@
 import os, redis.asyncio as redis
 from dotenv import load_dotenv
 from pathlib import Path
+from app.command_metadata import menu_commands
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.client.session.aiohttp import AiohttpSession
@@ -117,73 +118,11 @@ sentinel_config = SentinelConfig(
     backend="redis" if settings.use_redis else 'memory',
     redis_url=settings.redis_url,
 )
-cmds = {
-    'info':'💳 Получить свою карточку',
-    'menu':'🧭 Открыть главное меню',
-
-    'beyonder':'🧪 Карточка потустороннего',
-    'drink':'🧪 Выпить зелье',
-    'upseq':'🔝 Продвинуться',
-    'time':'⌛ Узнать дату продвижения',
-    'kill':'☠️ Потерять контроль',
-
-    'inventory':'🎒 Посмотреть свой инвентарь',
-    'use':'📦 Использовать предмет из инвентаря',
-    'transfer':'🎁 Передать предмет другому игроку',
-    'achievements':'🏆 Посмотреть свои достижения',
-
-    'organ':'🏛️ Меню организаций',
-    'member':'🎎 Карточка участника',
-    'titul':'🎖️ Изменить титул участника',
-    'exit':'🚪 Покинуть организацию',
-
-    'newspaper':'📰 Меню газет',
-    'sub':'🔔 Подписаться на газету',
-    'unsub':'🔕 Отписаться от газеты',
-    'notify':'📣 Уведомить читателей газеты',
-
-    'wiki':'📚 Меню вики',
-    'path':'📜 Информация о путях',
-    'ga':'📜 Информация о ВД',
-
-    'question':'❔ Викторина',
-    'minigame':'🎮 Камень, ножницы, бумага',
-    'chess':'♟ Шахматы',
-
-    'user':'👤 Карточка аккаунта',
-    'users':'👥 Список пользователей',
-    'chat': '💬 Карточка текущего чата',
-    'promo': '🎁 Активировать промокод',
-
-    'items':'📦 Список предметов',
-    'shop':'🛒 Магазин',
-    'stats':'📊 Получить статистику',
-    'help':'📚 Получить справку',
-}
-
-private_cmds = {
-    'my_pending_questions': '⏳ Мои вопросы на модерации',
-    'settings': '⚙️ Открыть настройки аккаунта',
-    'link': '🔗 Привязать Discord-аккаунт',
-    'promo_list': '🎟 Посмотреть свои промокоды',
-}
-
-private_admin_cmds = {
-    'promo_create': '🎟 Создать промокод',
-    'history_add': '📜 Добавить запись истории',
-}
-
-admin_cmds = cmds | private_cmds | private_admin_cmds | {
-    'ping':'⌛ Проверить задержку Core и Telegram',
-    'downseq':'⬇️ Понизить последовательность',
-    'mystate':'🗂️ Ваши куки',
-    'mystateclear':'🗑️ Очистить куки',
-    'activity_reset':'⛓️‍💥 Сброс лимита очков активности',
-}
-
-owner_cmds = admin_cmds | {
-    'activity_reset_global':'⛓️‍💥 Сбросить лимит активности всем',
-}
+cmds = menu_commands('public')
+private_cmds = menu_commands('private')
+private_admin_cmds = menu_commands('private_admin')
+admin_cmds = cmds | private_cmds | private_admin_cmds | menu_commands('admin')
+owner_cmds = admin_cmds | menu_commands('owner')
 
 async def to_menu_cmds():
     admin_menu = [BotCommand(command=cmd, description=desc) for cmd, desc in admin_cmds.items()]
@@ -201,7 +140,8 @@ async def to_menu_cmds():
     await bot.set_my_commands(private_menu, scope=BotCommandScopeAllPrivateChats())
     await bot.set_my_commands(user_menu, scope=BotCommandScopeAllChatAdministrators())
     moderation_menu = [
-        BotCommand(command='pending_questions', description='❔ Необработанные вопросы')
+        BotCommand(command=cmd, description=desc)
+        for cmd, desc in menu_commands('moderation').items()
     ] + user_menu
     await bot.set_my_commands(
         moderation_menu,

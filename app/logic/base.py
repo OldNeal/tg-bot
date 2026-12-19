@@ -4,7 +4,7 @@ from aiogram.exceptions import TelegramAPIError
 from config import bot
 from aiogram.types import Chat, User
 
-from app.core import client, schemas
+from app.core import client_compat as client, schemas
 from app.logging.base import botlog
 from app.exception.base import CoreError, CoreTimeoutError, PermissionError
 from app.logic.utils import class_decor, core_error_decor, BaseExceptionResponse

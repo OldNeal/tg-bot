@@ -1,25 +1,50 @@
 from datetime import date
-from html import escape
 
 from app.core.schemas import AnswerLeaderboard, LeaderboardEntry
 from app.validate.stats import LeaderboardKind
-from app.tg.text.base import Templates, BaseText
-from app.validate.core import AnswerAllStats, AnswerBeyonderSistemInfo
+from app.tg.text.base import BaseText
+from app.validate.core import AnswerAllStats
 from app.tg.text.emodzi import Emodzi
 
 
 LEADERBOARD_TITLES: dict[LeaderboardKind, str] = {
     'orgs': '🤝 Самые активные организации',
+    'org_members': '👥 Организации по числу участников',
     'streak': '🔥 Серии активности',
     'authors': '🪶 Авторы недели',
     'questions': '🧩 Самые сложные вопросы',
+    'messages': '💬 Сообщения',
+    'message_points': '💬 Очки за сообщения',
+    'answer_points': '✅ Очки за ответы',
+    'question_author_points': '🪶 Очки за авторство вопросов',
+    'total_points': '🏅 Всего очков активности',
+    'questions_created': '📝 Созданные вопросы',
+    'answers_overall.total': '❔ Всего ответов',
+    'answers_overall.correct': '✅ Правильные ответы',
+    'answers_overall.incorrect': '❌ Неправильные ответы',
+    'answers_overall.longest_streak': '🎯 Рекорд серии правильных ответов',
+    'longest_activity_streak': '🔥 Рекорд серии активности',
+    'achievement_points_earned': '🏆 Заработанные очки достижений',
 }
 
 LEADERBOARD_RULES: dict[LeaderboardKind, str] = {
     'orgs': 'Доля участников с тремя активными днями за неделю. В составе должно быть от пяти участников.',
+    'org_members': 'Количество участников организации.',
     'streak': 'Активные дни подряд. Считаются серии, продолжающиеся сегодня или со вчерашнего дня.',
     'authors': 'Число разных игроков, ответивших на вопросы автора за неделю.',
     'questions': 'Доля неправильных первых ответов. Учитываются вопросы с 20 игроками и более.',
+    'messages': 'Количество сообщений за всё время.',
+    'message_points': 'Очки активности за сообщения за всё время.',
+    'answer_points': 'Очки активности за ответы за всё время.',
+    'question_author_points': 'Очки активности за авторство вопросов за всё время.',
+    'total_points': 'Сумма очков активности за сообщения, ответы и авторство вопросов.',
+    'questions_created': 'Количество созданных вопросов за всё время.',
+    'answers_overall.total': 'Количество ответов за всё время.',
+    'answers_overall.correct': 'Количество правильных ответов за всё время.',
+    'answers_overall.incorrect': 'Количество неправильных ответов за всё время.',
+    'answers_overall.longest_streak': 'Самая длинная серия правильных ответов за всё время.',
+    'longest_activity_streak': 'Самая длинная серия активных дней за всё время.',
+    'achievement_points_earned': 'Количество заработанных очков достижений за всё время.',
 }
 
 
@@ -29,25 +54,30 @@ def _number(value: float) -> str:
     return f'{value:.2f}'.rstrip('0').rstrip('.').replace('.', ',')
 
 
-def _leaderboard_line(kind: LeaderboardKind, entry: LeaderboardEntry) -> str:
-    name = ' '.join(entry.name.split()) or f'#{entry.entity_id}'
-    if len(name) > 160:
-        name = f'{name[:159]}…'
-    score = _number(entry.score)
-    if kind in ('orgs', 'questions'):
-        score = f'{score}% ({entry.count}/{entry.total})'
-    elif kind == 'streak':
-        score = f'{score} дн. (рекорд {entry.count})'
-    return f'{entry.rank}. {escape(name)} — {score}'
-
-
 class StatsText(BaseText):
+
+    @classmethod
+    def leaderboards(cls):
+        return cls.html('🏆 Топы').bold()
+
+    @classmethod
+    def leaderboard_line(cls, kind: LeaderboardKind, entry: LeaderboardEntry) -> str:
+        name = ' '.join(entry.name.split()) or f'#{entry.entity_id}'
+        if len(name) > 160:
+            name = f'{name[:159]}…'
+        score = _number(entry.score)
+        if kind in ('orgs', 'questions'):
+            score = f'{score}% ({entry.count}/{entry.total})'
+        elif kind == 'streak':
+            score = f'{score} дн. (рекорд {entry.count})'
+        return f'{entry.rank}. {cls.html(name).escape()} — {score}'
 
     @classmethod
     def all(self, data: AnswerAllStats):
         return '📊 Общая статистика' + self.html.joined([
             f'👥 Всего пользователей: {data.users}',
             f'{Emodzi.telegram_icon()} Телеграм-пользователей: {data.tg_users}',
+            f'{Emodzi.discord_icon()} Discord-пользователей: {data.ds_users}',
             f'🧪 Всего потусторонних: {data.beyonders}',
             f'🎗️ Всего путей: {data.paths}',
             f'🏵 Всего ВД: {data.gas}',
@@ -70,19 +100,13 @@ class StatsText(BaseText):
 
     @classmethod
     def leaderboard(cls, kind: LeaderboardKind, data: AnswerLeaderboard) -> str:
-        lines = [f'<b>{LEADERBOARD_TITLES[kind]}</b>', LEADERBOARD_RULES[kind]]
+        title = cls.html(LEADERBOARD_TITLES[kind]).bold()
+        details = [LEADERBOARD_RULES[kind]]
         if data.period_start and data.period_end:
             start = date.fromisoformat(data.period_start)
             end = date.fromisoformat(data.period_end)
-            lines.append(f'{start:%d.%m}–{end:%d.%m.%Y} · МСК')
-        lines.append('')
-        lines.extend(_leaderboard_line(kind, entry) for entry in data.entries)
-        if not data.entries:
-            lines.append('Пока нет данных для рейтинга.')
-        if data.personal:
-            label = 'Место вашей организации' if kind == 'orgs' else 'Ваше место'
-            lines.extend(('', f'<b>{label}</b>', _leaderboard_line(kind, data.personal)))
-            if data.gap is not None:
-                unit = {'orgs': ' п. п.', 'streak': ' дн.', 'authors': ' чел.'}[kind]
-                lines.append(f'До следующей позиции · {_number(data.gap)}{unit}')
-        return '\n'.join(lines)
+            details.append(f'📅 {start:%d.%m}–{end:%d.%m.%Y} · МСК')
+        entries = [cls.leaderboard_line(kind, entry) for entry in data.entries]
+        sections = [title, cls.html.joined(details),
+                    cls.html.joined(entries).blockquote() if entries else 'Пока нет данных для рейтинга.']
+        return cls.html.joined(sections, sep='\n\n')

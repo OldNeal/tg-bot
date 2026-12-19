@@ -3,7 +3,7 @@ from aiogram.types import InlineKeyboardButton
 from app.core.schemas import SettingGroupMetadata, SettingTypeMetadata
 from config import settings
 from app.tg.buttons.base import BotIKB, MenuCall
-from app.tg.callback.help import BeyonderSistemCall, CmdListCall, SettingsHelpCall
+from app.tg.callback.help import BeyonderSistemCall, CmdListCall, SettingsHelpCall, HelpLLMCall, HelpLLMCancelCall
 
 SETTING_TYPE_LABELS = {
     'user': 'Личные',
@@ -17,6 +17,7 @@ class HelpIKB(BotIKB):
         self.builder.button(text='🕹️ Список команд', callback_data=CmdListCall(tg_id=self.tg_id))
         self.builder.button(text='⚗️ Система потусторонних', callback_data=BeyonderSistemCall(tg_id=self.tg_id))
         self.builder.button(text='⚙️ Параметры настроек', callback_data=SettingsHelpCall(tg_id=self.tg_id))
+        self.builder.button(text='🤖 Спросить ИИ', callback_data=HelpLLMCall(tg_id=self.tg_id))
         self.builder.button(text='📖 Гайд на бота', url=settings.docs_url)
         self.builder.button(text='📰 Газета Старого Нила', url=settings.news_url)
         self.builder.button(text='🔒 Политика конфиденциальности', url=settings.privacy_url)
@@ -60,6 +61,15 @@ class HelpIKB(BotIKB):
     
     def cmds(self):
         self.builder.button(text='↩️ Назад', callback_data=MenuCall(where='help', tg_id=self.tg_id))
+        return self.builder.adjust(1).as_markup()
+
+    def llm_prompt(self):
+        self.builder.button(text='↩️ В справку', callback_data=HelpLLMCancelCall(tg_id=self.tg_id))
+        return self.builder.adjust(1).as_markup()
+
+    def llm_answer(self):
+        self.builder.button(text='🤖 Задать ещё вопрос', callback_data=HelpLLMCall(tg_id=self.tg_id))
+        self.builder.button(text='↩️ В справку', callback_data=MenuCall(where='help', tg_id=self.tg_id))
         return self.builder.adjust(1).as_markup()
 
     def beyonder_sistem(self):

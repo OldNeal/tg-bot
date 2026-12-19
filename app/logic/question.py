@@ -6,6 +6,9 @@ from app.validate.core import BaseExceptionResponse
 
 @class_decor
 class QuestionLogic(BaseLogic):
+    async def similar(self, value: str, limit: int = 5):
+        return await self.client.question_similar(value=value, limit=limit)
+
     async def create(self, question):
         return await self.client.question_create(question)
 

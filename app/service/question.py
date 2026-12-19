@@ -1,13 +1,15 @@
 import json
+import html
 import random
 import re
+from io import BytesIO
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 from apscheduler.jobstores.base import JobLookupError
 
 from config import scheduler
 from aiogram.enums import ChatMemberStatus, ChatType
-from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
+from aiogram.exceptions import TelegramAPIError, TelegramBadRequest, TelegramForbiddenError
 from pydantic import ValidationError
 from app.service.base import BaseService, AnswerBody, Answer
 from app.logic.question import QuestionLogic
@@ -28,6 +30,7 @@ from app.validate.core import QueryQuestionCreate, QueryQuestionUpdate, Question
 
 ANSWER_QUESTION_TIME_LIMIT_MIN = 1
 PENDING_QUESTIONS_PAGE_SIZE = 10
+QUESTION_JSON_FILE_LIMIT = 2 * 1024 * 1024
 
 def moderation_lock(source):
     def decorate(function):
@@ -35,6 +38,10 @@ def moderation_lock(source):
         async def wrapped(self, *args, **kwargs):
             if source == 'callback':
                 message_id = self.message.message_id
+                field = args[1] if len(args) > 1 else kwargs.get('field', '')
+                target = field.split(',')[0]
+                if target.lstrip('-').isdigit() and args[0] != 'batch':
+                    message_id = int(target)
             elif source == 'author':
                 message_id = args[1] if len(args) > 1 else kwargs['message_id']
             else:
@@ -171,16 +178,18 @@ class QuestionService(BaseService):
     async def save_pending_change(self, payload: dict):
         namespace = self.question_update_namespace if payload.get('operation') == 'update' else self.question_create_namespace
         await self.store.question.save_moderation(namespace, self.settings.question_moderation_chat_id, payload, self.settings.data_ttl)
+        if int(payload['moderation_message_id']) < 0:
+            return
         try:
             await self.bot.edit_message_text(
-                text=self.text.moderation_payload(payload),
+                text=(self.text.moderation_notification(payload) if payload.get('status', 'pending') == 'pending' else self.text.moderation_payload(payload)),
                 chat_id=self.settings.question_moderation_chat_id,
                 message_id=int(payload['moderation_message_id']),
-                reply_markup=(self.IKB.new.moderation_request(int(payload['author_tg_id']), operation=payload.get('operation', 'create'))
+                reply_markup=(self.IKB.new.moderation_notification(int(payload['author_tg_id']))
                               if payload.get('status', 'pending') == 'pending' else None),
             )
         except TelegramBadRequest as error:
-            if 'message is not modified' not in error.message.lower():
+            if not any(value in error.message.lower() for value in ('message is not modified', 'message to edit not found')):
                 raise
 
     @moderation_lock('author')
@@ -267,7 +276,7 @@ class QuestionService(BaseService):
         payload = random.choice(payloads)
         return await self.answer([AnswerBody(
             text=self.text.pending_random(payload, self.settings.question_moderation_chat_id),
-            reply_markup=self.IKB.new.pending_random(operation, author, page),
+            reply_markup=self.IKB.new.pending_random(operation, author, page, payload),
         )])
 
     async def pending_authors(self, operation: str, page: int = 0):
@@ -297,12 +306,12 @@ class QuestionService(BaseService):
             reply_markup=self.IKB.new.pending_authors(operation, entries[start:start + PENDING_QUESTIONS_PAGE_SIZE], page, page_count),
         )])
 
-    async def moderation_payload(self, author_tg_id: int):
+    async def moderation_payload(self, author_tg_id: int, target: int):
         try:
             payload_text = await self.store.question.get_moderation(
                 self.settings.question_moderation_chat_id,
                 author_tg_id,
-                self.message.message_id,
+                target,
                 (self.question_create_namespace, self.question_update_namespace),
             )
             if payload_text is None:
@@ -316,11 +325,21 @@ class QuestionService(BaseService):
         if (
             payload.get('status', 'pending') != 'pending'
             or stored_author_tg_id != author_tg_id
-            or moderation_message_id != self.message.message_id
+            or moderation_message_id != target
             or request.purpose_user_id is None
         ):
             raise QuestionModerationRequestError()
         return payload, request, stored_author_tg_id
+
+    async def moderation_batch_keyboard(self, author: int, message_id: int, count: int, page: int = 0):
+        payloads = await self.store.question.pending_moderation(
+            self.settings.question_moderation_chat_id,
+            (self.question_create_namespace, self.question_update_namespace),
+            author_tg_id=author,
+        )
+        pending = {int(item['batch_index']) for item in payloads
+                   if item.get('batch_message_id') == message_id and item.get('batch_index')}
+        return self.IKB.new.moderation_batch(author, message_id, count, page, pending)
 
     async def update_moderation_message(self, payload: dict):
         namespace = self.question_update_namespace if payload.get('operation') == 'update' else self.question_create_namespace
@@ -336,7 +355,7 @@ class QuestionService(BaseService):
                     payload.get('operation', 'create'),
                 )
                 if payload.get('status', 'pending') == 'pending'
-                else None
+                else (await self.moderation_batch_keyboard(int(payload['author_tg_id']), payload['batch_message_id'], payload['batch_count']) if payload.get('batch_message_id') else None)
             ),
         )
 
@@ -347,6 +366,7 @@ class QuestionService(BaseService):
             'moderation_message_id',
             'moderation_chat_id',
             'moderation_prompt_id',
+            'moderation_view_id',
         ):
             await self.fsm.remove_value(key)
         await self.fsm.set_state()
@@ -667,10 +687,32 @@ class QuestionService(BaseService):
             )
         ])
 
-    async def create_json_input(self):
+    async def create_json_document(self):
+        await self.require_private_chat()
+        document = self.message.document
+        if document.file_size is not None and document.file_size > QUESTION_JSON_FILE_LIMIT:
+            error = 'Файл слишком большой: максимальный размер — 2 МБ.'
+        else:
+            try:
+                buffer = BytesIO()
+                await self.bot.download(document, destination=buffer, timeout=30)
+                content = buffer.getvalue()
+                if len(content) > QUESTION_JSON_FILE_LIMIT:
+                    error = 'Файл слишком большой: максимальный размер — 2 МБ.'
+                else:
+                    return await self.create_json_input(content.decode('utf-8-sig'))
+            except UnicodeDecodeError:
+                error = 'Не удалось прочитать файл. Сохраните его в кодировке UTF-8.'
+            except (TelegramAPIError, TimeoutError, OSError):
+                error = 'Не удалось скачать файл. Попробуйте отправить его ещё раз.'
+        return await self.answer([AnswerBody(
+            text=self.text.json_create_error(error), reply_markup=self.IKB.back_to_menu(),
+        )])
+
+    async def create_json_input(self, content: str | None = None):
         await self.require_private_chat()
         try:
-            data = json.loads(self.message.text)
+            data = json.loads(self.message.text if content is None else content)
         except json.JSONDecodeError as error:
             return await self.answer([
                 AnswerBody(
@@ -753,14 +795,28 @@ class QuestionService(BaseService):
                 ])
             questions.append(question)
 
+        similar_indexes = []
+        for index, question in enumerate(questions, start=1):
+            matches = (await self.logic.similar(question.body)).questions
+            if matches:
+                similar_indexes.append(f'№{index} ({self.text.similarity_methods(matches)})')
+            if self.tg_id != self.settings.owner and any(match.similarity >= 0.9 for match in matches):
+                return await self.answer([AnswerBody(
+                    text=self.text.json_create_error(
+                        f'Вопрос №{index}: найден существующий вопрос со сходством 90% или выше ({self.text.similarity_methods([match for match in matches if match.similarity >= 0.9])}). Измените вопрос и отправьте JSON снова.'
+                    ),
+                    reply_markup=self.IKB.back_to_menu(),
+                )])
+
         author_id = self.user_id
+        payloads = []
         for question in questions:
             request = QueryQuestionCreate(
                 request_id=self.logic.request_id,
                 purpose_user_id=author_id,
                 question=question,
             )
-            await self.send_to_moderation({
+            payloads.append({
                 'request': request.model_dump(mode='json'),
                 'author_tg_id': self.tg_id,
                 'author_name': self.user.full_name,
@@ -768,10 +824,30 @@ class QuestionService(BaseService):
                 'is_anonim': False,
             })
 
+        if len(payloads) == 1:
+            await self.send_to_moderation(payloads[0])
+        else:
+            [message] = await self.text_broadcast([Answer(
+                chat_tg_id=self.settings.question_moderation_chat_id,
+                text=f'📝 Новые вопросы: {len(payloads)}',
+                message_thread_id=self.settings.question_create_topic_id,
+                auto_delete=False,
+            )], bot=self.bot)
+            for index, payload in enumerate(payloads, 1):
+                payload['moderation_message_id'] = -(message.message_id * 1000000 + index)
+                payload['batch_message_id'] = message.message_id
+                payload['batch_index'] = index
+                payload['batch_count'] = len(payloads)
+                await self.store.question.save_moderation(self.question_create_namespace, self.settings.question_moderation_chat_id, payload)
+            await self.bot.edit_message_reply_markup(chat_id=self.settings.question_moderation_chat_id,
+                message_id=message.message_id,
+                reply_markup=await self.moderation_batch_keyboard(self.tg_id, message.message_id, len(payloads)))
+
         await self.fsm.set_state()
         return await self.answer([
             AnswerBody(
-                text=self.text.json_create_result(len(questions)),
+                text=(self.text.json_create_result(len(questions))
+                      + ('\n\n⚠️ Найдены схожие вопросы для: ' + ', '.join(similar_indexes) + '.' if similar_indexes else '')),
                 reply_markup=self.IKB.menu(),
             )
         ])
@@ -844,7 +920,38 @@ class QuestionService(BaseService):
             )
         ])
 
-    async def review_create(self):
+    async def similar_create(self):
+        await self.require_private_chat()
+        question_data = await self.fsm.get_value('create_question', {})
+        body = question_data.get('body', '').strip()
+        if not body:
+            return await self.review_create()
+        await self.callback.answer()
+        await self.bot.edit_message_text(
+            chat_id=self.chat.id, message_id=self.message.message_id,
+            text='⏳ Ищем схожие вопросы. Запрос отправлен, это может занять некоторое время.',
+        )
+        try:
+            result = await self.logic.similar(body)
+        except Exception:
+            await self.bot.edit_message_text(
+                chat_id=self.chat.id, message_id=self.message.message_id,
+                text=self.text.create_confirmation(question_data),
+                reply_markup=self.IKB.new.create_confirmation(),
+            )
+            raise
+        blocked = self.tg_id != self.settings.owner and any(match.similarity >= 0.9 for match in result.questions)
+        if result.questions:
+            result_text = self.text.similar_create_warning(result.questions, blocked)
+        else:
+            result_text = '\n\n✅ Схожие вопросы не найдены.'
+        return await self.bot.edit_message_text(
+            chat_id=self.chat.id, message_id=self.message.message_id,
+            text=self.text.create_confirmation(question_data) + result_text,
+            reply_markup=self.IKB.new.create_confirmation(blocked=blocked),
+        )
+
+    async def review_create(self, matches=None):
         await self.require_private_chat()
         question_data = await self.fsm.get_value('create_question', {})
         steps = ('body', 'description', 'tags', 'correct_answers', 'incorrect_answers')
@@ -882,11 +989,15 @@ class QuestionService(BaseService):
                     ),
                 )
             ])
+        if matches is None:
+            matches = (await self.logic.similar(question_data['body'])).questions
+        blocked = self.tg_id != self.settings.owner and any(match.similarity >= 0.9 for match in matches)
+        warning = self.text.similar_create_warning(matches, blocked)
         await self.fsm.update_data(create_step='confirm', create_editing=False)
         return await self.answer_question_step([
             AnswerBody(
-                text=self.text.create_confirmation(question_data),
-                reply_markup=self.IKB.create_confirmation(),
+                text=self.text.create_confirmation(question_data) + warning,
+                reply_markup=self.IKB.create_confirmation(blocked=blocked),
             )
         ])
 
@@ -898,6 +1009,9 @@ class QuestionService(BaseService):
             for key in ('body', 'correct_answers', 'incorrect_answers')
         ) or len(question_data.get('incorrect_answers', [])) < 3:
             return await self.review_create()
+        matches = (await self.logic.similar(question_data['body'])).questions
+        if self.tg_id != self.settings.owner and any(match.similarity >= 0.9 for match in matches):
+            return await self.review_create(matches)
         author_id = self.user_id
         request = QueryQuestionCreate(
             request_id=self.logic.request_id,
@@ -938,12 +1052,8 @@ class QuestionService(BaseService):
             message_thread_id = None
         [message] = await self.text_broadcast([Answer(
             chat_tg_id=self.settings.question_moderation_chat_id,
-            text=self.text.moderation_payload(payload),
-            reply_markup=self.ikb_class(self.tg_id).moderation_request(
-                int(payload['author_tg_id']),
-                self.tg_id,
-                operation,
-            ),
+            text=self.text.moderation_notification(payload),
+            reply_markup=self.ikb_class(self.tg_id).moderation_notification(int(payload['author_tg_id'])),
             message_thread_id=message_thread_id,
             auto_delete=False,
         )], bot=self.bot)
@@ -966,23 +1076,79 @@ class QuestionService(BaseService):
         await self.require_moderator()
         if author_tg_id is None:
             raise QuestionModerationRequestError()
-        payload, request, author_tg_id = await self.moderation_payload(author_tg_id)
+        if action == 'batch':
+            message_id, count, page = map(int, field.split(','))
+            return await self.bot.edit_message_reply_markup(chat_id=self.chat.id, message_id=self.message.message_id,
+                reply_markup=await self.moderation_batch_keyboard(author_tg_id, message_id, count, page))
+        target = self.message.message_id
+        head, sep, tail = field.partition(',')
+        if head.lstrip('-').isdigit():
+            target, field = int(head), tail
+        payload, request, author_tg_id = await self.moderation_payload(author_tg_id, target)
+        def targeted(markup):
+            return self.IKB.moderation_target(markup, target)
+
+        if action == 'collapse' and payload.get('batch_message_id'):
+            return await self.bot.edit_message_text(chat_id=self.chat.id, message_id=self.message.message_id,
+                text=f"📝 Новые вопросы: {payload['batch_count']}",
+                reply_markup=await self.moderation_batch_keyboard(author_tg_id, payload['batch_message_id'], payload['batch_count']))
+        if action in ('open', 'collapse'):
+            await self.clear_moderation_state()
+            return await self.bot.edit_message_text(
+                chat_id=self.chat.id,
+                message_id=self.message.message_id,
+                text=self.text.moderation_payload(payload) if action == 'open' else self.text.moderation_notification(payload),
+                reply_markup=targeted(self.IKB.new.moderation_request(author_tg_id, self.tg_id, payload.get('operation', 'create'))
+                              if action == 'open' else self.IKB.new.moderation_notification(author_tg_id)),
+            )
+        if action == 'similar':
+            await self.callback.answer()
+            await self.bot.edit_message_text(
+                chat_id=self.chat.id, message_id=self.message.message_id,
+                text='⏳ Ищем схожие вопросы. Запрос отправлен, это может занять некоторое время.',
+            )
+            try:
+                result = await self.logic.similar(request.question.body, limit=6)
+            except Exception:
+                await self.bot.edit_message_text(
+                    chat_id=self.chat.id, message_id=self.message.message_id,
+                    text=self.text.moderation_payload(payload),
+                    reply_markup=targeted(self.IKB.new.moderation_request(author_tg_id, self.tg_id, payload.get('operation', 'create'))),
+                )
+                raise
+            own_id = payload.get('question_id') if payload.get('operation') == 'update' else None
+            questions = [question for question in result.questions if question.question_id != own_id][:5]
+            if questions:
+                lines = ['🔎 <b>Схожие вопросы</b>']
+                for question in questions:
+                    body = html.escape(question.body[:600])
+                    method = self.text.similarity_methods([question])
+                    lines.append(f'№{question.question_id} · {question.similarity:.0%} · {method}\n{body}')
+                text = '\n\n'.join(lines)
+            else:
+                text = 'Схожие вопросы не найдены.'
+            return await self.bot.edit_message_text(
+                chat_id=self.chat.id,
+                message_id=self.message.message_id,
+                text=text,
+                reply_markup=targeted(self.IKB.new.moderation_similar(author_tg_id)),
+            )
         await self.clear_moderation_state()
         if action == 'edit':
             return await self.bot.edit_message_reply_markup(
                 chat_id=self.chat.id,
                 message_id=self.message.message_id,
-                reply_markup=self.IKB.moderation_fields(author_tg_id),
+                reply_markup=targeted(self.IKB.new.moderation_fields(author_tg_id)),
             )
         if action == 'back':
             return await self.bot.edit_message_reply_markup(
                 chat_id=self.chat.id,
                 message_id=self.message.message_id,
-                reply_markup=self.IKB.moderation_request(
+                reply_markup=targeted(self.IKB.new.moderation_request(
                     author_tg_id,
                     self.tg_id,
                     payload.get('operation', 'create'),
-                ),
+                )),
             )
         if action == 'field':
             if field not in (
@@ -996,7 +1162,8 @@ class QuestionService(BaseService):
             await self.fsm.update_data(
                 moderation_payload=payload,
                 moderation_field=field,
-                moderation_message_id=self.message.message_id,
+                moderation_message_id=target,
+                moderation_view_id=self.message.message_id,
                 moderation_chat_id=self.chat.id,
             )
             await self.fsm.set_state(QuestionState.moderation_edit)
@@ -1011,7 +1178,8 @@ class QuestionService(BaseService):
         if action == 'reject':
             await self.fsm.update_data(
                 moderation_payload=payload,
-                moderation_message_id=self.message.message_id,
+                moderation_message_id=target,
+                moderation_view_id=self.message.message_id,
                 moderation_chat_id=self.chat.id,
             )
             await self.fsm.set_state(QuestionState.moderation_reason)
@@ -1107,12 +1275,12 @@ class QuestionService(BaseService):
         await self.bot.edit_message_text(
             text=self.text.moderation_payload(payload),
             chat_id=chat_id,
-            message_id=message_id,
-            reply_markup=self.IKB.moderation_request(
+            message_id=await self.fsm.get_value('moderation_view_id') or message_id,
+            reply_markup=self.IKB.moderation_target(self.IKB.new.moderation_request(
                 int(payload['author_tg_id']),
                 self.tg_id,
                 payload.get('operation', 'create'),
-            ),
+            ), int(message_id)),
         )
         await self.clear_moderation_state()
 
@@ -1150,8 +1318,8 @@ class QuestionService(BaseService):
         await self.bot.edit_message_text(
             text=self.text.moderation_payload(payload),
             chat_id=chat_id,
-            message_id=message_id,
-            reply_markup=None,
+            message_id=await self.fsm.get_value('moderation_view_id') or message_id,
+            reply_markup=(await self.moderation_batch_keyboard(int(payload['author_tg_id']), payload['batch_message_id'], payload['batch_count']) if payload.get('batch_message_id') else None),
         )
         await self.clear_moderation_state()
 

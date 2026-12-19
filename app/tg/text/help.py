@@ -7,6 +7,30 @@ from app.tg.text.emodzi import Emodzi
 
 class HelpText(BaseText):
     @classmethod
+    def llm_prompt(cls):
+        return '🤖 Напишите вопрос о командах бота. Я передам его ИИ вместе со справкой.'
+
+    @classmethod
+    def llm_waiting(cls):
+        return '🤔 Старый Нил думает…'
+
+    @classmethod
+    def llm_invalid_question(cls):
+        return '❌ Введите вопрос длиной от 1 до 2000 символов.'
+
+    @classmethod
+    def llm_unavailable(cls):
+        return '⚠️ Не удалось получить ответ Старого Нила. Попробуйте отправить вопрос ещё раз.'
+
+    @classmethod
+    def llm_response(cls, content: str):
+        text = content[:3500]
+        if len(content) > 3500:
+            text += '…'
+        return (cls.html('🤖 Ответ Старого Нила')
+                + cls.html(text).escape().blockquote(True))
+
+    @classmethod
     def cmds(self, private: bool = False, admin: bool = False):
         commands = cmds
         if private:

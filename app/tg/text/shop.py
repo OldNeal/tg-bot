@@ -14,7 +14,7 @@ class ShopText(BaseText):
     @staticmethod
     def catalog(count: int, page: int, pages: int) -> str:
         if not count:
-            return '🛒 Магазин пока пуст.'
+            return '🛒 Магазин пока пуст'
         return f'🛒 <b>Магазин</b>\nВыберите товар. Страница {page + 1} из {pages}.'
 
     @classmethod

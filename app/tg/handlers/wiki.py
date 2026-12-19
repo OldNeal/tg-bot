@@ -1,3 +1,4 @@
+from app.command_metadata import COMMAND_METADATA
 from telegram_click_aio.decorator import command
 from aiogram.types import Message, CallbackQuery
 from aiogram import Router, F
@@ -34,7 +35,7 @@ async def main_menu_call(callback: CallbackQuery, callback_data: MenuCall, servi
 @wiki_router.message(Command('wiki'))
 @command(
     name='wiki',
-    description='Вызвать вики-меню',
+    description=COMMAND_METADATA['wiki']['description'],
     arguments=[
         Optionals.tg_id,
         Optionals.to_json,
@@ -75,7 +76,7 @@ async def call(
 @wiki_router.message(Command('ga'))
 @command(
     name='ga',
-    description='Получить информацию о великих древних',
+    description=COMMAND_METADATA['ga']['description'],
     arguments=[
         Optionals.value,
         Optionals.tg_id,
@@ -136,7 +137,7 @@ async def call(
 @wiki_router.message(Command('path'))
 @command(
     name='path',
-    description='Получить информацию о путях',
+    description=COMMAND_METADATA['path']['description'],
     arguments=[
         Optionals.value,
         Optionals.tg_id,

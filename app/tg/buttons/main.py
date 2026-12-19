@@ -27,6 +27,7 @@ from app.tg.callback.main import (
 )
 from app.tg.callback.organ import OrganMemberByIdCall
 from app.tg.callback.items import ItemInventoryCall
+from app.tg.callback.llm_chat import LLMChatStartCall
 from app.tg.callback.promocode import PromoCodeCall
 from app.tg.text.base import BaseText
 from app.tg.text.emodzi import Emodzi
@@ -54,8 +55,9 @@ class MainIKB(BotIKB):
         self.builder.button(text='📯 Викторина', callback_data=MenuCall(where='question', tg_id=self.tg_id))
         self.builder.button(text='👥 Пользователи', callback_data=MenuCall(where='users', tg_id=self.tg_id))
         self.builder.button(text='📊 Статистика', callback_data=MenuCall(where='stats', tg_id=self.tg_id))
+        self.builder.button(text='🤖 Спросить ИИ', callback_data=LLMChatStartCall(tg_id=self.tg_id))
         self.builder.button(text='❔ Справка', callback_data=MenuCall(where='help', tg_id=self.tg_id))
-        self.builder.adjust(1, 2, 2, 2, 2, 2, 1)
+        self.builder.adjust(1, 2, 2, 2, 2, 2, 2)
         if show_chat:
             self.builder.row(InlineKeyboardButton(text='💬 Чат', callback_data=ChatInfoCall(tg_id=self.tg_id).pack()))
         return self.builder.as_markup()

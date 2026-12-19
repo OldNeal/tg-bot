@@ -1,3 +1,4 @@
+from app.command_metadata import COMMAND_METADATA
 from app.tg.callback.setting_list import OrganListCall
 from telegram_click_aio.decorator import command
 from aiogram import F, Router
@@ -64,7 +65,7 @@ async def menu_call(callback: CallbackQuery, callback_data: MenuCall, service: O
 @organ_router.message(Command('member'))
 @command(
     name='member',
-    description='Информация о участнике',
+    description=COMMAND_METADATA['member']['description'],
     arguments=[
         Optionals.tg_id,
         Optionals.to_json,
@@ -87,7 +88,7 @@ async def cmd(
 @organ_router.message(Command('organ'), F.text.contains('member'), F.text.not_contains('members'))
 @command(
     name='organ member',
-    description='Информация о участнике',
+    description=COMMAND_METADATA['organ member']['description'],
     arguments=[
         Requireds.organ_mode,
         Optionals.tg_id,
@@ -126,7 +127,7 @@ async def call(
 @organ_router.message(Command('organ'), F.text.contains('search'))
 @command(
     name='organ search',
-    description='Найти организацию',
+    description=COMMAND_METADATA['organ search']['description'],
     arguments=[
         Requireds.organ_mode,
         Optionals.organ_value,
@@ -202,7 +203,7 @@ async def call(
 @organ_router.message(Command('organ'), F.text.contains('info'))
 @command(
     name='organ info',
-    description='Информация о организации',
+    description=COMMAND_METADATA['organ info']['description'],
     arguments=[
         Requireds.organ_mode,
         Optionals.organ_id,
@@ -262,7 +263,7 @@ async def delete_organ_prompt(callback: CallbackQuery, callback_data: OrganDelet
 @organ_router.message(Command('organ'), F.text.contains('members'))
 @command(
     name='organ members',
-    description='Участники организации',
+    description=COMMAND_METADATA['organ members']['description'],
     arguments=[
         Requireds.organ_mode,
         Optionals.organ_id,
@@ -322,7 +323,7 @@ async def call(
 )
 @command(
     name='organ description',
-    description='Описание организации',
+    description=COMMAND_METADATA['organ description']['description'],
     arguments=[
         Requireds.organ_mode,
         Optionals.organ_id,
@@ -358,7 +359,7 @@ async def call(
 @organ_router.message(Command('organ'), F.text.contains('list'))
 @command(
     name='organ list',
-    description='Организации',
+    description=COMMAND_METADATA['organ list']['description'],
     arguments=[
         Requireds.organ_mode,
         Optionals.tg_id,
@@ -401,7 +402,7 @@ async def call(
 @organ_router.message(Command('organ'), F.text.contains('top'))
 @command(
     name='organ top',
-    description='Топ организаций',
+    description=COMMAND_METADATA['organ top']['description'],
     arguments=[
         Requireds.organ_mode,
         Optionals.tg_id,
@@ -435,7 +436,7 @@ async def call(
 @organ_router.message(Command('login'))
 @command(
     name='login',
-    description='Войти в организацию',
+    description=COMMAND_METADATA['login']['description'],
     arguments=[
         Optionals.organ_name,
         Optionals.organ_id,
@@ -462,7 +463,7 @@ async def cmd(
 @organ_router.message(Command('organ'), F.text.contains('login'))
 @command(
     name='organ login',
-    description='Войти в организацию',
+    description=COMMAND_METADATA['organ login']['description'],
     arguments=[
         Requireds.organ_mode,
         Optionals.tg_id,
@@ -496,7 +497,7 @@ async def call(
 @organ_router.message(Command('exit'))
 @command(
     name='exit',
-    description='Выйти из организации',
+    description=COMMAND_METADATA['exit']['description'],
     arguments=[
         Optionals.tg_id,
         Optionals.to_json,
@@ -519,7 +520,7 @@ async def cmd(
 @organ_router.message(Command('organ'), F.text.contains('exit'))
 @command(
     name='organ exit',
-    description='Выйти из организации',
+    description=COMMAND_METADATA['organ exit']['description'],
     arguments=[
         Requireds.organ_mode,
         Optionals.tg_id,
@@ -574,7 +575,7 @@ async def call(
 )
 @command(
     name='organ create',
-    description='Создать организацию',
+    description=COMMAND_METADATA['organ create']['description'],
     arguments=[Requireds.organ_mode, Optionals.organ_name],
     error_handler=DEFAULT_BOT_ERROR_HANDLER
 )
@@ -615,7 +616,7 @@ async def text_state(
 )
 @command(
     name='organ setting',
-    description='Настройки организации',
+    description=COMMAND_METADATA['organ setting']['description'],
     arguments=[
         Requireds.organ_mode,
         Optionals.tg_id,
@@ -752,7 +753,7 @@ async def setting_text(message: Message, service: OrganService):
 @organ_router.message(Command('organ'), F.text.contains('capture'))
 @command(
     name='organ capture',
-    description='Захватить организациб',
+    description=COMMAND_METADATA['organ capture']['description'],
     arguments=[
         Requireds.organ_mode,
         Optionals.tg_id,
@@ -786,7 +787,7 @@ async def call(
 @organ_router.message(Command('uprank'))
 @command(
     name='uprank',
-    description='Повысить ранг участника',
+    description=COMMAND_METADATA['uprank']['description'],
     arguments=[
         Optionals.rank,
         Optionals.tg_id,
@@ -811,7 +812,7 @@ async def cmd(
 @organ_router.message(Command('organ'), F.text.contains('uprank'))
 @command(
     name='organ uprank',
-    description='Повысить ранг участника',
+    description=COMMAND_METADATA['organ uprank']['description'],
     arguments=[
         Requireds.organ_mode,
         Optionals.rank,
@@ -838,7 +839,7 @@ async def cmd(
 @organ_router.message(Command('downrank'))
 @command(
     name='downrank',
-    description='Понизить ранг участника',
+    description=COMMAND_METADATA['downrank']['description'],
     arguments=[
         Optionals.rank,
         Optionals.tg_id,
@@ -863,7 +864,7 @@ async def cmd(
 @organ_router.message(Command('organ'), F.text.contains('downrank'))
 @command(
     name='organ downrank',
-    description='Понизить ранг участника',
+    description=COMMAND_METADATA['organ downrank']['description'],
     arguments=[
         Requireds.organ_mode,
         Optionals.rank,
@@ -908,7 +909,7 @@ async def call(
 @organ_router.message(Command('organ'), F.text.contains('kick'))
 @command(
     name='organ kick',
-    description='Выгнать участника',
+    description=COMMAND_METADATA['organ kick']['description'],
     arguments=[
         Requireds.organ_mode,
         Optionals.tg_id,
@@ -963,7 +964,7 @@ async def call(
 )
 @command(
     name='titul delete',
-    description='Убрать титул участника',
+    description=COMMAND_METADATA['titul delete']['description'],
     arguments=[
         Requireds.titul_mode,
         Optionals.tg_id,
@@ -991,7 +992,7 @@ async def cmd(
 )
 @command(
     name='organ titul delete',
-    description='Убрать титул участника',
+    description=COMMAND_METADATA['organ titul delete']['description'],
     arguments=[
         Requireds.organ_mode,
         Requireds.titul_mode,
@@ -1027,7 +1028,7 @@ async def call(
 @organ_router.message(Command('titul'), F.text.contains('redact'))
 @command(
     name='titul redact',
-    description='Поменять титул участника',
+    description=COMMAND_METADATA['titul redact']['description'],
     arguments=[
         Requireds.titul_mode,
         Optionals.titul,
@@ -1054,7 +1055,7 @@ async def cmd(
 @organ_router.message(Command('organ'), F.text.contains('titul redact'))
 @command(
     name='organ titul redact',
-    description='Редактировать титул участника',
+    description=COMMAND_METADATA['organ titul redact']['description'],
     arguments=[
         Requireds.organ_mode,
         Requireds.titul_mode,
@@ -1105,7 +1106,7 @@ async def text_state(
 @organ_router.message(Command('titul'))
 @command(
     name='titul',
-    description='Редактировать титул участника',
+    description=COMMAND_METADATA['titul']['description'],
     arguments=[
         Optionals.titul,
         Optionals.tg_id,
@@ -1130,7 +1131,7 @@ async def cmd(
 @organ_router.message(Command('organ'), F.text.contains('titul'))
 @command(
     name='organ titul',
-    description='Редактировать титул участника',
+    description=COMMAND_METADATA['organ titul']['description'],
     arguments=[
         Requireds.organ_mode,
         Optionals.tg_id,
@@ -1155,7 +1156,7 @@ async def cmd(
 @organ_router.message(Command('organ'), F.text.contains('give'))
 @command(
     name='organ give',
-    description='Передать организацию',
+    description=COMMAND_METADATA['organ give']['description'],
     arguments=[
         Requireds.organ_mode,
         Optionals.tg_id,
@@ -1207,7 +1208,7 @@ async def call(
 @organ_router.message(Command('organ'), F.text.contains('menu'))
 @command(
     name='organ menu',
-    description='Передать организацию',
+    description=COMMAND_METADATA['organ menu']['description'],
     arguments=[
         Requireds.organ_mode,
         Optionals.tg_id,
@@ -1232,7 +1233,7 @@ async def cmd(
 @organ_router.message(Command('organ'))
 @command(
     name='organ',
-    description='Меню организации',
+    description=COMMAND_METADATA['organ']['description'],
     arguments=[
         Optionals.organ_id,
         Optionals.tg_id,

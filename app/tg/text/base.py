@@ -28,6 +28,11 @@ class Templates:
 class BaseText:
     html = TextHTML
 
+    @staticmethod
+    def llm_daily_limit():
+        return ('🚫 Дневной лимит ответов исчерпан. Он обновится в 00:00 по московскому времени. '
+                'Билет Старого Нила даёт ещё один ответ сегодня.')
+
     @classmethod
     def format_duration(cls, seconds: int) -> TextHTML:
         parts = []

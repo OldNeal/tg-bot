@@ -1,3 +1,4 @@
+from app.command_metadata import COMMAND_METADATA
 from telegram_click_aio.decorator import command
 from aiogram.types import Message, CallbackQuery
 from aiogram import Router, F
@@ -30,7 +31,7 @@ async def leaderboard_call(callback: CallbackQuery, callback_data: StatsLeaderbo
 @stats_router.message(Command('stats'))
 @command(
     name='stats',
-    description='Получить статистику',
+    description=COMMAND_METADATA['stats']['description'],
     arguments=[
         Optionals.value,
         Optionals.tg_id,

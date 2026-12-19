@@ -1,11 +1,109 @@
-import random, html, json, markdown
+import random, html, json, markdown, re
 from collections.abc import Iterable
 from typing import Any
 from html.parser import HTMLParser
+from urllib.parse import urlsplit
 
 SEP_STR_DEFAULT = '\n'
 SEP_HTML_DEFAULT = '<br>'
 IS_HTML_SEPARATOR = False
+
+
+class _TelegramMarkdownHTML(HTMLParser):
+    """Преобразует HTML библиотеки Markdown в подмножество Telegram."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts = []
+        self.lists = []
+        self.links = []
+        self.in_pre = False
+
+    def newline(self, count=1):
+        current = ''.join(self.parts)
+        if current and not current.endswith('<blockquote>'):
+            missing = count - (len(current) - len(current.rstrip('\n')))
+            if missing > 0:
+                self.parts.append('\n' * missing)
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag in ('p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre'):
+            self.newline(2)
+        if tag in ('strong', 'b') or tag in ('h1', 'h2', 'h3', 'h4', 'h5', 'h6'):
+            self.parts.append('<b>')
+        elif tag in ('em', 'i'):
+            self.parts.append('<i>')
+        elif tag in ('del', 's'):
+            self.parts.append('<s>')
+        elif tag == 'code':
+            language = attrs.get('class', '')
+            if self.in_pre and re.fullmatch(r'language-[A-Za-z0-9_+.-]+', language):
+                self.parts.append(f'<code class="{language}">')
+            else:
+                self.parts.append('<code>')
+        elif tag == 'pre':
+            self.in_pre = True
+            self.parts.append('<pre>')
+        elif tag == 'blockquote':
+            self.parts.append('<blockquote>')
+        elif tag == 'br':
+            self.parts.append('\n')
+        elif tag in ('ul', 'ol'):
+            self.newline()
+            try:
+                start = int(attrs.get('start', '1'))
+            except ValueError:
+                start = 1
+            self.lists.append([tag, start])
+        elif tag == 'li':
+            self.newline()
+            if self.lists:
+                kind, index = self.lists[-1]
+                self.parts.append('  ' * (len(self.lists) - 1) + (f'{index}. ' if kind == 'ol' else '• '))
+                self.lists[-1][1] += 1
+        elif tag == 'a':
+            href = attrs.get('href', '')
+            try:
+                safe = urlsplit(href).scheme.lower() in ('http', 'https', 'tg', 'mailto')
+            except ValueError:
+                safe = False
+            self.links.append(safe)
+            if safe:
+                self.parts.append(f'<a href="{html.escape(href, quote=True)}">')
+        elif tag == 'img':
+            self.parts.append(html.escape(attrs.get('alt', '')))
+
+    def handle_startendtag(self, tag, attrs):
+        self.handle_starttag(tag, attrs)
+
+    def handle_endtag(self, tag):
+        if tag in ('strong', 'b') or tag in ('h1', 'h2', 'h3', 'h4', 'h5', 'h6'):
+            self.parts.append('</b>')
+        elif tag in ('em', 'i'):
+            self.parts.append('</i>')
+        elif tag in ('del', 's'):
+            self.parts.append('</s>')
+        elif tag in ('code', 'pre', 'blockquote'):
+            self.parts.append(f'</{tag}>')
+            if tag == 'pre':
+                self.in_pre = False
+        elif tag == 'a' and self.links:
+            if self.links.pop():
+                self.parts.append('</a>')
+        elif tag in ('ul', 'ol') and self.lists:
+            self.lists.pop()
+        if tag in ('p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre'):
+            self.newline(2)
+        elif tag in ('li', 'ul', 'ol'):
+            self.newline()
+
+    def handle_data(self, data):
+        if not self.in_pre and self.parts and self.parts[-1].endswith('\n'):
+            data = data.lstrip('\n')
+        if self.in_pre or data.strip() or '\n' not in data:
+            self.parts.append(html.escape(data))
+
 
 class HTMLStripper(HTMLParser):
     def __init__(self):
@@ -137,6 +235,17 @@ class TextHTMLBase(str):
     def to_html(self) -> "TextHTML":
         """Преобразует markdown в html"""
         return TextHTML(markdown.markdown(self))
+
+    def markdown_to_telegram_html(self) -> "TextHTML":
+        """Преобразовать Markdown в безопасное подмножество HTML Telegram."""
+        converter = markdown.Markdown(extensions=['fenced_code', 'nl2br', 'sane_lists'])
+        converter.preprocessors.deregister('html_block')
+        converter.inlinePatterns.deregister('html')
+        rendered = converter.convert(self)
+        parser = _TelegramMarkdownHTML()
+        parser.feed(rendered)
+        parser.close()
+        return TextHTML(''.join(parser.parts).strip('\n'))
 
     def strip_html(self) -> "TextHTML":
         """Удаляет HTML теги"""

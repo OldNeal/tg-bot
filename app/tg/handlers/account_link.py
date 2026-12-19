@@ -1,3 +1,4 @@
+from app.command_metadata import COMMAND_METADATA
 from aiogram import F, Router
 from aiogram.enums import ChatType
 from aiogram.filters import Command, CommandObject, StateFilter
@@ -19,7 +20,7 @@ account_link_router.callback_query.middleware(ServiceMiddleware(AccountLinkServi
 @account_link_router.message(Command('link'))
 @command(
     name='link',
-    description='Привязать Discord-аккаунт',
+    description=COMMAND_METADATA['link']['description'],
     arguments=[],
     error_handler=DEFAULT_BOT_ERROR_HANDLER,
 )

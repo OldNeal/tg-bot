@@ -20,8 +20,9 @@ class StatsIKB(BotIKB):
     def leaderboards(self):
         for kind, title in LEADERBOARD_TITLES.items():
             self.builder.button(text=title, callback_data=StatsLeaderboardCall(kind=kind, tg_id=self.tg_id))
-        self.builder.button(text='↩️ К статистике', callback_data=StatsBackCall(where=StatsBackValues.all, tg_id=self.tg_id))
-        return self.builder.adjust(1).as_markup()
+        self.builder.adjust(2)
+        self.builder.row(InlineKeyboardButton(text='↩️ К статистике', callback_data=StatsBackCall(where=StatsBackValues.all, tg_id=self.tg_id).pack()))
+        return self.builder.as_markup()
 
     def leaderboard(self):
         self.builder.button(text='↩️ К рейтингам', callback_data=StatsLeaderboardCall(tg_id=self.tg_id))

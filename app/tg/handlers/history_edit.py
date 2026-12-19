@@ -1,3 +1,4 @@
+from app.command_metadata import COMMAND_METADATA
 from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import CallbackQuery, Message
@@ -24,7 +25,7 @@ history_edit_router.callback_query.middleware(ServiceMiddleware(HistoryEditServi
 @history_edit_router.message(Command('history_add'))
 @command(
     name='history_add',
-    description='Добавить запись истории продвижений',
+    description=COMMAND_METADATA['history_add']['description'],
     arguments=history_arguments,
     error_handler=DEFAULT_BOT_ERROR_HANDLER,
 )

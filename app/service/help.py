@@ -1,11 +1,20 @@
+from uuid import uuid4
+
 from aiogram.enums import ChatType
+from aiogram.exceptions import TelegramBadRequest
+from clientele.api.exceptions import APIException
+from httpx2 import HTTPError
 
 from app.core.schemas import SettingGroupMetadata, SettingParametrMetadata, SettingTypeMetadata
+from app.exception.base import CoreError, CoreTimeoutError
 from app.service.base import BaseService, AnswerBody
 from app.logic.main import MainLogic
+from app.logic.llm_prompts import build_llm_question
+from app.logic.llm_errors import is_llm_daily_limit
 from app.tg.text.help import HelpText
 from app.tg.buttons.help import HelpIKB
-from app.tg.fsm.utils import FSMUtils
+from app.tg.fsm.state import HelpState
+from app.tg.fsm.utils import HelpFSM
 
 class HelpService(BaseService):
     logic_class: type[MainLogic] = MainLogic
@@ -14,7 +23,74 @@ class HelpService(BaseService):
     text: type[HelpText]
     ikb_class: type[HelpIKB] = HelpIKB
     IKB: HelpIKB
-    fsm: FSMUtils
+    fsm_class = HelpFSM
+    fsm: HelpFSM
+
+    async def llm_start(self):
+        if self.chat.type != ChatType.PRIVATE:
+            return await self.go_private_chat()
+        [prompt] = await self.answer([AnswerBody(text=self.text.llm_prompt(), reply_markup=self.IKB.llm_prompt())])
+        await self.fsm.save_message(prompt.chat.id, prompt.message_id)
+        await self.fsm.set_state(HelpState.llm_question)
+
+    async def llm_cancel(self):
+        await self.fsm.clear_this_state()
+        await self.fsm.set_state()
+        return await self.main()
+
+    async def llm_question(self, question: str):
+        question = question.strip()
+        if not 1 <= len(question) <= 2000:
+            return await self.answer([AnswerBody(text=self.text.llm_invalid_question())])
+        generation = uuid4().hex
+        await self.fsm.update_data(generation=generation)
+        [thinking] = await self.answer([AnswerBody(text=self.text.llm_waiting(), edit_message=False)])
+
+        async def active():
+            return (await self.fsm.get_state() == HelpState.llm_question.state
+                    and await self.fsm.get_value('generation') == generation)
+
+        async def discard_thinking():
+            try:
+                await self.bot.delete_message(chat_id=thinking.chat.id, message_id=thinking.message_id)
+            except TelegramBadRequest:
+                pass
+
+        try:
+            result = await self.logic.command_help_llm(build_llm_question(question, self.user, self.message))
+            if not await active():
+                await discard_thinking()
+                return
+            if not result.content.strip():
+                return await self.bot.edit_message_text(
+                    chat_id=thinking.chat.id, message_id=thinking.message_id, text=self.text.llm_unavailable(),
+                )
+        except (CoreError, CoreTimeoutError, HTTPError, APIException) as error:
+            if not await active():
+                await discard_thinking()
+                return
+            return await self.bot.edit_message_text(
+                chat_id=thinking.chat.id, message_id=thinking.message_id,
+                text=self.text.llm_daily_limit() if is_llm_daily_limit(error) else self.text.llm_unavailable(),
+            )
+
+        chat_id, message_id = await self.fsm.get_message()
+        answer = await self.bot.edit_message_text(
+            chat_id=thinking.chat.id, message_id=thinking.message_id,
+            text=self.text.llm_response(result.content), reply_markup=self.IKB.llm_answer(),
+        )
+        if not await active():
+            await discard_thinking()
+            return
+        await self.fsm.clear_this_state()
+        await self.fsm.set_state()
+        if chat_id is not None and message_id is not None:
+            try:
+                await self.bot.delete_message(chat_id, message_id)
+            except TelegramBadRequest as error:
+                if 'message to delete not found' not in error.message.lower():
+                    raise
+        return answer
 
     async def main(self):
         return await self.answer([

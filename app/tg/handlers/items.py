@@ -1,3 +1,4 @@
+from app.command_metadata import COMMAND_METADATA
 from typing import Literal
 
 from aiogram import F, Router, flags
@@ -48,7 +49,7 @@ items_router.callback_query.middleware(ServiceMiddleware(ItemService))
 @items_router.message(Command('inventory'))
 @command(
     name='inventory',
-    description='Посмотреть свой инвентарь',
+    description=COMMAND_METADATA['inventory']['description'],
     error_handler=DEFAULT_BOT_ERROR_HANDLER,
 )
 async def inventory_command(message: Message, service: ItemService):
@@ -58,7 +59,7 @@ async def inventory_command(message: Message, service: ItemService):
 @items_router.message(Command('items'))
 @command(
     name='items',
-    description='Список предметов',
+    description=COMMAND_METADATA['items']['description'],
     error_handler=DEFAULT_BOT_ERROR_HANDLER,
 )
 async def items_command(message: Message, service: ItemService):
@@ -68,7 +69,7 @@ async def items_command(message: Message, service: ItemService):
 @items_router.message(Command('use'))
 @command(
     name='use',
-    description='Выбрать предмет из инвентаря и использовать его',
+    description=COMMAND_METADATA['use']['description'],
     error_handler=DEFAULT_BOT_ERROR_HANDLER,
 )
 async def use_item_command(message: Message, service: ItemService):
@@ -78,7 +79,7 @@ async def use_item_command(message: Message, service: ItemService):
 @items_router.message(Command('transfer'))
 @command(
     name='transfer',
-    description='Передать предмет по Telegram ID или выбрать его из инвентаря',
+    description=COMMAND_METADATA['transfer']['description'],
     arguments=[
         Argument(
             name=['recipient_tg_id', 'tg_id'], description='Telegram ID получателя',
@@ -112,7 +113,7 @@ async def transfer_item_command(
 @items_router.message(Command('item'))
 @command(
     name='item',
-    description='Выдать или забрать предмет (для администраторов)',
+    description=COMMAND_METADATA['item']['description'],
     arguments=[
         Requireds.item_action,
         Requireds.item_id,

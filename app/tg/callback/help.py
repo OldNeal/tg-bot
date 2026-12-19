@@ -13,3 +13,11 @@ class BeyonderSistemCall(BaseCall, prefix='bs', full_name='beyonder_sistem'):
 class SettingsHelpCall(BaseCall, prefix='hs', full_name='help_settings'):
     setting_type: str | None = None
     group: str | None = None
+
+
+class HelpLLMCall(BaseCall, prefix='hai', full_name='help_ai'):
+    pass
+
+
+class HelpLLMCancelCall(BaseCall, prefix='haic', full_name='help_ai_cancel'):
+    pass

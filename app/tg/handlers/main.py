@@ -1,3 +1,4 @@
+from app.command_metadata import COMMAND_METADATA
 from app.tg.callback.setting_list import UserListCall
 from telegram_click_aio.decorator import command
 from aiogram.types import Message, CallbackQuery
@@ -48,16 +49,16 @@ from app.tg.handlers.items import items_router
 from app.tg.handlers.chat import chat_router
 from app.tg.handlers.promocode import promocode_router
 from app.tg.handlers.account_link import account_link_router
-from app.tg.handlers.minigame import minigame_router
 from app.tg.handlers.achievement import achievement_router
 from app.tg.handlers.shop import shop_router
+from app.tg.handlers.llm_chat import llm_chat_router
 
 main_router = Router()
 main_router.message.middleware(ServiceMiddleware(MainService))
 main_router.callback_query.middleware(ServiceMiddleware(MainService))
 main_router.include_routers(
+    llm_chat_router,
     account_link_router,
-    minigame_router,
     shop_router,
     chat_router,
     history_edit_router,
@@ -100,7 +101,7 @@ async def menu(message: Message, service: MainService):
 @main_router.message(Command('settings'))
 @command(
     name='settings',
-    description='Открыть настройки аккаунта (только в личном чате)',
+    description=COMMAND_METADATA['settings']['description'],
     arguments=[],
     error_handler=DEFAULT_BOT_ERROR_HANDLER
 )
@@ -117,7 +118,7 @@ async def menu(message: Message, service: MainService, message_id: int | None = 
 @main_router.message(Command('user'))
 @command(
     name='user',
-    description='Список и поиск пользователей',
+    description=COMMAND_METADATA['user']['description'],
     arguments=[
         Optionals.user_id, 
         Optionals.to_json,
@@ -140,7 +141,7 @@ async def users_command(
 @main_router.message(Command('update'))
 @command(
     name='update',
-    description='Обновить информацию о пользователе',
+    description=COMMAND_METADATA['update']['description'],
     arguments=[],
     error_handler=DEFAULT_BOT_ERROR_HANDLER
 )
@@ -151,7 +152,7 @@ async def update_user_command(message: Message, service: MainService):
 @main_router.message(Command('users'))
 @command(
     name='users',
-    description='Список и поиск пользователей',
+    description=COMMAND_METADATA['users']['description'],
     arguments=[Optionals.is_admin],
     error_handler=DEFAULT_BOT_ERROR_HANDLER
 )
@@ -166,7 +167,7 @@ async def users_command(
 @main_router.message(Command('deleteuser'))
 @command(
     name='deleteuser',
-    description='Запросить подтверждение удаления аккаунта',
+    description=COMMAND_METADATA['deleteuser']['description'],
     arguments=[Optionals.user_id, Optionals.is_admin],
     error_handler=DEFAULT_BOT_ERROR_HANDLER
 )
@@ -342,7 +343,7 @@ async def main_info_call(callback: CallbackQuery, callback_data: MainInfoCall, s
 @main_router.message(Command('info'))
 @command(
     name='info',
-    description='Получить карточку',
+    description=COMMAND_METADATA['info']['description'],
     arguments=[
         Optionals.tg_id,
         Optionals.to_json,
@@ -365,7 +366,7 @@ async def cmd(
 @main_router.message(Command('ping'))
 @command(
     name='ping',
-    description='Проверить соединение',
+    description=COMMAND_METADATA['ping']['description'],
     arguments=[
         Optionals.tg_id,
         Optionals.to_json,
@@ -388,7 +389,7 @@ async def cmd(
 @main_router.message(Command('mystate'))
 @command(
     name='mystate',
-    description='Показать состояние',
+    description=COMMAND_METADATA['mystate']['description'],
     arguments=[
         Optionals.tg_id,
         Optionals.to_json,
@@ -420,7 +421,7 @@ async def call(
 @main_router.message(Command('mystateclear'))
 @command(
     name='mystateclear',
-    description='Очистить состояние',
+    description=COMMAND_METADATA['mystateclear']['description'],
     arguments=[
         Optionals.tg_id,
         Optionals.to_json,
@@ -443,7 +444,7 @@ async def cmd(
 @main_router.message(Command('mystatepop'))
 @command(
     name='mystatepop',
-    description='Удалить значение состояния',
+    description=COMMAND_METADATA['mystatepop']['description'],
     arguments=[
         Optionals.tg_id,
         Optionals.to_json,

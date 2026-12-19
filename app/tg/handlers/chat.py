@@ -1,3 +1,4 @@
+from app.command_metadata import COMMAND_METADATA
 from app.tg.callback.setting_list import ChatListCall
 from aiogram import F, Router
 from aiogram.filters import Command
@@ -21,7 +22,7 @@ chat_router.callback_query.middleware(ServiceMiddleware(ChatService))
 @chat_router.message(Command('chat'))
 @command(
     name='chat',
-    description='Карточка текущего чата',
+    description=COMMAND_METADATA['chat']['description'],
     arguments=[],
     error_handler=DEFAULT_BOT_ERROR_HANDLER,
 )

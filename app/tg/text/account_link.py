@@ -12,22 +12,22 @@ class AccountLinkText(BaseText):
     INVALID_CODE = '❌ Введите код из восьми цифр.'
     EXPIRED_CODE = '⌛ Время подтверждения истекло. Откройте /link и введите код ещё раз.'
     STATUSES = {
-        'delivering': '⌛ Отправляем код.',
-        'pending': '⌛ Ожидается согласие получателя.',
-        'discord_confirmed': '✅ Заявка подтверждена в Discord.',
-        'telegram_confirmed': '✅ Заявка подтверждена в Telegram.',
-        'completed': '✅ Привязка завершена.',
-        'cancelled': '❌ Заявка отменена.',
-        'declined': '❌ Заявка отклонена.',
-        'locked': '❌ Попытки ввода кода закончились.',
-        'delivery_failed': '❌ Бот не смог доставить код в личные сообщения.',
+        'delivering': '⌛ Отправляем код',
+        'pending': '⌛ Ожидается согласие получателя',
+        'discord_confirmed': '✅ Заявка подтверждена в Discord',
+        'telegram_confirmed': '✅ Заявка подтверждена в Telegram',
+        'completed': '✅ Привязка завершена',
+        'cancelled': '❌ Заявка отменена',
+        'declined': '❌ Заявка отклонена',
+        'locked': '❌ Попытки ввода кода закончились',
+        'delivery_failed': '❌ Бот не смог доставить код в личные сообщения',
     }
 
     @classmethod
     def status(cls, link: AccountLinkResponse) -> str:
         return cls.html.separator(n=2).join([
             cls.html('🔗 Привязка аккаунта').bold(),
-            cls.STATUSES.get(link.status, 'ℹ️ Статус заявки недоступен.'),
+            cls.STATUSES.get(link.status, 'ℹ️ Статус заявки недоступен'),
             cls.html(f'⚠️ {cls.warning(link)}').escape(),
         ])
 

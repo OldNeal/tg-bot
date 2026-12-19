@@ -1,5 +1,14 @@
 from aiogram.fsm.state import State, StatesGroup
 
+class HelpState(StatesGroup):
+    llm_question = State('ai_question')
+
+class LLMChatState(StatesGroup):
+    # Сохранённые в FSM имена используются действующими диалогами.
+    waiting = State('waiting', group_name='AIChatState')
+    generating = State('generating', group_name='AIChatState')
+
+
 class MainState(StatesGroup):
     setting_list_input = State()
     users_search = State()

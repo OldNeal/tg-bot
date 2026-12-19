@@ -248,7 +248,7 @@ class MainService(SettingListMixin, BaseService):
     USER_SETTING_CHOICES = {
         'notify_platform': {'auto': 'Все подключённые платформы', 'telegram': 'Telegram', 'discord': 'Discord', 'both': 'Telegram и Discord'},
         'notify_type': {
-            'ephemeral_message': 'Эфемерное сообщение',
+            'ephemeral_message': 'Сообщение только для вас',
             'private_chat': 'В личный чат с ботом',
         },
     }

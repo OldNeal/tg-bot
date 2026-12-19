@@ -2,9 +2,14 @@ from app.exception.base import CoreError
 from app.logic.achievement import achievement_collection
 from app.logic.base import BaseLogic
 from app.logic.utils import class_decor
+from app.logic.llm_prompts import command_context
 
 @class_decor
 class MainLogic(BaseLogic):
+    async def command_help_llm(self, question: str):
+        query = self.schemas.QueryLLMAsk(prompt=question, system=command_context(), max_tokens=1500)
+        return await self.client.llm_ask_llm_ask_post(query)
+
     async def earned_achievement_choices(self) -> dict[str, str]:
         entries = await achievement_collection(self.client)
         return {entry.code: entry.name for entry in entries if entry.earned_at is not None}

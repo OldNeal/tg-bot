@@ -1,3 +1,4 @@
+from app.command_metadata import COMMAND_METADATA
 from telegram_click_aio.decorator import command
 from aiogram.types import Message, CallbackQuery
 from aiogram import Router, F, flags
@@ -8,12 +9,30 @@ from app.service.help import HelpService
 from app.service.utils import DEFAULT_BOT_ERROR_HANDLER
 from app.tg.args import Optionals
 from app.tg.callback.base import MenuCall
-from app.tg.callback.help import BeyonderSistemCall, CmdListCall, SettingsHelpCall
+from app.tg.callback.help import BeyonderSistemCall, CmdListCall, SettingsHelpCall, HelpLLMCall, HelpLLMCancelCall
+from app.tg.fsm.state import HelpState
 from app.tg.middlewares import ServiceMiddleware
 
 help_router = Router()
 help_router.message.middleware(ServiceMiddleware(HelpService))
 help_router.callback_query.middleware(ServiceMiddleware(HelpService))
+
+
+@help_router.callback_query(HelpLLMCall.filter())
+async def llm_start(callback: CallbackQuery, service: HelpService):
+    await callback.answer()
+    await service.llm_start()
+
+
+@help_router.callback_query(HelpLLMCancelCall.filter())
+async def llm_cancel(callback: CallbackQuery, service: HelpService):
+    await callback.answer()
+    await service.llm_cancel()
+
+
+@help_router.message(HelpState.llm_question, F.text, ~F.text.startswith('/'))
+async def llm_question(message: Message, service: HelpService):
+    await service.llm_question(message.text)
 
 @help_router.callback_query(MenuCall.filter(F.where == 'help'))
 async def main_menu_call(callback: CallbackQuery, callback_data: MenuCall, service: HelpService):
@@ -41,7 +60,7 @@ async def settings_help_call(callback: CallbackQuery, callback_data: SettingsHel
 @help_router.message(Command('help'))
 @command(
     name='help',
-    description='Получить список команд',
+    description=COMMAND_METADATA['help']['description'],
     arguments=[
         Optionals.tg_id,
         Optionals.to_json,

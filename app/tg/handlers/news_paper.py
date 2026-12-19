@@ -1,3 +1,4 @@
+from app.command_metadata import COMMAND_METADATA
 from app.tg.callback.setting_list import PaperListCall
 from aiogram import F, Router
 from aiogram.filters import Command
@@ -49,7 +50,7 @@ async def main_menu_call(callback: CallbackQuery, callback_data: MenuCall, servi
 @news_paper_router.message(Command('newspaper'), F.text.contains('search'))
 @command(
     name='newspaper search',
-    description='Найти газету',
+    description=COMMAND_METADATA['newspaper search']['description'],
     arguments=[
         Requireds.news_paper_mode,
         Optionals.value,
@@ -201,7 +202,7 @@ async def search_text_state(message: Message, service: NewsPaperService):
 @news_paper_router.message(Command('newspaper'), F.text.contains('settings'))
 @command(
     name='newspaper settings',
-    description='Настройки газеты',
+    description=COMMAND_METADATA['newspaper settings']['description'],
     arguments=[
         Requireds.news_paper_mode,
         Requireds.news_paper_id,
@@ -312,7 +313,7 @@ async def setting_text_state(message: Message, service: NewsPaperService):
 @news_paper_router.message(Command('newspaper'), F.text.contains('all'))
 @command(
     name='newspaper all',
-    description='Показать все газеты',
+    description=COMMAND_METADATA['newspaper all']['description'],
     arguments=[
         Requireds.news_paper_mode,
         Optionals.to_json,
@@ -331,7 +332,7 @@ async def all_newspapers(
 @news_paper_router.message(Command('newspaper'), F.text.contains('list'))
 @command(
     name='newspaper list',
-    description='Показать список газет',
+    description=COMMAND_METADATA['newspaper list']['description'],
     arguments=[
         Requireds.news_paper_mode,
         Optionals.to_json,
@@ -350,7 +351,7 @@ async def list_newspapers(
 @news_paper_router.message(Command('newspaper'), F.text.contains('editors'))
 @command(
     name='newspaper editors',
-    description='Найти газеты, где пользователь редактор',
+    description=COMMAND_METADATA['newspaper editors']['description'],
     arguments=[
         Requireds.news_paper_mode,
         Optionals.to_json,
@@ -369,7 +370,7 @@ async def editors(
 @news_paper_router.message(Command('newspaper'), F.text.contains('info'))
 @command(
     name='newspaper info',
-    description='Получить информацию о газете',
+    description=COMMAND_METADATA['newspaper info']['description'],
     arguments=[
         Requireds.news_paper_mode,
         Optionals.optional_news_paper_id,
@@ -390,7 +391,7 @@ async def info(
 @news_paper_router.message(Command('newspaper'), F.text.contains('capture'))
 @command(
     name='newspaper capture',
-    description='Захватить газету',
+    description=COMMAND_METADATA['newspaper capture']['description'],
     arguments=[
         Requireds.news_paper_mode,
         Requireds.news_paper_id,
@@ -409,7 +410,7 @@ async def capture(
 @news_paper_router.message(Command('newspaper'), F.text.contains('readers'))
 @command(
     name='newspaper readers',
-    description='Показать список подписок',
+    description=COMMAND_METADATA['newspaper readers']['description'],
     arguments=[
         Requireds.news_paper_mode,
         Optionals.news_paper_id,
@@ -492,7 +493,7 @@ async def to_give_news_paper_call(
 @news_paper_router.message(Command('newspaper'), F.text.contains('create'))
 @command(
     name='newspaper create',
-    description='Создать газету',
+    description=COMMAND_METADATA['newspaper create']['description'],
     arguments=[
         Requireds.news_paper_mode,
         Optionals.news_paper_name,
@@ -523,7 +524,7 @@ async def create_text_state(message: Message, service: NewsPaperService):
 @news_paper_router.message(Command('newspaper'), F.text.contains('sub'), F.text.not_contains('unsub'))
 @command(
     name='newspaper subscribe',
-    description='Подписаться на газету',
+    description=COMMAND_METADATA['newspaper subscribe']['description'],
     arguments=[
         Requireds.news_paper_mode,
         Optionals.optional_news_paper_id,
@@ -545,7 +546,7 @@ async def subscribe(
 @news_paper_router.message(Command('newspaper'), F.text.contains('unsub'))
 @command(
     name='newspaper unsubscribe',
-    description='Отписаться от газеты',
+    description=COMMAND_METADATA['newspaper unsubscribe']['description'],
     arguments=[
         Requireds.news_paper_mode,
         Optionals.optional_news_paper_id,
@@ -566,7 +567,7 @@ async def unsubscribe(
 @news_paper_router.message(Command('newspaper'), F.text.contains('notify'))
 @command(
     name='newspaper notify',
-    description='Уведомить читателей газеты',
+    description=COMMAND_METADATA['newspaper notify']['description'],
     arguments=[
         Requireds.news_paper_mode,
         Optionals.optional_news_paper_id,
@@ -585,7 +586,7 @@ async def notify(
 @news_paper_router.message(Command('newspaper'), F.text.contains('make'))
 @command(
     name='newspaper make',
-    description='Назначить редактора газеты',
+    description=COMMAND_METADATA['newspaper make']['description'],
     arguments=[
         Requireds.news_paper_mode,
         Optionals.optional_news_paper_id,
@@ -610,7 +611,7 @@ async def make_editor(
 @news_paper_router.message(Command('newspaper'), F.text.contains('fire'))
 @command(
     name='newspaper fire',
-    description='Снять редактора газеты',
+    description=COMMAND_METADATA['newspaper fire']['description'],
     arguments=[
         Requireds.news_paper_mode,
         Optionals.optional_news_paper_id,
@@ -635,7 +636,7 @@ async def fire_editor(
 @news_paper_router.message(Command('sub'))
 @command(
     name='sub',
-    description='Подписаться на газету',
+    description=COMMAND_METADATA['sub']['description'],
     arguments=[
         Optionals.news_paper_name,
         Optionals.optional_news_paper_id,
@@ -659,7 +660,7 @@ async def subscribe_command(
 @news_paper_router.message(Command('unsub'))
 @command(
     name='unsub',
-    description='Отписаться от газеты',
+    description=COMMAND_METADATA['unsub']['description'],
     arguments=[
         Optionals.optional_news_paper_id,
         Optionals.to_json,
@@ -678,7 +679,7 @@ async def unsubscribe_command(
 @news_paper_router.message(Command('notify'))
 @command(
     name='notify',
-    description='Уведомить читателей газеты',
+    description=COMMAND_METADATA['notify']['description'],
     arguments=[
         Optionals.optional_news_paper_id,
     ],
@@ -695,7 +696,7 @@ async def notify_command(
 @news_paper_router.message(Command('make'))
 @command(
     name='make',
-    description='Назначить редактора газеты',
+    description=COMMAND_METADATA['make']['description'],
     arguments=[
         Requireds.news_paper_id,
         Optionals.tg_id,
@@ -718,7 +719,7 @@ async def make_editor_command(
 @news_paper_router.message(Command('fire'))
 @command(
     name='fire',
-    description='Снять редактора газеты',
+    description=COMMAND_METADATA['fire']['description'],
     arguments=[
         Requireds.news_paper_id,
         Optionals.tg_id,
@@ -740,7 +741,7 @@ async def fire_editor_command(
 @news_paper_router.message(Command('newspaper'))
 @command(
     name='newspaper',
-    description='Уведомить читателей газеты',
+    description=COMMAND_METADATA['newspaper']['description'],
     error_handler=DEFAULT_BOT_ERROR_HANDLER
 )
 async def newspaper_menu(

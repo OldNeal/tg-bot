@@ -1,3 +1,4 @@
+from app.command_metadata import COMMAND_METADATA
 from datetime import datetime, timedelta
 
 from telegram_click_aio.decorator import command
@@ -41,7 +42,7 @@ beyonder_router.callback_query.middleware(ServiceMiddleware(BeyonderService))
         Optionals.is_reply,
         Optionals.is_admin
     ],
-    description='Карточка потустороннего',
+    description=COMMAND_METADATA['beyonder']['description'],
     error_handler=DEFAULT_BOT_ERROR_HANDLER
 )
 async def cmd(
@@ -110,7 +111,7 @@ async def study_method_action_input(message: Message, service: BeyonderService):
 @beyonder_router.message(Command('drink'))
 @command(
     name='drink',
-    description='Выпить зелье',
+    description=COMMAND_METADATA['drink']['description'],
     arguments=[
         Optionals.path_name,
         Optionals.drink_seq,
@@ -178,7 +179,7 @@ async def call(
 @beyonder_router.message(Command('upseq'))
 @command(
     name='upseq',
-    description='Поднять последовательонсть',
+    description=COMMAND_METADATA['upseq']['description'],
     arguments=[
         Optionals.seq,
         Optionals.path_name,
@@ -205,7 +206,7 @@ async def cmd(
 @beyonder_router.message(Command('downseq'))
 @command(
     name='downseq',
-    description='Понизить последовательонсть',
+    description=COMMAND_METADATA['downseq']['description'],
     arguments=[
         Optionals.seq,
         Optionals.path_name,
@@ -232,7 +233,7 @@ async def cmd(
 @beyonder_router.message(Command('kill'))
 @command(
     name='kill',
-    description='Потерять контроль',
+    description=COMMAND_METADATA['kill']['description'],
     arguments=[
         Optionals.tg_id,
         Optionals.to_json,
@@ -280,7 +281,7 @@ async def call(
 @beyonder_router.message(Command('time'), F.text.contains('redact'))
 @command(
     name='time redact',
-    description='Изменить время продвижения',
+    description=COMMAND_METADATA['time redact']['description'],
     arguments=[
         Requireds.time_mode,
         Requireds.duration,
@@ -307,7 +308,7 @@ async def cmd(
 @beyonder_router.message(Command('time'), F.text.contains('replace'))
 @command(
     name='time replace',
-    description='Заменить время продвижения',
+    description=COMMAND_METADATA['time replace']['description'],
     arguments=[
         Requireds.time_mode,
         Requireds.date,
@@ -334,7 +335,7 @@ async def cmd(
 @beyonder_router.message(Command('time'), F.text.contains('info'))
 @command(
     name='time info',
-    description='Узнать информацию о продвижении',
+    description=COMMAND_METADATA['time info']['description'],
     arguments=[
         Optionals.time_mode,
         Optionals.tg_id,
@@ -359,7 +360,7 @@ async def cmd(
 @beyonder_router.message(Command('time'))
 @command(
     name='time',
-    description='Узнать информацию о продвижении',
+    description=COMMAND_METADATA['time']['description'],
     arguments=[
         Optionals.tg_id,
         Optionals.to_json,

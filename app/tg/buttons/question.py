@@ -38,8 +38,7 @@ class QuestionIKB(BotIKB):
                     self.builder.button(text=label, callback_data=PendingOwnCall(
                         tg_id=self.tg_id, action='open', message_id=message_id, page=page))
                 else:
-                    chat_id = str(settings.question_moderation_chat_id)
-                    self.builder.button(text=label, url=f'https://t.me/c/{chat_id[4:]}/{message_id}')
+                    self.builder.button(text=label, callback_data=QuestionModerationCall(action='open', tg_id=int(payload['author_tg_id']), field=str(message_id)))
         if operation != 'mine':
             for value, label in (('create', '➕ Новые вопросы'), ('update', '✏️ Изменения вопросов')):
                 self.builder.button(
@@ -90,7 +89,10 @@ class QuestionIKB(BotIKB):
                 tg_id=self.tg_id, operation='mine', page=page))
         return self.builder.adjust(1).as_markup()
 
-    def pending_random(self, operation: str, author: int, page: int):
+    def pending_random(self, operation: str, author: int, page: int, payload: dict | None = None):
+        if payload:
+            self.builder.button(text='📋 Открыть карточку', callback_data=QuestionModerationCall(
+                action='open', tg_id=int(payload['author_tg_id']), field=str(payload['moderation_message_id'])))
         self.builder.button(text='🎲 Другая случайная заявка', callback_data=PendingRandomCall(
             tg_id=self.tg_id, operation=operation, author=author, page=page))
         self.builder.button(text='↩️ К каталогу', callback_data=PendingAuthorsCall(
@@ -233,7 +235,8 @@ class QuestionIKB(BotIKB):
         )
         return self.builder.adjust(1).as_markup()
 
-    def create_confirmation(self):
+    def create_confirmation(self, blocked: bool = False):
+        self.builder.button(text='🔎 Найти схожие вопросы', callback_data=QuestionCreateCall(action='similar', tg_id=self.tg_id))
         labels = {
             'body': '❔ Изменить вопрос',
             'description': '📜 Изменить описание',
@@ -250,14 +253,15 @@ class QuestionIKB(BotIKB):
                     tg_id=self.tg_id,
                 ),
             )
-        self.builder.button(
-            text='👻 Создать анонимно',
-            callback_data=QuestionCreateCall(action='submit', tg_id=self.tg_id, is_anonim=True),
-        )
-        self.builder.button(
-            text='✅ Создать вопрос',
-            callback_data=QuestionCreateCall(action='submit', tg_id=self.tg_id),
-        )
+        if not blocked:
+            self.builder.button(
+                text='👻 Создать анонимно',
+                callback_data=QuestionCreateCall(action='submit', tg_id=self.tg_id, is_anonim=True),
+            )
+            self.builder.button(
+                text='✅ Создать вопрос',
+                callback_data=QuestionCreateCall(action='submit', tg_id=self.tg_id),
+            )
         self.builder.button(
             text='❌ Отменить',
             callback_data=QuestionCreateCall(action='cancel', tg_id=self.tg_id),
@@ -299,7 +303,39 @@ class QuestionIKB(BotIKB):
         )
         return self.builder.adjust(1).as_markup()
 
+    def moderation_batch(self, author: int, message_id: int, count: int, page: int = 0, pending: set[int] | None = None):
+        start = page * 20
+        for index in range(start + 1, min(start + 20, count) + 1):
+            if pending is not None and index not in pending:
+                continue
+            self.builder.button(text=str(index), callback_data=QuestionModerationCall(
+                action='open', tg_id=author, field=str(-(message_id * 1000000 + index))))
+        self.builder.adjust(5)
+        for label, target in (('⬅️', page - 1), ('➡️', page + 1)):
+            if 0 <= target and target * 20 < count:
+                self.builder.row(InlineKeyboardButton(text=label, callback_data=QuestionModerationCall(
+                    action='batch', tg_id=author, field=f'{message_id},{count},{target}').pack()))
+        return self.builder.as_markup()
+
+    @staticmethod
+    def moderation_target(markup, target: int):
+        for row in markup.inline_keyboard:
+            for button in row:
+                call = QuestionModerationCall.unpack(button.callback_data)
+                call.field = f'{target},{call.field}'
+                button.callback_data = call.pack()
+        return markup
+
+    def moderation_notification(self, author_tg_id: int):
+        self.builder.button(text='📋 Открыть карточку', callback_data=QuestionModerationCall(action='open', tg_id=author_tg_id))
+        return self.builder.as_markup()
+
+    def moderation_similar(self, author_tg_id: int):
+        self.builder.button(text='↩️ К заявке', callback_data=QuestionModerationCall(action='open', tg_id=author_tg_id))
+        return self.builder.as_markup()
+
     def moderation_request(self, author_tg_id: int, moderator_tg_id: int | None = None, operation: str = 'create'):
+        self.builder.button(text='🔎 Найти схожие вопросы', callback_data=QuestionModerationCall(action='similar', tg_id=author_tg_id))
         self.builder.button(
                 text='✅ Опубликовать' if operation == 'update' else '✅ Создать',
                 callback_data=QuestionModerationCall(
@@ -321,6 +357,7 @@ class QuestionIKB(BotIKB):
                 tg_id=author_tg_id,
             ),
         )
+        self.builder.button(text='↩️ Свернуть карточку', callback_data=QuestionModerationCall(action='collapse', tg_id=author_tg_id))
         return self.builder.adjust(1).as_markup()
 
     def moderation_fields(self, author_tg_id: int):

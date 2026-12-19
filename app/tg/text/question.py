@@ -13,6 +13,12 @@ from app.tg.text.emodzi import Emodzi
 
 class QuestionText(BaseText):
     @classmethod
+    def moderation_notification(cls, data: dict):
+        heading = '✏️ Изменение вопроса' if data.get('operation') == 'update' else '📝 Новый вопрос'
+        body = str(data['request']['question']['body'])
+        return cls.html(heading).bold() + cls.html.separator(n=2) + cls.html(body).escape()
+
+    @classmethod
     def pending_questions_menu(cls):
         return cls.html('❔ Необработанные вопросы').bold() + '\n\nВыберите список заявок или откройте случайную заявку.'
 
@@ -37,10 +43,7 @@ class QuestionText(BaseText):
 
     @classmethod
     def pending_random(cls, payload: dict, moderation_chat_id: int):
-        link = cls.html('Открыть заявку для модерации').message_href(
-            int(payload['moderation_message_id']), chat_id=moderation_chat_id,
-        )
-        return cls.html('🎲 Случайная заявка').bold() + cls.html.separator(n=2) + cls.moderation_payload(payload) + cls.html.separator(n=2) + link
+        return cls.html('🎲 Случайная заявка').bold() + cls.html.separator(n=2) + cls.moderation_payload(payload)
 
     @classmethod
     def pending_random_empty(cls):
@@ -120,12 +123,13 @@ class QuestionText(BaseText):
     @classmethod
     def json_create_prompt(cls):
         return (
-            '📋 Отправьте JSON-объект или массив объектов с полями '
+            '📋 Отправьте JSON-объект или массив объектов сообщением либо текстовым файлом '
+            'в кодировке UTF-8 (до 2 МБ). Используйте поля '
             '<code>body</code>, <code>correct_answers</code>, '
             '<code>incorrect_answers</code> и необязательным '
             '<code>description</code>. Для каждого вопроса нужен минимум '
             'один правильный и три неправильных ответа. '
-            'Каждый вопрос будет отправлен модераторам отдельной заявкой.'
+            'Вопросы будут отправлены одним сообщением с отдельной карточкой для каждого.'
             + cls.html.separator(n=2)
             + '<code>{"body":"Вопрос?","description":"Описание",'
             '"correct_answers":["Да"],"incorrect_answers":["Нет","Возможно","Не знаю"]}</code>'
@@ -139,7 +143,7 @@ class QuestionText(BaseText):
     def json_create_result(cls, count: int):
         return (
             f'✅ Отправлено вопросов на модерацию: {count}. '
-            'Каждый вопрос рассматривается отдельно.'
+            'Каждый вопрос рассматривается отдельно в общей заявке.'
         )
 
     @classmethod
@@ -258,6 +262,23 @@ class QuestionText(BaseText):
           )
 
     @classmethod
+    def similarity_methods(cls, matches):
+        methods = {getattr(match, 'method', None) for match in matches}
+        labels = [label for method, label in (('ai', 'ИИ-анализ'), ('math', 'математическое сравнение')) if method in methods]
+        if None in methods or not labels:
+            labels.append('способ не указан')
+        return ', '.join(labels)
+
+    @classmethod
+    def similar_create_warning(cls, matches, blocked: bool):
+        if blocked:
+            blocking = [match for match in matches if match.similarity >= 0.9]
+            return f'\n\n⚠️ Найден вопрос со сходством 90% или выше ({cls.similarity_methods(blocking)}). Измените текст вопроса, чтобы продолжить.'
+        if matches:
+            return f'\n\n⚠️ Найдены схожие вопросы ({cls.similarity_methods(matches)}). Проверьте, не повторяется ли ваш вопрос.'
+        return ''
+
+    @classmethod
     def edit_confirmation(cls, data: dict):
         return cls.html('📝 Проверьте изменения вопроса').bold() + cls.html.separator(n=2) + cls.create_text(data)
 
@@ -297,6 +318,8 @@ class QuestionText(BaseText):
         else:
             text = cls.html('✏️ Изменение вопроса' if data.get('operation') == 'update' else '📝 Новый вопрос')
         text += cls.html.separator(n=2)
+        if data.get('batch_index'):
+            text += cls.html(f"Вопрос №{data['batch_index']} из {data['batch_count']}").bold() + cls.html.separator(n=2)
         text += cls.create_text(request)
         
         status = data.get('status', 'pending')

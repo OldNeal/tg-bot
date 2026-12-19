@@ -1,3 +1,4 @@
+from app.command_metadata import COMMAND_METADATA
 from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
@@ -19,7 +20,7 @@ shop_router.callback_query.middleware(ServiceMiddleware(ShopService))
 
 
 @shop_router.message(Command('shop'))
-@command(name='shop', description='Открыть магазин', error_handler=DEFAULT_BOT_ERROR_HANDLER)
+@command(name='shop', description=COMMAND_METADATA['shop']['description'], error_handler=DEFAULT_BOT_ERROR_HANDLER)
 async def shop_command(message: Message, service: ShopService):
     await service.show()
 

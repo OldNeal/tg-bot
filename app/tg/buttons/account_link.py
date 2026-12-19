@@ -22,14 +22,14 @@ class AccountLinkIKB(BotIKB):
         initiator = link.initiator_platform == 'telegram'
         buttons: list[tuple[str, LinkAction]] = []
         if final:
-            buttons.append(('✅ Подтвердить удаление и завершить', LinkAction.FINISH))
+            buttons.append(('✅ Удалить и завершить', LinkAction.FINISH))
         elif initiator and link.status == 'discord_confirmed':
             buttons.append(('🔑 Ввести код', LinkAction.CODE))
         elif not initiator and link.status == 'pending':
             buttons.append(('✅ Подтвердить удаление', LinkAction.ACCEPT))
         if active:
             buttons.append(('❌ Отменить' if initiator else '❌ Отклонить', LinkAction.CLOSE))
-            buttons.append(('🔄 Обновить статус', LinkAction.SHOW))
+            buttons.append(('🔄 Обновить', LinkAction.SHOW))
         return self.actions(link.request_id, buttons)
 
     def invitation(self, request_id: str) -> InlineKeyboardMarkup | None:
