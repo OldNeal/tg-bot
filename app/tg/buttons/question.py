@@ -69,7 +69,7 @@ class QuestionIKB(BotIKB):
             sizes.append(1)
         self.builder.adjust(*(sizes or [1]))
         navigation = []
-        for label, offset in (('−5', -5), ('⬅️ Назад', -1), ('➡️ Вперёд', 1), ('+5', 5)):
+        for label, offset in (('⏪', -5), ('⬅️', -1), ('➡️', 1), ('⏩', 5)):
             target = page + offset
             if 0 <= target < page_count:
                 navigation.append(InlineKeyboardButton(
@@ -121,7 +121,7 @@ class QuestionIKB(BotIKB):
                 tg_id=self.tg_id, operation=operation, author=author_id, mode='questions'))
         self.builder.adjust(1)
         navigation = []
-        for label, target in (('⬅️ Назад', page - 1), ('➡️ Вперёд', page + 1)):
+        for label, target in (('⬅️', page - 1), ('➡️', page + 1)):
             if 0 <= target < page_count:
                 navigation.append(InlineKeyboardButton(text=label, callback_data=PendingAuthorsCall(
                     tg_id=self.tg_id, operation=operation, page=target).pack()))
@@ -194,7 +194,7 @@ class QuestionIKB(BotIKB):
         self.builder.adjust(1)
 
         pages = []
-        for offset, label in ((-5, '−5'), (-1, '⬅️'), (1, '➡️'), (5, '+5')):
+        for offset, label in ((-5, '⏪'), (-1, '⬅️'), (1, '➡️'), (5, '⏩')):
             target = page + offset
             if 0 <= target < max_page:
                 pages.append(InlineKeyboardButton(
