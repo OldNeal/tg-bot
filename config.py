@@ -10,6 +10,7 @@ from aiogram.fsm.storage.redis import RedisStorage
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import (BotCommand,
                            BotCommandScopeChat,
+                           BotCommandScopeChatAdministrators,
                            BotCommandScopeAllPrivateChats,
                            BotCommandScopeAllGroupChats,
                            BotCommandScopeAllChatAdministrators,
@@ -146,4 +147,8 @@ async def to_menu_cmds():
     await bot.set_my_commands(
         moderation_menu,
         scope=BotCommandScopeChat(chat_id=settings.question_moderation_chat_id),
+    )
+    await bot.set_my_commands(
+        moderation_menu,
+        scope=BotCommandScopeChatAdministrators(chat_id=settings.question_moderation_chat_id),
     )

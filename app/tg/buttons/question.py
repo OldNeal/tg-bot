@@ -9,6 +9,7 @@ from app.tg.callback.question import (
     PendingQuestionsPageCall,
     PendingAuthorsCall,
     PendingRandomCall,
+    PendingModerationOpenCall,
     PendingOwnCall,
     PendingQuestionsRefreshCall,
     QuestionMenuCall,
@@ -38,7 +39,9 @@ class QuestionIKB(BotIKB):
                     self.builder.button(text=label, callback_data=PendingOwnCall(
                         tg_id=self.tg_id, action='open', message_id=message_id, page=page))
                 else:
-                    self.builder.button(text=label, callback_data=QuestionModerationCall(action='open', tg_id=int(payload['author_tg_id']), field=str(message_id)))
+                    self.builder.button(text=label, callback_data=PendingModerationOpenCall(
+                        tg_id=int(payload['author_tg_id']), message_id=message_id,
+                        operation=operation, page=page, filtered=bool(author)))
         if operation != 'mine':
             for value, label in (('create', '➕ Новые вопросы'), ('update', '✏️ Изменения вопросов')):
                 self.builder.button(
@@ -57,9 +60,17 @@ class QuestionIKB(BotIKB):
                 text='🔄 Обновить список',
                 callback_data=(PendingAuthorsCall(tg_id=self.tg_id, operation=operation, author=author, page=page, mode='questions') if author else PendingQuestionsPageCall(tg_id=self.tg_id, operation=operation, page=page, refresh=True)),
             )
-        self.builder.adjust(1)
+        sizes = [1] * len(payloads or []) if operation in ('mine', 'create', 'update') else []
+        if operation != 'mine':
+            sizes.extend([2, 2 if operation in ('create', 'update') else 1])
+        if author and operation in ('create', 'update'):
+            sizes.append(1)
+        if operation:
+            sizes.append(1)
+        self.builder.adjust(*(sizes or [1]))
         navigation = []
-        for label, target in (('⬅️ Назад', page - 1), ('➡️ Вперёд', page + 1)):
+        for label, offset in (('−5', -5), ('⬅️ Назад', -1), ('➡️ Вперёд', 1), ('+5', 5)):
+            target = page + offset
             if 0 <= target < page_count:
                 navigation.append(InlineKeyboardButton(
                     text=label,
@@ -67,6 +78,11 @@ class QuestionIKB(BotIKB):
                 ))
         if navigation:
             self.builder.row(*navigation)
+        if operation == 'mine':
+            self.builder.row(InlineKeyboardButton(
+                text='↩️ К меню вопросов',
+                callback_data=QuestionMenuCall(action='menu', tg_id=self.tg_id).pack(),
+            ))
         return self.builder.as_markup()
 
     def pending_own(self, message_id: int, page: int, *, confirm: bool = False, prompt: bool = False):
@@ -334,7 +350,7 @@ class QuestionIKB(BotIKB):
         self.builder.button(text='↩️ К заявке', callback_data=QuestionModerationCall(action='open', tg_id=author_tg_id))
         return self.builder.as_markup()
 
-    def moderation_request(self, author_tg_id: int, moderator_tg_id: int | None = None, operation: str = 'create'):
+    def moderation_request(self, author_tg_id: int, moderator_tg_id: int | None = None, operation: str = 'create', *, show_collapse: bool = False):
         self.builder.button(text='🔎 Найти схожие вопросы', callback_data=QuestionModerationCall(action='similar', tg_id=author_tg_id))
         self.builder.button(
                 text='✅ Опубликовать' if operation == 'update' else '✅ Создать',
@@ -357,7 +373,8 @@ class QuestionIKB(BotIKB):
                 tg_id=author_tg_id,
             ),
         )
-        self.builder.button(text='↩️ Свернуть карточку', callback_data=QuestionModerationCall(action='collapse', tg_id=author_tg_id))
+        if show_collapse:
+            self.builder.button(text='↩️ Свернуть карточку', callback_data=QuestionModerationCall(action='collapse', tg_id=author_tg_id))
         return self.builder.adjust(1).as_markup()
 
     def moderation_fields(self, author_tg_id: int):

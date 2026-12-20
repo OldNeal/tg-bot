@@ -25,6 +25,7 @@ from app.tg.callback.question import (
     PendingQuestionsPageCall,
     PendingAuthorsCall,
     PendingRandomCall,
+    PendingModerationOpenCall,
     PendingOwnCall,
     PendingQuestionsRefreshCall,
 )
@@ -124,6 +125,15 @@ async def pending_questions_refresh_call(
 @question_router.callback_query(PendingOwnCall.filter())
 async def pending_own_call(callback: CallbackQuery, callback_data: PendingOwnCall, service: QuestionService):
     await service.pending_own_action(callback_data.action, callback_data.message_id, callback_data.page, callback_data.field)
+    await callback.answer()
+
+
+@question_router.callback_query(PendingModerationOpenCall.filter())
+async def pending_moderation_open_call(callback: CallbackQuery, callback_data: PendingModerationOpenCall, service: QuestionService):
+    await service.moderate(
+        'open', str(callback_data.message_id), callback_data.tg_id,
+        list_context=(callback_data.operation, callback_data.page, callback_data.tg_id if callback_data.filtered else 0),
+    )
     await callback.answer()
 
 

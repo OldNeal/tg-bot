@@ -15,6 +15,8 @@ from app.service.base import BaseService, AnswerBody, Answer
 from app.logic.question import QuestionLogic
 from app.tg.text.question import QuestionText
 from app.tg.buttons.question import QuestionIKB
+from app.tg.callback.question import PendingAuthorsCall, PendingQuestionsPageCall, PendingRandomCall
+from aiogram.types import InlineKeyboardButton
 from app.tg.fsm.state import QuestionState
 from app.tg.fsm.utils import QuestionFSM
 from app.exception.question import (
@@ -274,10 +276,10 @@ class QuestionService(BaseService):
                 reply_markup=self.IKB.new.pending_random(operation, author, page),
             )])
         payload = random.choice(payloads)
-        return await self.answer([AnswerBody(
-            text=self.text.pending_random(payload, self.settings.question_moderation_chat_id),
-            reply_markup=self.IKB.new.pending_random(operation, author, page, payload),
-        )])
+        return await self.moderate(
+            'open', str(payload['moderation_message_id']), int(payload['author_tg_id']),
+            list_context=(operation, page, author), random_context=True,
+        )
 
     async def pending_authors(self, operation: str, page: int = 0):
         await self.require_moderator()
@@ -341,6 +343,10 @@ class QuestionService(BaseService):
                    if item.get('batch_message_id') == message_id and item.get('batch_index')}
         return self.IKB.new.moderation_batch(author, message_id, count, page, pending)
 
+    @staticmethod
+    def moderation_notification_view(payload: dict, view_id: int) -> bool:
+        return view_id in (int(payload['moderation_message_id']), payload.get('batch_message_id'))
+
     async def update_moderation_message(self, payload: dict):
         namespace = self.question_update_namespace if payload.get('operation') == 'update' else self.question_create_namespace
         await self.store.question.save_moderation(namespace, self.settings.question_moderation_chat_id, payload, self.settings.data_ttl)
@@ -353,6 +359,7 @@ class QuestionService(BaseService):
                     int(payload['author_tg_id']),
                     self.tg_id,
                     payload.get('operation', 'create'),
+                    show_collapse=self.moderation_notification_view(payload, self.message.message_id),
                 )
                 if payload.get('status', 'pending') == 'pending'
                 else (await self.moderation_batch_keyboard(int(payload['author_tg_id']), payload['batch_message_id'], payload['batch_count']) if payload.get('batch_message_id') else None)
@@ -1072,6 +1079,8 @@ class QuestionService(BaseService):
         action: str,
         field: str = '',
         author_tg_id: int | None = None,
+        list_context: tuple[str, int, int] | None = None,
+        random_context: bool = False,
     ):
         await self.require_moderator()
         if author_tg_id is None:
@@ -1085,6 +1094,7 @@ class QuestionService(BaseService):
         if head.lstrip('-').isdigit():
             target, field = int(head), tail
         payload, request, author_tg_id = await self.moderation_payload(author_tg_id, target)
+        show_collapse = self.moderation_notification_view(payload, self.message.message_id)
         def targeted(markup):
             return self.IKB.moderation_target(markup, target)
 
@@ -1094,12 +1104,23 @@ class QuestionService(BaseService):
                 reply_markup=await self.moderation_batch_keyboard(author_tg_id, payload['batch_message_id'], payload['batch_count']))
         if action in ('open', 'collapse'):
             await self.clear_moderation_state()
+            markup = targeted(self.IKB.new.moderation_request(author_tg_id, self.tg_id, payload.get('operation', 'create'), show_collapse=show_collapse)
+                              if action == 'open' else self.IKB.new.moderation_notification(author_tg_id))
+            if action == 'open' and list_context:
+                operation, page, author = list_context
+                if random_context:
+                    markup.inline_keyboard.append([InlineKeyboardButton(
+                        text='🎲 Другая случайная заявка',
+                        callback_data=PendingRandomCall(tg_id=self.tg_id, operation=operation, author=author, page=page).pack(),
+                    )])
+                back = (PendingAuthorsCall(tg_id=self.tg_id, operation=operation, author=author, page=page, mode='questions')
+                        if author else PendingQuestionsPageCall(tg_id=self.tg_id, operation=operation, page=page))
+                markup.inline_keyboard.append([InlineKeyboardButton(text='↩️ К списку заявок', callback_data=back.pack())])
             return await self.bot.edit_message_text(
                 chat_id=self.chat.id,
                 message_id=self.message.message_id,
                 text=self.text.moderation_payload(payload) if action == 'open' else self.text.moderation_notification(payload),
-                reply_markup=targeted(self.IKB.new.moderation_request(author_tg_id, self.tg_id, payload.get('operation', 'create'))
-                              if action == 'open' else self.IKB.new.moderation_notification(author_tg_id)),
+                reply_markup=markup,
             )
         if action == 'similar':
             await self.callback.answer()
@@ -1113,7 +1134,7 @@ class QuestionService(BaseService):
                 await self.bot.edit_message_text(
                     chat_id=self.chat.id, message_id=self.message.message_id,
                     text=self.text.moderation_payload(payload),
-                    reply_markup=targeted(self.IKB.new.moderation_request(author_tg_id, self.tg_id, payload.get('operation', 'create'))),
+                    reply_markup=targeted(self.IKB.new.moderation_request(author_tg_id, self.tg_id, payload.get('operation', 'create'), show_collapse=show_collapse)),
                 )
                 raise
             own_id = payload.get('question_id') if payload.get('operation') == 'update' else None
@@ -1148,6 +1169,7 @@ class QuestionService(BaseService):
                     author_tg_id,
                     self.tg_id,
                     payload.get('operation', 'create'),
+                    show_collapse=show_collapse,
                 )),
             )
         if action == 'field':
@@ -1272,14 +1294,16 @@ class QuestionService(BaseService):
         payload['request'] = updated_request.model_dump(mode='json', exclude_unset=True)
         namespace = self.question_update_namespace if payload.get('operation') == 'update' else self.question_create_namespace
         await self.store.question.save_moderation(namespace, self.settings.question_moderation_chat_id, payload, self.settings.data_ttl)
+        view_id = await self.fsm.get_value('moderation_view_id') or message_id
         await self.bot.edit_message_text(
             text=self.text.moderation_payload(payload),
             chat_id=chat_id,
-            message_id=await self.fsm.get_value('moderation_view_id') or message_id,
+            message_id=view_id,
             reply_markup=self.IKB.moderation_target(self.IKB.new.moderation_request(
                 int(payload['author_tg_id']),
                 self.tg_id,
                 payload.get('operation', 'create'),
+                show_collapse=self.moderation_notification_view(payload, view_id),
             ), int(message_id)),
         )
         await self.clear_moderation_state()

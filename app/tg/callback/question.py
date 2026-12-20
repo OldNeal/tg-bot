@@ -96,6 +96,14 @@ class PendingRandomCall(BaseCall, prefix='pqrand', full_name='pending_random'):
     page: int = 0
 
 
+class PendingModerationOpenCall(BaseCall, prefix='pmo', full_name='pending_moderation_open'):
+    is_check: bool = False
+    message_id: int
+    operation: str
+    page: int = 0
+    filtered: bool = False
+
+
 class PendingOwnCall(BaseCall, prefix='pqo', full_name='pending_own'):
     action: str
     message_id: int
