@@ -59,6 +59,7 @@ main_router.callback_query.middleware(ServiceMiddleware(MainService))
 main_router.include_routers(
     llm_chat_router,
     account_link_router,
+    achievement_router,
     shop_router,
     chat_router,
     history_edit_router,
