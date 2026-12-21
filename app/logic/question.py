@@ -21,6 +21,9 @@ class QuestionLogic(BaseLogic):
             per_page=10,
         )
 
+    async def created_count(self):
+        return (await self.client.question_author_count(author_user_id=self.user_id)).count
+
     async def author(self, question_id: int):
         return await self.client.question_author(
             question_id=question_id, headers=self.admin_headers(is_admin=True),

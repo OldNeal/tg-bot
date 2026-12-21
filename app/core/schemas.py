@@ -587,6 +587,11 @@ class AnswerQuestionAuthor(pydantic.BaseModel):
     author_tg_id: int | None = None
 
 
+class AnswerQuestionAuthorCount(pydantic.BaseModel):
+    author_user_id: int
+    count: int
+
+
 class AnswerQuestionStatistics(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None

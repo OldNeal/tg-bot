@@ -9,6 +9,11 @@ client = clientele_api.APIClient(config=config.Config())
 ai_client = clientele_api.APIClient(config=config.Config(timeout=300.0))
 
 
+@client.get('/player/question/author/count', response_map={200: schemas.AnswerQuestionAuthorCount, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 404: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 500: schemas.BaseExceptionResponse})
+async def question_author_count_player_question_author_count_get(result: schemas.AnswerQuestionAuthorCount | schemas.BaseExceptionResponse | schemas.HTTPValidationError, author_user_id: int) -> schemas.AnswerQuestionAuthorCount | schemas.BaseExceptionResponse | schemas.HTTPValidationError:
+    return result
+
+
 @client.get('/health/postgres', response_map={200: schemas.PingResponse})
 async def ping_postgres(result: schemas.PingResponse) -> schemas.PingResponse:
     return result

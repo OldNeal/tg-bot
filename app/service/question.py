@@ -266,6 +266,30 @@ class QuestionService(BaseService):
 
     async def resend_pending_question(self, payload: dict, page: int):
         operation = payload.get('operation', 'create')
+        if operation == 'create' and await self.can_publish_without_moderation():
+            matches = (await self.logic.similar(payload['request']['question']['body'])).questions
+            if self.tg_id != self.settings.owner and any(match.similarity >= 0.9 for match in matches):
+                return await self.answer_question_step([AnswerBody(
+                    text=self.text.json_create_error('Найден существующий вопрос со сходством 90% или выше. Измените вопрос перед публикацией.'),
+                    reply_markup=self.IKB.new.pending_own(int(payload['moderation_message_id']), page),
+                )])
+            created = await self.publish_without_moderation(payload)
+            payload.update(status='approved', question_id=created.question.question_id)
+            await self.save_pending_change(payload)
+            if payload.get('batch_message_id'):
+                try:
+                    await self.bot.edit_message_reply_markup(
+                        chat_id=self.settings.question_moderation_chat_id,
+                        message_id=payload['batch_message_id'],
+                        reply_markup=await self.moderation_batch_keyboard(self.tg_id, payload['batch_message_id'], payload['batch_count']),
+                    )
+                except TelegramAPIError as error:
+                    self.botlog.logger.warning(error)
+            await self.fsm.set_state()
+            return await self.answer_question_step([AnswerBody(
+                text=self.text.moderation_author_approved(payload['request']['question']['body'], created.activity_points),
+                reply_markup=self.IKB.new.menu(),
+            )])
         topic_id = self.settings.question_update_topic_id if operation == 'update' else self.settings.question_create_topic_id
         new_payload = {key: value for key, value in payload.items()
                        if key not in ('moderation_message_id', 'batch_message_id', 'batch_index', 'batch_count')}
@@ -1299,7 +1323,7 @@ class QuestionService(BaseService):
             return False
         if await self.store.question.auto_create_blocked(self.tg_id):
             return False
-        return (await self.logic.mine()).count > 25
+        return await self.logic.created_count() > 25
 
     async def publish_without_moderation(self, payload: dict):
         request = QueryQuestionCreate.model_validate(payload['request'])

@@ -14,13 +14,10 @@ from app.tg.text.emodzi import Emodzi
 class QuestionText(BaseText):
     @classmethod
     def auto_created_notification(cls, data: dict, question_id: int):
-        body = str(data['request']['question']['body'])[:1000]
-        text = cls.html('✅ Вопрос опубликован без модерации').bold()
-        text += cls.html.separator(n=2) + cls.html(body).escape()
-        text += cls.html.separator() + cls.html(f'ID вопроса: {question_id}').escape()
-        if not data.get('is_anonim'):
-            text += cls.html.separator() + cls.html('Автор: ') + cls.html(data['author_name']).escape().openmessage(int(data['author_tg_id']))
-        return text
+        card = {**data, 'status': 'approved'}
+        return (cls.html('✅ Вопрос опубликован без модерации').bold()
+                + cls.html.separator(n=2) + cls.moderation_payload(card)
+                + cls.html.separator(n=2) + cls.html(f'ID вопроса: {question_id}').escape())
 
     @classmethod
     def moderation_batch_notification(cls, payloads: list[dict]):
@@ -169,7 +166,7 @@ class QuestionText(BaseText):
             '<code>incorrect_answers</code> и необязательным '
             '<code>description</code>. Для каждого вопроса нужен минимум '
             'один правильный и три неправильных ответа. '
-            'Вопросы отправятся на модерацию или будут опубликованы сразу, если у вас уже больше 25 опубликованных вопросов и настроена отдельная тема уведомлений.'
+            'Вопросы отправятся на модерацию или будут опубликованы сразу, если вы уже создали больше 25 вопросов и настроена отдельная тема уведомлений.'
             + cls.html.separator(n=2)
             + '<code>{"body":"Вопрос?","description":"Описание",'
             '"correct_answers":["Да"],"incorrect_answers":["Нет","Возможно","Не знаю"]}</code>'
