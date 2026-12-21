@@ -74,6 +74,10 @@ class QuestionText(BaseText):
         return cls.html('🎲 Случайная заявка').bold() + cls.html.separator(n=2) + cls.moderation_payload(payload)
 
     @classmethod
+    def pending_resent(cls):
+        return '✅ Заявка повторно отправлена на модерацию.'
+
+    @classmethod
     def pending_random_empty(cls):
         return '❌ По выбранным условиям заявки не найдены'
 
@@ -365,6 +369,8 @@ class QuestionText(BaseText):
             text += cls.html.separator(n=2) + ('✅ Изменения опубликованы' if data.get('operation') == 'update' else '✅ Вопрос создан')
         elif status == 'withdrawn':
             text += cls.html.separator(n=2) + '🗑 Заявка отозвана автором'
+        elif status == 'resent':
+            text += cls.html.separator(n=2) + '🔄 Заявка отправлена заново'
         elif status == 'rejected':
             text += (
                 cls.html.separator(n=2)

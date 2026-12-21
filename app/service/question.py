@@ -227,6 +227,10 @@ class QuestionService(BaseService):
     async def pending_own_action(self, action: str, message_id: int, page: int = 0, field: str = ''):
         await self.require_private_chat()
         payload = await self.load_pending(self.tg_id, message_id)
+        if action == 'resend':
+            if payload.get('operation', 'create') not in ('create', 'update'):
+                raise QuestionModerationRequestError()
+            return await self.resend_pending_question(payload, page)
         if action == 'withdraw':
             payload['status'] = 'withdrawn'
             await self.save_pending_change(payload)
@@ -258,6 +262,52 @@ class QuestionService(BaseService):
             text += self.text.html.separator(n=2) + 'Отозвать эту заявку?'
         return await self.answer_question_step([AnswerBody(
             text=text, reply_markup=self.IKB.new.pending_own(message_id, page, confirm=action == 'confirm', report=payload.get('operation') == 'report'),
+        )])
+
+    async def resend_pending_question(self, payload: dict, page: int):
+        operation = payload.get('operation', 'create')
+        topic_id = self.settings.question_update_topic_id if operation == 'update' else self.settings.question_create_topic_id
+        new_payload = {key: value for key, value in payload.items()
+                       if key not in ('moderation_message_id', 'batch_message_id', 'batch_index', 'batch_count')}
+        [message] = await self.text_broadcast([Answer(
+            chat_tg_id=self.settings.question_moderation_chat_id,
+            message_thread_id=topic_id,
+            text=self.text.moderation_notification(new_payload),
+            reply_markup=self.IKB.new.moderation_notification(moderation_author_id(new_payload)),
+            auto_delete=False,
+        )], bot=self.bot)
+        new_payload['moderation_message_id'] = message.message_id
+        old_payload = {**payload, 'status': 'resent'}
+        try:
+            await self.store.question.replace_pending_moderation(
+                self.moderation_namespaces[operation], self.settings.question_moderation_chat_id,
+                old_payload, new_payload,
+            )
+        except Exception:
+            try:
+                await self.bot.delete_message(self.settings.question_moderation_chat_id, message.message_id)
+            except TelegramAPIError as error:
+                self.botlog.logger.warning(error)
+            raise
+        try:
+            if payload.get('batch_message_id'):
+                batch_id = payload['batch_message_id']
+                await self.bot.edit_message_reply_markup(
+                    chat_id=self.settings.question_moderation_chat_id, message_id=batch_id,
+                    reply_markup=await self.moderation_batch_keyboard(self.tg_id, batch_id, payload['batch_count']),
+                )
+            else:
+                await self.bot.edit_message_text(
+                    chat_id=self.settings.question_moderation_chat_id,
+                    message_id=int(payload['moderation_message_id']),
+                    text=self.text.moderation_payload(old_payload), reply_markup=None,
+                )
+        except TelegramAPIError as error:
+            self.botlog.logger.warning(error)
+        await self.fsm.set_state()
+        return await self.answer_question_step([AnswerBody(
+            text=self.text.moderation_payload(new_payload) + self.text.html.separator(n=2) + self.text.pending_resent(),
+            reply_markup=self.IKB.new.pending_own(message.message_id, page),
         )])
 
     @moderation_lock('pending_message_id')

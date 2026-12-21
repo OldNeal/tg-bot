@@ -74,6 +74,15 @@ class QuestionStore(BaseStore):
             return await self.client.get(self.hashs.moderation(namespaces[0], chat_id, author_tg_id))
         return None
 
+    async def replace_pending_moderation(self, namespace: str, chat_id: int, old_payload: dict, new_payload: dict):
+        author = int(old_payload['author_tg_id'])
+        old_key = self.hashs.moderation(namespace, chat_id, author, int(old_payload['moderation_message_id']))
+        new_key = self.hashs.moderation(namespace, chat_id, author, int(new_payload['moderation_message_id']))
+        async with self.client.pipeline(transaction=True) as transaction:
+            transaction.set(old_key, json.dumps(old_payload, ensure_ascii=False))
+            transaction.set(new_key, json.dumps(new_payload, ensure_ascii=False))
+            await transaction.execute()
+
     async def get_report_mute(self, user_id: int):
         raw = await self.client.get(self.hashs.REPORT_MUTE.format(user_id=user_id))
         return json.loads(raw) if raw else None

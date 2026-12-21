@@ -108,6 +108,9 @@ class QuestionIKB(BotIKB):
                 self.builder.button(text=label, callback_data=PendingOwnCall(
                     tg_id=self.tg_id, action='field', message_id=message_id, page=page, field=field))
         if not confirm and not prompt:
+            if not report:
+                self.builder.button(text='🔄 Отправить заново', callback_data=PendingOwnCall(
+                    tg_id=self.tg_id, action='resend', message_id=message_id, page=page))
             if report:
                 self.builder.button(text='✏️ Изменить причину', callback_data=PendingOwnCall(
                     tg_id=self.tg_id, action='field', message_id=message_id, page=page, field='report_reason'))
