@@ -9,6 +9,16 @@ client = clientele_api.APIClient(config=config.Config())
 ai_client = clientele_api.APIClient(config=config.Config(timeout=300.0))
 
 
+@client.get('/health/postgres', response_map={200: schemas.PingResponse})
+async def ping_postgres(result: schemas.PingResponse) -> schemas.PingResponse:
+    return result
+
+
+@client.get('/health/redis', response_map={200: schemas.PingResponse})
+async def ping_redis(result: schemas.PingResponse) -> schemas.PingResponse:
+    return result
+
+
 
 @client.get("/settings", response_map={200: schemas.AnswerSettingsMetadata, 403: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 432: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
 
@@ -1025,6 +1035,14 @@ async def question_random_player_question_random_post(result: schemas.AnswerRand
 
 async def question_my_player_question_my_post(result: schemas.AnswerMyQuestions | schemas.BaseExceptionResponse | schemas.HTTPValidationError, page: typing.Optional[int] = None, per_page: typing.Optional[int] = None) -> schemas.AnswerMyQuestions | schemas.BaseExceptionResponse | schemas.HTTPValidationError:
     """Question My
+    """
+    return result
+
+
+@client.get("/player/question/author", response_map={200: schemas.AnswerQuestionAuthor, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 404: schemas.BaseExceptionResponse, 409: schemas.BaseExceptionResponse, 419: schemas.BaseExceptionResponse, 420: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 427: schemas.BaseExceptionResponse, 429: schemas.BaseExceptionResponse, 430: schemas.BaseExceptionResponse, 431: schemas.BaseExceptionResponse, 432: schemas.BaseExceptionResponse, 433: schemas.BaseExceptionResponse, 434: schemas.BaseExceptionResponse, 435: schemas.BaseExceptionResponse, 436: schemas.BaseExceptionResponse, 437: schemas.BaseExceptionResponse, 438: schemas.BaseExceptionResponse, 439: schemas.BaseExceptionResponse, 440: schemas.BaseExceptionResponse, 441: schemas.BaseExceptionResponse, 442: schemas.BaseExceptionResponse, 443: schemas.BaseExceptionResponse, 444: schemas.BaseExceptionResponse, 445: schemas.BaseExceptionResponse, 446: schemas.BaseExceptionResponse, 447: schemas.BaseExceptionResponse, 448: schemas.BaseExceptionResponse, 449: schemas.BaseExceptionResponse, 450: schemas.BaseExceptionResponse, 451: schemas.BaseExceptionResponse, 452: schemas.BaseExceptionResponse, 453: schemas.BaseExceptionResponse, 454: schemas.BaseExceptionResponse, 455: schemas.BaseExceptionResponse, 456: schemas.BaseExceptionResponse, 457: schemas.BaseExceptionResponse, 458: schemas.BaseExceptionResponse, 459: schemas.BaseExceptionResponse, 460: schemas.BaseExceptionResponse, 461: schemas.BaseExceptionResponse, 462: schemas.BaseExceptionResponse, 463: schemas.BaseExceptionResponse, 464: schemas.BaseExceptionResponse, 465: schemas.BaseExceptionResponse, 466: schemas.BaseExceptionResponse, 467: schemas.BaseExceptionResponse, 468: schemas.BaseExceptionResponse, 469: schemas.BaseExceptionResponse, 470: schemas.BaseExceptionResponse, 471: schemas.BaseExceptionResponse, 472: schemas.BaseExceptionResponse, 473: schemas.BaseExceptionResponse, 474: schemas.BaseExceptionResponse, 476: schemas.BaseExceptionResponse, 477: schemas.BaseExceptionResponse, 478: schemas.BaseExceptionResponse, 479: schemas.BaseExceptionResponse, 481: schemas.BaseExceptionResponse, 482: schemas.BaseExceptionResponse, 483: schemas.BaseExceptionResponse, 484: schemas.BaseExceptionResponse, 485: schemas.BaseExceptionResponse, 486: schemas.BaseExceptionResponse, 487: schemas.BaseExceptionResponse, 488: schemas.BaseExceptionResponse, 489: schemas.BaseExceptionResponse, 490: schemas.BaseExceptionResponse, 491: schemas.BaseExceptionResponse, 492: schemas.BaseExceptionResponse, 493: schemas.BaseExceptionResponse, 494: schemas.BaseExceptionResponse, 495: schemas.BaseExceptionResponse, 496: schemas.BaseExceptionResponse, 497: schemas.BaseExceptionResponse, 498: schemas.BaseExceptionResponse, 499: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse, 502: schemas.BaseExceptionResponse})
+
+async def question_author_player_question_author_get(result: schemas.AnswerQuestionAuthor | schemas.BaseExceptionResponse | schemas.HTTPValidationError, question_id: int) -> schemas.AnswerQuestionAuthor | schemas.BaseExceptionResponse | schemas.HTTPValidationError:
+    """Question Author
     """
     return result
 

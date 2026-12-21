@@ -1,6 +1,6 @@
 from functools import partial
 from html import escape
-from time import monotonic
+from time import monotonic, time
 
 from aiogram import Bot
 from aiogram.enums import ParseMode
@@ -116,9 +116,9 @@ class MessageSender:
         except LockError:
             return
 
-    async def send_notification(self, key: str, kind: str, payload: dict[str, str]) -> None:
+    def notification_texts(self, key: str, kind: str, payload: dict[str, str]) -> list[str]:
         if not self.settings.telegram_notifications_enabled:
-            return
+            return []
 
         hashs = self.store.hashs
         if hashs.is_activity_points(kind):
@@ -126,16 +126,25 @@ class MessageSender:
         notification = self.notifications.get(kind)
         if notification is None:
             botlog.logger.warning('Неизвестный тип Telegram-уведомления', key=key)
-            return
+            return []
 
         setting, render = notification
         if not getattr(self.settings, setting):
-            return
+            return []
 
         texts = [MessageText.with_discord_warning(render(payload), payload)]
         if kind == hashs.item('letter') and len(payload['text']) > 3800 and payload.get('telegram_queued') != '1':
             header = render({**payload, 'text': ''}).rstrip()
             texts = [MessageText.with_discord_warning(header, payload), escape(payload['text'])]
+        return texts
+
+    async def send_notification(self, key: str, kind: str, payload: dict[str, str]) -> None:
+        texts = self.notification_texts(key, kind, payload)
+        if texts:
+            await self.deliver(texts, [(key, payload)])
+
+    async def deliver(self, texts: list[str], entries: list[tuple[str, dict[str, str]]]) -> None:
+        key, payload = entries[0]
         tg_id = int(payload['tg_id'])
         keyboard = NotificationIKB(tg_id).notification()
         try:
@@ -157,14 +166,48 @@ class MessageSender:
                 chat_id=tg_id,
                 reason=error.message,
             )
-        await self.store.delete_if_unchanged(key, payload)
+        for event_key, event_payload in entries:
+            await self.store.delete_if_unchanged(event_key, event_payload)
+
+    async def send_batch(self, entries: list[tuple[str, dict[str, str]]]) -> None:
+        header = MessageText.BATCH_HEADER
+        text = header
+        pending = []
+        for key, payload in entries:
+            try:
+                texts = self.notification_texts(key, self.notification_kind(key), payload)
+            except (KeyError, ValueError):
+                botlog.logger.exception('Не удалось подготовить Telegram-уведомление', key=key)
+                continue
+            if not texts:
+                continue
+            if len(texts) != 1 or len(texts[0]) + len(header) + 2 > 4096:
+                if pending:
+                    await self.deliver([text], pending)
+                    text, pending = header, []
+                await self.deliver(texts, [(key, payload)])
+                continue
+            if len(text) + len(texts[0]) + 2 > 4096:
+                await self.deliver([text], pending)
+                text, pending = header, []
+            text += '\n\n' + texts[0]
+            pending.append((key, payload))
+        if pending:
+            await self.deliver([text], pending)
 
     async def send_pending(self) -> None:
         if monotonic() < self.retry_at:
             return
 
+        batches = {}
+        now = int(time())
         async for key, payload in self.store.pending():
             try:
+                due = payload.get('batch_due_at')
+                if due:
+                    if int(due) <= now:
+                        batches.setdefault(payload['tg_id'], {})[key] = payload
+                    continue
                 kind = self.notification_kind(key)
                 if kind == self.store.hashs.ACCOUNT_LINK:
                     await self.send_account_link(key, payload)
@@ -186,6 +229,24 @@ class MessageSender:
                 )
             except Exception:
                 botlog.logger.exception('Не удалось отправить Telegram-уведомление', key=key)
+
+        for tg_id, entries in batches.items():
+            lock = self.store.lock_batch(tg_id)
+            try:
+                if not await lock.acquire(blocking=False):
+                    continue
+                try:
+                    pending = await self.store.current_batch(entries)
+                    await self.send_batch(pending)
+                finally:
+                    await lock.release()
+            except TelegramRetryAfter as error:
+                self.retry_at = monotonic() + error.retry_after
+                return
+            except LockError:
+                continue
+            except Exception:
+                botlog.logger.exception('Не удалось отправить пакет Telegram-уведомлений', chat_id=tg_id)
 
 
 message_sender = MessageSender()

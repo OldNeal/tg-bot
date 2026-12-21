@@ -85,10 +85,19 @@ class MainText(BaseText):
         return f'{self.info}\n\n{title}' + self.html.joined(lines).blockquote()
 
     @classmethod
-    def check_ping(self, core_ping: int | None = None, tg_ping: int | None = None):
+    def check_ping(self, core_ping: int | None = None, tg_ping: int | None = None,
+                   postgres_ping: int | None = None, redis_ping: int | None = None):
         core = f'{core_ping} мс' if core_ping is not None else 'недоступен'
         telegram = f'{tg_ping} мс' if tg_ping is not None else 'недоступен'
-        return f'⌛ Задержка сервера: {core}\n⌛ Задержка Telegram API: {telegram}'
+        postgres = f'{postgres_ping} мс' if postgres_ping is not None else 'недоступен'
+        redis = f'{redis_ping} мс' if redis_ping is not None else 'недоступен'
+        title = self.html('📡 Состояние соединения').bold()
+        return title + self.html.joined([
+            f'🖥 Задержка сервера: {core}',
+            f'✈️ Telegram API: {telegram}',
+            f'🐘 PostgreSQL: {postgres}',
+            f'🔴 Redis: {redis}',
+        ]).blockquote()
 
     @classmethod
     def state_clear(self):

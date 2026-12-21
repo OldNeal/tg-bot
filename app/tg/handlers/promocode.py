@@ -11,7 +11,7 @@ from app.exception.promocode import PromoCodePrivateChatError
 from app.tg.fsm.state import PromoCodeState
 from app.tg.args import promocode as promo_args
 from app.service.utils import DEFAULT_BOT_ERROR_HANDLER
-from app.tg.callback.promocode import PromoCodeCall
+from app.tg.callback.promocode import PromoCodeCall, PromoRewardCall
 from app.tg.middlewares import ServiceMiddleware, PrivateChatMiddleware
 from app.tg.deep.base import PromoCodeDeep
 
@@ -162,3 +162,6 @@ async def promo_input(message: Message, service: PromoCodeService):
 async def promo_quantity(message: Message, service: PromoCodeService):
     await service.quantity_input()
 
+@promocode_router.callback_query(PromoRewardCall.filter())
+async def reward_call(callback: CallbackQuery, callback_data: PromoRewardCall, service: PromoCodeService):
+    await service.reward_action(callback_data.action, callback_data.reward_ref, callback_data.item_id)

@@ -94,6 +94,7 @@ class NewsPaperService(SettingListMixin, BaseService):
         else:
             text = self.text.editors(count, page, max_page)
             await self.fsm.update_data(mode=mode, page=page)
+        context_ref = await self.fsm.remember_navigation(mode=mode, value=search_value if mode in {'search', 'subscribe'} else None)
         return await self.answer([
             AnswerBody(
                 text=text,
@@ -103,7 +104,7 @@ class NewsPaperService(SettingListMixin, BaseService):
                     page,
                     max_page,
                     mode,
-                    True
+                    True, context_ref=context_ref
                 ),
             )
         ])
@@ -400,6 +401,21 @@ class NewsPaperService(SettingListMixin, BaseService):
         await self.logic.settings_redact(news_paper_id, new_values)
         return await self.get_settings(news_paper_id)
 
+    async def context_page(self, page: int, context_ref: str):
+        context = await self.fsm.recall_navigation(context_ref)
+        if context is None:
+            return await self.callback.answer('Список устарел. Откройте его заново.', show_alert=True)
+        mode = context['mode']
+        if mode == 'readers':
+            return await self.readers(context['news_paper_id'], page)
+        if mode == 'all':
+            return await self.all(page)
+        if mode == 'list':
+            return await self.list(page)
+        if mode == 'editors':
+            return await self.editors(page)
+        return await self.search(value=context['value'], page=page, action_mode=mode)
+
     async def readers(self, news_paper_id: int, page: int | None = None):
         if page is None:
             current_news_paper_id = await self.fsm.get_value('news_paper_id')
@@ -469,11 +485,12 @@ class NewsPaperService(SettingListMixin, BaseService):
             news_paper_id=news_paper_id,
             readers_page=page
         )
+        context_ref = await self.fsm.remember_navigation(mode='readers', news_paper_id=news_paper_id)
         return await self.answer([
             AnswerBody(
                 text=self.text.readers(data.name, page, max_page),
                 data=data,
-                reply_markup=self.IKB.readers(data.readers, news_paper_id, page, max_page),
+                reply_markup=self.IKB.readers(data.readers, news_paper_id, page, max_page, context_ref=context_ref),
             )
         ])
 

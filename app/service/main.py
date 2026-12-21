@@ -82,9 +82,11 @@ class MainService(SettingListMixin, BaseService):
             except asyncio.TimeoutError:
                 return None
 
-        core_latency, tg_ping = await asyncio.gather(core_ping(), telegram_ping())
+        core_latency, tg_ping, (postgres_ping, redis_ping) = await asyncio.gather(
+            core_ping(), telegram_ping(), self.logic.database_pings(),
+        )
         return await self.answer([
-            AnswerBody(text=self.text.check_ping(core_latency, tg_ping), is_rich_text=await self.use_rich_message())
+            AnswerBody(text=self.text.check_ping(core_latency, tg_ping, postgres_ping, redis_ping), is_rich_text=await self.use_rich_message())
         ])
 
     async def my_state(self):
@@ -165,8 +167,15 @@ class MainService(SettingListMixin, BaseService):
         await self.fsm.remove_message()
         return await self.show_users(data, is_search=True)
 
-    async def users_page(self, page: int):
-        criteria = await self.fsm.get_value('search')
+    async def users_page(self, page: int, *, context_ref: str | None = None):
+        if context_ref is None:
+            criteria = await self.fsm.get_value('search')
+        else:
+            context = await self.fsm.recall_navigation(context_ref)
+            if context is None:
+                return await self.callback.answer('Список устарел. Откройте его заново.', show_alert=True)
+            criteria = context['criteria']
+            await self.fsm.update_data(search=criteria)
         if criteria:
             data = await self.logic.users_search(page=page, **criteria)
             return await self.show_users(data, is_search=True)
@@ -184,6 +193,8 @@ class MainService(SettingListMixin, BaseService):
         page = data.page.number
         count = data.count
         await self.fsm.update_data(page=page)
+        criteria = await self.fsm.get_value('search') if is_search else None
+        context_ref = await self.fsm.remember_navigation(criteria=criteria)
         if is_search:
             text = self.text.users_search_results(count, page, max_page)
         else:
@@ -194,7 +205,7 @@ class MainService(SettingListMixin, BaseService):
             AnswerBody(
                 text=text,
                 data=data,
-                reply_markup=self.IKB.users(current_page, page, max_page),
+                reply_markup=self.IKB.users(current_page, page, max_page, context_ref=context_ref),
             )
         ])
 

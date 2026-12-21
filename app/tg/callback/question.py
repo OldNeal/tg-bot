@@ -47,6 +47,10 @@ class QuestionLeaveQuizCall(BaseCall, prefix='qlq', full_name='question_leave_qu
     pass
 
 
+class QuestionLeaveQuizConfirmCall(BaseCall, prefix='qlqc', full_name='question_leave_quiz_confirm'):
+    confirm: bool
+
+
 class QuestionCreateCall(BaseCall, prefix='qc', full_name='question_create'):
     action: str
     field: str = ''
@@ -63,10 +67,26 @@ class QuestionQuizAnswerCall(BaseCall, prefix='qqa', full_name='question_quiz_an
     answer_id: int
 
 
+class QuestionReportCall(BaseCall, prefix='qrep', full_name='question_report'):
+    action: str
+    result_id: int
+
+
+def moderation_author_id(payload: dict) -> int:
+    if payload.get('operation') == 'report' and payload.get('is_anonim', False):
+        return 0
+    return int(payload['author_tg_id'])
+
+
 class QuestionModerationCall(BaseCall, prefix='qm3', full_name='question_moderation'):
     action: str
     field: str = ''
     is_check: bool = False
+
+
+class QuestionAutoCreateBlockCall(BaseCall, prefix='qacb', full_name='question_auto_create_block'):
+    is_check: bool = False
+    blocked: bool
 
 
 class PendingQuestionsRefreshCall(BaseCall, prefix='pqr', full_name='pending_questions_refresh'):
@@ -108,4 +128,9 @@ class PendingOwnCall(BaseCall, prefix='pqo', full_name='pending_own'):
     action: str
     message_id: int
     page: int = 0
+    field: str = ''
+
+class QuestionEditDraftCall(BaseCall, prefix='qed', full_name='question_edit_draft'):
+    edit_ref: str
+    action: str
     field: str = ''

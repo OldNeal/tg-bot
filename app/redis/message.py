@@ -5,6 +5,7 @@ from app.redis.base import BaseHashs, BaseStore
 
 class MessageHashs(BaseHashs):
     TELEGRAM = 'message:telegram:*'
+    BATCH_LOCK = 'message:telegram:batch:{tg_id}:lock'
     GET_ACTIVITY_POINT = 'message:telegram:notify:get-activity-point'
     LIMIT_EXHAUSTED = 'message:telegram:notify:limit-exhausted'
     ACCOUNT_LINK = 'message:telegram:notify:account-link'
@@ -54,6 +55,16 @@ return redis.call('DEL', KEYS[1])
             payload = await self.client.hgetall(key)
             if payload:
                 yield key, payload
+
+    def lock_batch(self, tg_id: str):
+        return self.client.lock(self.hashs.BATCH_LOCK.format(tg_id=tg_id), timeout=120)
+
+    async def current_batch(self, entries: dict[str, dict[str, str]]):
+        pending = []
+        for key, payload in entries.items():
+            if await self.client.hgetall(key) == payload:
+                pending.append((key, payload))
+        return sorted(pending, key=lambda entry: (int(entry[1]['queued_at']), entry[0]))
 
     async def delete_if_unchanged(self, key: str, payload: dict[str, str]):
         fields = [value for pair in payload.items() for value in pair]

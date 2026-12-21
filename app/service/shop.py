@@ -51,6 +51,18 @@ class ShopService(BaseService):
             reply_markup=self.IKB.offer(offer, page),
         )])
 
+    async def draft_back(self):
+        if (
+            await self.fsm.get_state() not in (ShopState.quantity.state, ShopState.confirm.state)
+            or await self.fsm.get_message() != (self.chat.id, self.message.message_id)
+        ):
+            return await self.callback.answer('Выберите товар заново в магазине.', show_alert=True)
+        token = await self.fsm.get_value('offer_token')
+        page = await self.fsm.get_value('page')
+        if token is None or page is None:
+            return await self.callback.answer('Выберите товар заново в магазине.', show_alert=True)
+        return await self.offer(token, page)
+
     async def _cancel_purchase(self):
         if await self.fsm.get_state() not in (ShopState.quantity.state, ShopState.confirm.state):
             return
@@ -67,7 +79,7 @@ class ShopService(BaseService):
 
     @staticmethod
     def _purchase_limit(offer: ShopOffer) -> int:
-        return min((MAX_ITEM_VALUE, *offer.availability.remaining.values()))
+        return min((MAX_ITEM_VALUE if offer.parameters.allow_multiple else 1, *offer.availability.remaining.values()))
 
     async def start_purchase(self, token: str, page: int):
         match = await self._find_price(token, page)
@@ -75,14 +87,19 @@ class ShopService(BaseService):
             return await self.show(page, OFFER_CHANGED)
         offer, price = match
         maximum = self._purchase_limit(offer)
+        if maximum < 1:
+            return await self.show(page, OFFER_CHANGED)
+        draft_id = uuid4().hex
         [prompt] = await self.answer([AnswerBody(
-            text=self.text.purchase_quantity(offer, price, maximum, is_reply=self.chat.type != ChatType.PRIVATE),
-            reply_markup=self.IKB.purchase(offer, page),
+            text=(self.text.purchase_confirmation(offer, price, 1) if maximum == 1 else
+                  self.text.purchase_quantity(offer, price, maximum, is_reply=self.chat.type != ChatType.PRIVATE)),
+            reply_markup=self.IKB.purchase(draft_id if maximum == 1 else None),
         )])
         await self.fsm.clear_this_state()
         await self.fsm.save_message(prompt.chat.id, prompt.message_id)
-        await self.fsm.update_data(token=token, page=page, draft_id=uuid4().hex)
-        await self.fsm.set_state(ShopState.quantity)
+        await self.fsm.update_data(token=token, offer_token=offer_token(offer.code), page=page, draft_id=draft_id,
+                                   quantity=1 if maximum == 1 else None)
+        await self.fsm.set_state(ShopState.confirm if maximum == 1 else ShopState.quantity)
 
     async def purchase_quantity_input(self):
         chat_id, prompt_id = await self.fsm.get_message()
@@ -114,7 +131,7 @@ class ShopService(BaseService):
                 quantity = parse_item_quantity(self.message.text or '', self._purchase_limit(offer))
                 await self.bot.edit_message_text(
                     self.text.purchase_confirmation(offer, price, quantity), chat_id=chat_id, message_id=prompt_id,
-                    reply_markup=self.IKB.purchase(offer, page, draft_id),
+                    reply_markup=self.IKB.purchase(draft_id),
                 )
                 if await self.fsm.get_value('draft_id') == draft_id:
                     await self.fsm.update_data(quantity=quantity)

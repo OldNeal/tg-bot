@@ -1,4 +1,4 @@
-from app.tg.callback.base import BackCall, BaseCall, AccertCancelCall, PageCall
+from app.tg.callback.base import BackCall, BaseCall, AccertCancelCall, PageCall, ContextPageCall
 
 class BeyonderCall(BaseCall, prefix='bey', full_name='beyonder'):
     pass
@@ -59,3 +59,6 @@ class BeyonderInfoByIdCall(BaseCall, prefix='bii', full_name='beyonder_info_id')
 
 class BeyonderHistoryEditCall(BaseCall, prefix='bhed', full_name='beyonder_history_edit'):
     action: str
+
+class BeyonderContextPageCall(ContextPageCall, prefix='blcp', full_name='beyonder_context_page'):
+    pass

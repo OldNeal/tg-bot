@@ -2,7 +2,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from app.tg.callback.base import BackCall, BaseCall, PageCall, AccertCancelCall
+from app.tg.callback.base import BackCall, BaseCall, PageCall, AccertCancelCall, ContextPageCall
 
 class OrganCall(BaseCall, prefix='organ', full_name='organ'):
     pass
@@ -130,3 +130,9 @@ class OrganChronicleEventCall(BaseCall, prefix='ocv', full_name='organ_chronicle
     organ_id: int = Field(gt=0)
     page: int = Field(ge=0)
     event_filter: int = Field(ge=0)
+
+class OrganMembersContextPageCall(ContextPageCall, prefix='omcp', full_name='organ_members_context_page'):
+    pass
+
+class OrganListContextPageCall(ContextPageCall, prefix='olcp', full_name='organ_list_context_page'):
+    pass

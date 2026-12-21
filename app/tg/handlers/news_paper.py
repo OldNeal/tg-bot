@@ -21,6 +21,7 @@ from app.tg.callback.news_paper import (
     NewsPaperCaptureCall,
     NewsPaperNotifyCall,
     NewsPaperPageCall,
+    NewsPaperContextPageCall,
     NewsPaperSearchCall,
     NewsPaperSubscribeCall,
     NewsPaperSettingsCall,
@@ -759,3 +760,7 @@ async def setting_list_call(callback: CallbackQuery, callback_data: PaperListCal
 @news_paper_router.message(NewsPaperState.setting_list_input, F.text, ~F.text.startswith('/'))
 async def setting_list_input(message: Message, service: NewsPaperService):
     await service.list_input()
+
+@news_paper_router.callback_query(NewsPaperContextPageCall.filter())
+async def news_paper_context_page(callback: CallbackQuery, callback_data: NewsPaperContextPageCall, service: NewsPaperService):
+    await service.context_page(callback_data.page, callback_data.context_ref)

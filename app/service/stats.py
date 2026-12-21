@@ -37,7 +37,11 @@ class StatsService(BaseService):
             text=self.text.leaderboard(kind, data), data=data, reply_markup=self.IKB.leaderboard(),
         )])
 
-    async def paths(self, value: str | None = None, page: int | None = None):
+    async def paths(self, value: str | None = None, page: int | None = None, *, search_ref: str | None = None):
+        if search_ref is not None:
+            value = await self.fsm.recall_search(search_ref)
+            if value is None:
+                return await self.callback.answer('Поиск устарел. Выполните его заново.', show_alert=True)
         value = value or await self.fsm.get_value('value')
         if value is None:
             return await self.to_enter_path()
@@ -46,6 +50,7 @@ class StatsService(BaseService):
         max_page = data.page.max
         page = data.page.number
         await self.fsm.update_data(value=value, page=page)
+        search_ref = await self.fsm.remember_search(value)
         return await self.answer([
             AnswerBody(
                 text=self.text.search(
@@ -59,7 +64,7 @@ class StatsService(BaseService):
                     data.paths or [],
                     max_page,
                     page,
-                    value,
+                    search_ref,
                     where=StatsBackValues.all
                 ),
             )

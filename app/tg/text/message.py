@@ -2,6 +2,8 @@ from html import escape
 
 
 class MessageText:
+    BATCH_HEADER = '📬 Уведомления'
+
     @staticmethod
     def achievement(payload: dict[str, str]) -> str:
         emodzi = escape(payload['emodzi'])

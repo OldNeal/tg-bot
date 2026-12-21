@@ -123,13 +123,26 @@ class ItemService(BaseService):
             owned_quantity=owned_quantity,
         )
         await self.fsm.set_state(ItemState.quantity)
-        await self.fsm.save_message(self.message.chat.id, self.message.message_id)
-        return await self.answer([
+        messages = await self.answer([
             AnswerBody(
                 text=self.text.enter_quantity(action, item),
-                reply_markup=self.IKB.quantity_cancel(item_id, source, page, owned_quantity),
+                reply_markup=self.IKB.draft_back(),
             )
         ])
+        await self.fsm.save_message(messages[0].chat.id, messages[0].message_id)
+        return messages
+
+    async def draft_back(self):
+        if (
+            await self.fsm.get_state() not in (ItemState.quantity.state, ItemState.transfer.state, ItemState.transfer_quantity.state)
+            or await self.fsm.get_message() != (self.chat.id, self.message.message_id)
+        ):
+            raise ItemCommandStateError()
+        item_id = await self.fsm.get_value('item_id')
+        source = await self.fsm.get_value('source')
+        page = await self.fsm.get_value('page')
+        owned_quantity = await self.fsm.get_value('owned_quantity')
+        return await self.item_info(item_id, source, page, owned_quantity)
 
     async def change_item_quantity_input(self):
         try:
@@ -218,16 +231,16 @@ class ItemService(BaseService):
     ):
         self._validate_item_context(item_id, 'inventory', page)
         item = await self.logic.item_info(item_id, source='inventory')
-        if not item.quantity:
+        if not item.quantity or not item.parameters.transferable:
             return await self.item_info(item_id, 'inventory', page)
         messages = await self.answer([
             AnswerBody(
                 text=self.text.enter_transfer(),
-                reply_markup=self.IKB.quantity_cancel(item_id, 'inventory', page),
+                reply_markup=self.IKB.draft_back(),
             )
         ])
         await self.fsm.clear_this_state()
-        await self.fsm.update_data(item_id=item_id, page=page, recipient_tg_id=recipient_tg_id)
+        await self.fsm.update_data(item_id=item_id, page=page, recipient_tg_id=recipient_tg_id, source='inventory')
         await self.fsm.save_message(self.chat.id, messages[0].message_id)
         await self.fsm.set_state(ItemState.transfer_quantity if recipient_tg_id is None else ItemState.transfer)
 
@@ -244,7 +257,8 @@ class ItemService(BaseService):
         if from_selection:
             await self._check_use_selection()
         data = await self.logic.inventory(page=page)
-        items = [item for item in data.items if (item.quantity or 0) > 0 and item_actions(item.actions)]
+        items = [item for item in data.items
+                 if item.parameters.usable and (item.quantity or 0) > 0 and item_actions(item.actions)]
         if from_selection:
             await self._check_use_selection()
         has_navigation = data.page is not None and data.page.max > 1
@@ -266,7 +280,7 @@ class ItemService(BaseService):
         item = await self.logic.item_info(item_id, source='inventory')
         stacks = [stack for stack in item.stacks or [] if stack.quantity > 0]
         actions = item_actions(item.actions)
-        if not stacks or not actions:
+        if not item.parameters.usable or not stacks or not actions:
             raise ItemUseUnavailableError()
         if from_selection:
             await self._check_use_selection()

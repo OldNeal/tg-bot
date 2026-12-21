@@ -13,6 +13,7 @@ LEADERBOARD_TITLES: dict[LeaderboardKind, str] = {
     'streak': '🔥 Серии активности',
     'authors': '🪶 Авторы недели',
     'questions': '🧩 Самые сложные вопросы',
+    'quiz_rating': '🧠 Рейтинг игроков викторины',
     'messages': '💬 Сообщения',
     'message_points': '💬 Очки за сообщения',
     'answer_points': '✅ Очки за ответы',
@@ -32,7 +33,8 @@ LEADERBOARD_RULES: dict[LeaderboardKind, str] = {
     'org_members': 'Количество участников организации.',
     'streak': 'Активные дни подряд. Считаются серии, продолжающиеся сегодня или со вчерашнего дня.',
     'authors': 'Число разных игроков, ответивших на вопросы автора за неделю.',
-    'questions': 'Доля неправильных первых ответов. Учитываются вопросы с 20 игроками и более.',
+    'questions': 'Вопросы по рейтингу сложности Glicko-2. Начальный рейтинг — 1000.',
+    'quiz_rating': 'Игроки по рейтингу викторины Glicko-2. Начальный рейтинг — 1000.',
     'messages': 'Количество сообщений за всё время.',
     'message_points': 'Очки активности за сообщения за всё время.',
     'answer_points': 'Очки активности за ответы за всё время.',
@@ -66,7 +68,7 @@ class StatsText(BaseText):
         if len(name) > 160:
             name = f'{name[:159]}…'
         score = _number(entry.score)
-        if kind in ('orgs', 'questions'):
+        if kind == 'orgs':
             score = f'{score}% ({entry.count}/{entry.total})'
         elif kind == 'streak':
             score = f'{score} дн. (рекорд {entry.count})'

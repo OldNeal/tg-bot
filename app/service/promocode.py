@@ -1,3 +1,5 @@
+from secrets import token_hex
+
 from aiogram.enums import ChatType
 from aiogram.exceptions import TelegramBadRequest
 from pydantic import ValidationError
@@ -72,6 +74,8 @@ class PromoCodeService(BaseService):
 
     async def check_reward_state(self):
         self.guard(admin=True)
+        if self.callback and await self.fsm.get_message() != (self.chat.id, self.message.message_id):
+            raise PromoCodeInputError(detail='повторите команду, эта кнопка устарела.')
         if await self.fsm.get_value('mode') != 'create' or await self.fsm.get_state() not in (
             PromoCodeState.items.state, PromoCodeState.quantity.state,
         ):
@@ -83,10 +87,11 @@ class PromoCodeService(BaseService):
             raise PromoCodeInputError(detail='некорректная страница.')
         data = await self.logic.inventory(page)
         await self.fsm.set_state(PromoCodeState.items)
-        await self.fsm.update_data(reward_page=page)
+        reward_ref = token_hex(6)
+        await self.fsm.update_data(reward_page=data.page.number if data.page else page, reward_ref=reward_ref)
         selected = await self.fsm.get_value('rewards', [])
         text = self.text.inventory(data, selected)
-        return await self.answer([AnswerBody(text=text, reply_markup=self.IKB.new.inventory(data, selected))])
+        return await self.answer([AnswerBody(text=text, reply_markup=self.IKB.new.inventory(data, selected, reward_ref))])
 
     async def finish_rewards(self):
         await self.check_reward_state()
@@ -112,12 +117,30 @@ class PromoCodeService(BaseService):
         item = await self.logic.inventory_item(item_id)
         if not item.quantity:
             raise PromoCodeInputError(detail='этого предмета нет в инвентаре.')
-        await self.fsm.update_data(reward_item_id=item.item_id, reward_page=page)
+        reward_ref = token_hex(6)
+        await self.fsm.update_data(reward_item_id=item.item_id, reward_page=page, reward_ref=reward_ref)
         await self.fsm.set_state(PromoCodeState.quantity)
         return await self.answer([AnswerBody(
             text=self.text.enter_quantity(item),
-            reply_markup=self.IKB.new.quantity(page, item.item_id),
+            reply_markup=self.IKB.new.quantity(reward_ref),
         )])
+
+    async def reward_action(self, action: str, reward_ref: str, item_id: int = 0):
+        await self.check_reward_state()
+        if reward_ref != await self.fsm.get_value('reward_ref'):
+            raise PromoCodeInputError(detail='повторите команду, эта кнопка устарела.')
+        page = await self.fsm.get_value('reward_page', 0)
+        state = await self.fsm.get_state()
+        if action == 'pick' and state == PromoCodeState.items.state:
+            return await self.select_reward(item_id, page)
+        if state == PromoCodeState.quantity.state:
+            if action == 'back':
+                return await self.inventory(page)
+            if action == 'remove':
+                item_id = await self.fsm.get_value('reward_item_id')
+                if item_id is not None:
+                    return await self.remove_reward(item_id, page)
+        raise PromoCodeInputError(detail='повторите команду, эта кнопка устарела.')
 
     async def cancel(self):
         self.guard()

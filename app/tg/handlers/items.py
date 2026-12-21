@@ -17,6 +17,7 @@ from app.tg.callback.base import MenuCall
 from app.tg.callback.items import (
     ItemActionCall,
     ItemInfoCall,
+    ItemDraftBackCall,
     ItemInventoryCall,
     ItemInventoryPageCall,
     ItemQuantityCall,
@@ -376,3 +377,7 @@ async def items_menu_call(
     service: ItemService,
 ):
     await service.items()
+
+@items_router.callback_query(ItemDraftBackCall.filter())
+async def item_draft_back_call(callback: CallbackQuery, service: ItemService):
+    await service.draft_back()

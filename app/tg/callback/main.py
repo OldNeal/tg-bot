@@ -1,4 +1,4 @@
-from app.tg.callback.base import BackCall, BaseCall, AccertCancelCall, PageCall
+from app.tg.callback.base import BackCall, BaseCall, AccertCancelCall, PageCall, ContextPageCall
 
 class MainCall(BaseCall, prefix='main', full_name='main'):
     pass
@@ -59,3 +59,6 @@ class MainUserSettingEditCall(MainCall, prefix='mse', full_name='main_user_setti
 
 class MainInfoByIdCall(MainCall, prefix='mii', full_name='main_info_id'):
     user_id: int
+
+class MainUsersContextPageCall(ContextPageCall, prefix='mucp', full_name='main_users_context_page'):
+    pass

@@ -12,12 +12,14 @@ from aiogram.exceptions import TelegramBadRequest, TelegramRetryAfter
 from config import bot, settings
 from app.redis.base import redis_client
 from app.tg.buttons.question import QuestionIKB
+from app.tg.callback.question import moderation_author_id
 from app.tg.text.question import QuestionText
 
 
 async def run(apply: bool):
     namespaces = {settings.question_create_redis_key or 'question_moderation',
-                  settings.question_update_redis_key or 'question_update_moderation'}
+                  settings.question_update_redis_key or 'question_update_moderation',
+                  settings.question_report_redis_key or 'question_report_moderation'}
     seen = set()
     failed = 0
     try:
@@ -27,7 +29,7 @@ async def run(apply: bool):
                     payload = json.loads(await redis_client.get(key) or 'null')
                     if not isinstance(payload, dict) or payload.get('status', 'pending') != 'pending':
                         continue
-                    author = int(payload['author_tg_id'])
+                    author = moderation_author_id(payload)
                     message_id = int(payload['moderation_message_id'])
                     if payload.get('batch_message_id'):
                         continue

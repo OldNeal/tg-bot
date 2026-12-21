@@ -28,6 +28,7 @@ class ActivityService(BaseService):
             account = data.user.setting
             if (
                 account.get_notify
+                and account.notify_batch_interval == 'off'
                 and account.notify_activity_points
                 and account.notify_platform != 'discord'
                 and (account.is_send_to_private or account.is_ephemeral)

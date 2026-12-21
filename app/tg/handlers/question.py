@@ -12,15 +12,19 @@ from app.tg.callback.base import MenuCall
 from app.tg.callback.question import (
     QuestionCreateCall,
     QuestionModerationCall,
+    QuestionAutoCreateBlockCall,
     QuestionMenuCall,
     QuestionMineCall, QuestionRandomCall, QuestionStartCreateCall,
     QuestionRandomDifficultyCall,
     QuestionRandomFilterCall,
     QuestionStartJsonCreateCall, QuestionUserStatsCall, QuestionLimitsCall,
     QuestionLeaveQuizCall,
+    QuestionLeaveQuizConfirmCall,
     QuestionEditCall,
+    QuestionEditDraftCall,
     QuestionPageCall,
     QuestionQuizAnswerCall,
+    QuestionReportCall,
     QuestionSelectCall,
     PendingQuestionsPageCall,
     PendingAuthorsCall,
@@ -211,20 +215,26 @@ async def limits_call(callback: CallbackQuery, callback_data: QuestionLimitsCall
 
 @question_router.callback_query(QuestionLeaveQuizCall.filter())
 async def leave_quiz_call(callback: CallbackQuery, callback_data: QuestionLeaveQuizCall, service: QuestionService):
-    await service.leave_quiz()
+    await service.confirm_leave_quiz()
+
+
+@question_router.callback_query(QuestionLeaveQuizConfirmCall.filter())
+async def leave_quiz_confirm_call(callback: CallbackQuery, callback_data: QuestionLeaveQuizConfirmCall, service: QuestionService):
+    await service.confirm_leave_quiz(callback_data.confirm)
+
 
 @question_router.callback_query(QuestionEditCall.filter())
 async def edit_call(callback: CallbackQuery, callback_data: QuestionEditCall, service: QuestionService):
-    if callback_data.action == 'field':
-        await service.edit_field(callback_data.question_id, callback_data.field)
-    elif callback_data.action == 'submit':
-        await service.submit_edit(callback_data.question_id)
-    elif callback_data.action == 'review':
-        await service.edit_review(callback_data.question_id)
-    elif callback_data.action == 'cancel':
-        await service.cancel_edit()
-    else:
+    if callback_data.action == 'open':
         await service.start_edit(callback_data.question_id)
+    else:
+        await service.edit_draft_action(callback_data.action, callback_data.field, callback_data.question_id)
+
+
+@question_router.callback_query(QuestionEditDraftCall.filter())
+async def edit_draft_call(callback: CallbackQuery, callback_data: QuestionEditDraftCall, service: QuestionService):
+    await service.edit_draft_action(callback_data.action, callback_data.field, edit_ref=callback_data.edit_ref)
+
 
 @question_router.callback_query(QuestionMenuCall.filter())
 async def menu_action_call(
@@ -268,6 +278,23 @@ async def quiz_answer_call(
     )
 
 
+@question_router.callback_query(QuestionReportCall.filter())
+async def report_call(callback: CallbackQuery, callback_data: QuestionReportCall, service: QuestionService):
+    await service.report_action(callback_data.action, callback_data.result_id)
+    await callback.answer()
+
+
+@question_router.message(QuestionState.report, F.text, ~F.text.startswith('/'))
+async def report_text(message: Message, service: QuestionService):
+    await service.report_input()
+    await service.bot.delete_message(message.chat.id, message.message_id)
+
+
+@question_router.message(QuestionState.report_moderation_reason, F.text, ~F.text.startswith('/'))
+async def report_moderation_reason(message: Message, service: QuestionService):
+    await service.report_moderation_reason()
+
+
 @question_router.callback_query(QuestionCreateCall.filter())
 async def create_call(
     callback: CallbackQuery,
@@ -297,6 +324,19 @@ async def moderation_call(
         callback_data.field,
         callback_data.tg_id,
     )
+
+
+@question_router.callback_query(QuestionAutoCreateBlockCall.filter())
+async def auto_create_block_call(callback: CallbackQuery, callback_data: QuestionAutoCreateBlockCall, service: QuestionService):
+    if callback.from_user.id != service.settings.owner:
+        return await callback.answer('Управлять автосозданием может только владелец.', show_alert=True)
+    if not callback.message or callback.message.chat.id != service.settings.question_moderation_chat_id:
+        return await callback.answer('Кнопка доступна только в чате модерации.', show_alert=True)
+    await service.store.question.set_auto_create_blocked(callback_data.tg_id, callback_data.blocked)
+    await callback.message.edit_reply_markup(reply_markup=service.ikb_class(callback_data.tg_id).auto_create_block(
+        callback_data.tg_id, callback_data.blocked,
+    ))
+    await callback.answer('Автосоздание заблокировано.' if callback_data.blocked else 'Автосоздание разблокировано.')
 
 
 @question_router.message(QuestionState.create, F.text, ~F.text.startswith('/'))

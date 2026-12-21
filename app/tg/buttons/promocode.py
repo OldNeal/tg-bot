@@ -1,5 +1,5 @@
 from app.tg.buttons.base import BotIKB
-from app.tg.callback.promocode import PromoCodeCall
+from app.tg.callback.promocode import PromoCodeCall, PromoRewardCall
 from app.tg.deep.base import PromoCodeDeep
 
 
@@ -8,7 +8,7 @@ class PromoCodeIKB(BotIKB):
         self.builder.button(text='🗨️ Перейти в лс', url=PromoCodeDeep(message_id=message_id, chat_id=chat_id).url())
         return self.builder.as_markup()
 
-    def inventory(self, data, selected):
+    def inventory(self, data, selected, reward_ref: str):
         page = data.page.number if data.page else 0
         for item in data.items:
             if not item.quantity:
@@ -17,7 +17,7 @@ class PromoCodeIKB(BotIKB):
             marker = f'✅ {chosen} × ' if chosen else ''
             self.builder.button(
                 text=f'{marker}{item.emodzi or "📦"} {item.name[:30]} ({item.quantity} шт.)',
-                callback_data=PromoCodeCall(tg_id=self.tg_id, action='pick', page=page, item_id=item.item_id),
+                callback_data=PromoRewardCall(tg_id=self.tg_id, reward_ref=reward_ref, action='pick', item_id=item.item_id),
             )
         if page > 0:
             self.builder.button(text='⬅️', callback_data=PromoCodeCall(tg_id=self.tg_id, action='inventory', page=page - 1))
@@ -28,9 +28,9 @@ class PromoCodeIKB(BotIKB):
         self.builder.button(text='❌ Отменить', callback_data=PromoCodeCall(tg_id=self.tg_id, action='cancel'))
         return self.builder.adjust(1).as_markup()
 
-    def quantity(self, page, item_id):
-        self.builder.button(text='↩️ К предметам', callback_data=PromoCodeCall(tg_id=self.tg_id, action='inventory', page=page))
-        self.builder.button(text='🗑 Убрать из промокода', callback_data=PromoCodeCall(tg_id=self.tg_id, action='remove', page=page, item_id=item_id))
+    def quantity(self, reward_ref: str):
+        self.builder.button(text='↩️ К предметам', callback_data=PromoRewardCall(tg_id=self.tg_id, reward_ref=reward_ref, action='back'))
+        self.builder.button(text='🗑 Убрать из промокода', callback_data=PromoRewardCall(tg_id=self.tg_id, reward_ref=reward_ref, action='remove'))
         return self.builder.adjust(1).as_markup()
 
     def controls(self, *, confirm=False, cancel=False, no_cooldown=False, menu=False, page=None, has_next=False):

@@ -37,6 +37,12 @@ class BackCall(BaseCall, prefix='back', full_name='back'):
 class PageCall(BaseCall, prefix='page', full_name='page'):
     page: int
 
+class SearchPageCall(PageCall, prefix='search_page'):
+    search_ref: str
+
+class ContextPageCall(PageCall, prefix='context_page'):
+    context_ref: str
+
 class CancelCall(BaseCall, prefix='can', full_name='cancel'):
     pass
 

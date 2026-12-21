@@ -1,3 +1,5 @@
+import asyncio
+
 from app.exception.base import CoreError
 from app.logic.achievement import achievement_collection
 from app.logic.base import BaseLogic
@@ -6,6 +8,20 @@ from app.logic.llm_prompts import command_context
 
 @class_decor
 class MainLogic(BaseLogic):
+    async def database_pings(self) -> tuple[int | None, int | None]:
+        async def ping(endpoint):
+            try:
+                response = await asyncio.wait_for(endpoint(), timeout=6)
+                return response.ping_ms
+            except Exception:
+                return None
+
+        postgres, redis = await asyncio.gather(
+            ping(self.core_client.ping_postgres),
+            ping(self.core_client.ping_redis),
+        )
+        return postgres, redis
+
     async def command_help_llm(self, question: str):
         query = self.schemas.QueryLLMAsk(prompt=question, system=command_context(), max_tokens=1500)
         return await self.client.llm_ask_llm_ask_post(query)

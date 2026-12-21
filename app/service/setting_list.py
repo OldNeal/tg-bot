@@ -35,7 +35,7 @@ class SettingListMixin:
             return await self.list_back(entity_id)
         labels = await self.logic.earned_achievement_choices() if self.list_uses_achievements(parameter) else None
         result = await self.answer([AnswerBody(
-            text=SettingListText.screen(parameter),
+            text=SettingListText.screen(parameter, showcase=self.list_uses_achievements(parameter)),
             data=data, reply_markup=self.list_keyboard(parameter, entity_id, labels=labels),
         )])
         await self.fsm.set_state()

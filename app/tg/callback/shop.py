@@ -17,3 +17,6 @@ class ShopBuyCall(BaseCall, prefix='shb', full_name='shop_buy'):
 
 class ShopConfirmCall(BaseCall, prefix='shc', full_name='shop_confirm'):
     draft_id: str
+
+class ShopDraftBackCall(BaseCall, prefix='shdb', full_name='shop_draft_back'):
+    pass

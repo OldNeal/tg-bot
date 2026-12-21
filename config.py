@@ -32,9 +32,12 @@ class Settings:
 
     question_moderation_chat_id = int(os.getenv('question_moderation_chat_id'))
     question_create_topic_id = int(os.getenv('question_create_topic_id', '0')) or None
+    question_auto_create_topic_id = int(os.getenv('question_auto_create_topic_id', '0')) or None
     question_update_topic_id = int(os.getenv('question_update_topic_id', '0')) or None
+    question_report_topic_id = int(os.getenv('question_report_topic_id', '0')) or None
     question_create_redis_key = os.getenv('question_create_redis_key', 'question_moderation')
     question_update_redis_key = os.getenv('question_update_redis_key', 'question_update_moderation')
+    question_report_redis_key = os.getenv('question_report_redis_key', 'question_report_moderation')
 
     _use_proxy = os.getenv('use_proxy', 'f')
     proxy_url = os.getenv('proxy_url')

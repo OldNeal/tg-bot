@@ -1,5 +1,5 @@
 from app.validate.stats import LeaderboardKind
-from app.tg.callback.base import BackCall, BaseCall, PageCall
+from app.tg.callback.base import BackCall, BaseCall, PageCall, SearchPageCall
 
 class StatsCall(BaseCall, prefix='stats', full_name='stats'):
     pass
@@ -17,3 +17,7 @@ class StatsPageCall(PageCall, prefix='sp2', full_name='stats_page'):
 
 class StatsLeaderboardCall(BaseCall, prefix='slb', full_name='stats_leaderboard'):
     kind: LeaderboardKind | None = None
+
+
+class StatsSearchPageCall(SearchPageCall, prefix='sps', full_name='stats_search_page'):
+    pass

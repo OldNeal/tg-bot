@@ -8,7 +8,7 @@ from telegram_click_aio.decorator import command
 from app.service.shop import ShopService
 from app.service.utils import DEFAULT_BOT_ERROR_HANDLER
 from app.tg.callback.base import MenuCall
-from app.tg.callback.shop import ShopBuyCall, ShopConfirmCall, ShopOfferCall, ShopPageCall
+from app.tg.callback.shop import ShopBuyCall, ShopConfirmCall, ShopOfferCall, ShopPageCall, ShopDraftBackCall
 from app.tg.fsm.state import ShopState
 from app.tg.fsm.utils import ShopFSM
 from app.tg.middlewares import ServiceMiddleware
@@ -57,3 +57,7 @@ async def shop_confirm(callback: CallbackQuery, callback_data: ShopConfirmCall, 
 @shop_router.callback_query(ShopOfferCall.filter())
 async def shop_offer(callback: CallbackQuery, callback_data: ShopOfferCall, service: ShopService):
     await service.offer(callback_data.token, callback_data.page)
+
+@shop_router.callback_query(ShopDraftBackCall.filter())
+async def shop_draft_back(callback: CallbackQuery, service: ShopService):
+    await service.draft_back()

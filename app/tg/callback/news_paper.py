@@ -1,6 +1,6 @@
 from typing import Literal
 
-from app.tg.callback.base import AccertCancelCall, BaseCall
+from app.tg.callback.base import AccertCancelCall, BaseCall, ContextPageCall
 
 class NewsPaperCall(BaseCall, prefix='np', full_name='news_paper'):
     pass
@@ -81,3 +81,6 @@ class NewsPaperSettingEditCall(NewsPaperSettingsCall, prefix='npse', full_name='
 class NewsPaperSettingsDefaultCall(NewsPaperSettingsCall, prefix='npsd', full_name='news_paper_settings_default'):
     tag: str | None = None
     is_all: bool = False
+
+class NewsPaperContextPageCall(ContextPageCall, prefix='npcp', full_name='news_paper_context_page'):
+    pass

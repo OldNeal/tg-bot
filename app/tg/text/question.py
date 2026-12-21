@@ -13,7 +13,34 @@ from app.tg.text.emodzi import Emodzi
 
 class QuestionText(BaseText):
     @classmethod
+    def auto_created_notification(cls, data: dict, question_id: int):
+        body = str(data['request']['question']['body'])[:1000]
+        text = cls.html('✅ Вопрос опубликован без модерации').bold()
+        text += cls.html.separator(n=2) + cls.html(body).escape()
+        text += cls.html.separator() + cls.html(f'ID вопроса: {question_id}').escape()
+        if not data.get('is_anonim'):
+            text += cls.html.separator() + cls.html('Автор: ') + cls.html(data['author_name']).escape().openmessage(int(data['author_tg_id']))
+        return text
+
+    @classmethod
+    def moderation_batch_notification(cls, payloads: list[dict]):
+        text = cls.html('📝 Новые вопросы').bold() + cls.html.separator(n=2)
+        length = 0
+        for index, payload in enumerate(payloads, 1):
+            body = ' '.join(str(payload['request']['question']['body']).split())
+            body = body[:197] + '...' if len(body) > 200 else body
+            line = f'{payload.get("batch_index", index)}. {body}'
+            if length + len(line) > 3500:
+                text += '\n…'
+                break
+            text += cls.html(line).escape() + '\n'
+            length += len(line) + 1
+        return text + '\nВыберите вопрос, чтобы просмотреть его.'
+
+    @classmethod
     def moderation_notification(cls, data: dict):
+        if data.get('operation') == 'report':
+            return cls.html('🚩 Жалоба на вопрос').bold() + cls.html.separator(n=2) + cls.html(data['question']['body']).escape()
         heading = '✏️ Изменение вопроса' if data.get('operation') == 'update' else '📝 Новый вопрос'
         body = str(data['request']['question']['body'])
         return cls.html(heading).bold() + cls.html.separator(n=2) + cls.html(body).escape()
@@ -28,9 +55,10 @@ class QuestionText(BaseText):
         *, total: int, start: int, page: int, page_count: int, author: int = 0,
     ):
         title, empty = {
-            'mine': ('⏳ Мои вопросы на модерации', 'У вас нет вопросов на модерации.'),
+            'mine': ('⏳ Мои заявки на модерации', 'У вас нет заявок на модерации.'),
             'update': ('✏️ Изменения вопросов', 'Необработанных заявок нет.'),
             'create': ('➕ Новые вопросы', 'Необработанных заявок нет.'),
+            'report': ('🚩 Жалобы на вопросы', 'Необработанных жалоб нет.'),
         }[operation]
         heading = cls.html(f'{title} ({total} шт.)').bold()
         if author:
@@ -72,6 +100,14 @@ class QuestionText(BaseText):
             ),
             '⛅ Лимиты сбрасываются каждый день',
         ]).blockquote()
+
+    @staticmethod
+    def leave_quiz_warning():
+        return 'Отказ засчитывается как неправильный ответ.'
+
+    @staticmethod
+    def quiz_already_closed():
+        return 'Этот вопрос уже закрыт.'
 
     @classmethod
     def leave_quiz(cls, answer: AnswerQuestionAnswer | None):
@@ -129,7 +165,7 @@ class QuestionText(BaseText):
             '<code>incorrect_answers</code> и необязательным '
             '<code>description</code>. Для каждого вопроса нужен минимум '
             'один правильный и три неправильных ответа. '
-            'Вопросы будут отправлены одним сообщением с отдельной карточкой для каждого.'
+            'Вопросы отправятся на модерацию или будут опубликованы сразу, если у вас уже больше 25 опубликованных вопросов и настроена отдельная тема уведомлений.'
             + cls.html.separator(n=2)
             + '<code>{"body":"Вопрос?","description":"Описание",'
             '"correct_answers":["Да"],"incorrect_answers":["Нет","Возможно","Не знаю"]}</code>'
@@ -306,6 +342,8 @@ class QuestionText(BaseText):
 
     @classmethod
     def moderation_payload(cls, data: dict):
+        if data.get('operation') == 'report':
+            return cls.report_payload(data)
         request = data['request']['question']
         text = ''
         heading = '✏️ Изменение вопроса от ' if data.get('operation') == 'update' else '📝 Новый вопрос от '
@@ -334,6 +372,101 @@ class QuestionText(BaseText):
                 + cls.html(data['reason']).escape()
             )
         return text
+
+    @classmethod
+    def report_sent(cls):
+        return '✅ Жалоба отправлена на модерацию.'
+
+    @classmethod
+    def report_moderation_prompt(cls, payload: dict, action: str):
+        labels = {
+            'report_accept': ('✅ Принятие жалобы', 'Напишите комментарий для автора вопроса или примите без комментария (до 500 символов).'),
+            'report_reject': ('❌ Отклонение жалобы', 'Напишите причину отклонения в чат (до 500 символов).'),
+            'report_mute': ('🔇 Ограничение отправки жалоб', 'Напишите срок и обязательную причину в одном сообщении, например 2h Спам жалобами. Модераторы могут выдавать ограничение до 5 часов.'),
+            'report_unmute': ('🔊 Снятие ограничения', 'Напишите причину снятия ограничения в чат (до 500 символов).'),
+        }
+        heading, prompt = labels[action]
+        return cls.report_payload(payload) + cls.html.separator(n=2) + cls.html(heading).bold() + cls.html.separator() + prompt
+
+    @classmethod
+    def report_prompt(cls, question: Question):
+        return (cls.html(f'🚩 Жалоба на вопрос №{question.question_id}').bold() + cls.html.separator(n=2)
+                + cls.html('❔ ') + cls.html(question.body).escape().code() + cls.html.separator(n=2)
+                + 'Опишите, что не так с вопросом (до 500 символов).')
+
+    @classmethod
+    def report_review(cls, question: Question, reason: str):
+        return (cls.html('🚩 Проверьте жалобу перед отправкой').bold() + cls.html.separator(n=2)
+                + cls.html('❔ ') + cls.html(question.body).escape().code() + cls.html.separator(n=2)
+                + cls.html('📜 Причина жалобы:') + cls.html(reason).escape().code().blockquote())
+
+    @classmethod
+    def report_payload(cls, data: dict):
+        question = Question.model_validate(data['question'])
+        text = cls.html(f'🚩 Жалоба на вопрос №{question.question_id}').bold()
+        if data.get('is_anonim', False):
+            text += cls.html(' · 👻 Анонимно')
+        else:
+            text += cls.html(' от ') + cls.html(data['author_name']).escape().openmessage(int(data['author_tg_id']))
+        text += cls.html.separator(n=2) + cls.create_text({
+            'body': question.body,
+            'description': question.description,
+            'tags': question.tags,
+            'correct_answers': [answer.body for answer in question.answers if answer.is_correct is True],
+            'incorrect_answers': [answer.body for answer in question.answers if answer.is_correct is False],
+        })
+        unknown = [answer.body for answer in question.answers if answer.is_correct is None]
+        if unknown:
+            text += cls.html.separator() + cls.html('▫️ Варианты без отметки правильности:')
+            text += cls.html.to_list([str(cls.html(body).escape()) for body in unknown], type='bullet').code().blockquote(True)
+        selected = next((answer for answer in question.answers if answer.answer_id == data.get('answer_id')), None)
+        if selected:
+            text += cls.html.separator() + cls.html('✏️ Выбранный ответ:') + cls.html(selected.body).escape().code().blockquote()
+        text += cls.html.separator(n=2) + cls.html('📜 Причина жалобы:') + cls.html(data['report_reason']).escape().code().blockquote()
+        if data.get('status') == 'withdrawn':
+            text += cls.html.separator(n=2) + '🗑 Жалоба отозвана автором'
+        if data.get('status') in ('approved', 'rejected'):
+            text += cls.html.separator(n=2) + ('✅ Жалоба принята' if data['status'] == 'approved' else '❌ Жалоба отклонена')
+            if data.get('reason'):
+                text += cls.html.separator() + cls.html('📜 Решение модератора:') + cls.html(data['reason']).escape().code().blockquote()
+            if data['status'] == 'approved' and data.get('question_author_notification_delivered') is False:
+                text += cls.html.separator() + '⚠️ Не удалось доставить жалобу автору вопроса.'
+        if restriction := data.get('report_restriction'):
+            text += cls.html.separator(n=2) + cls.report_restriction_notice(restriction)
+        return text
+
+    @classmethod
+    def report_resolution(cls, question_id: int, accepted: bool, reason: str):
+        status = '✅ принята' if accepted else '❌ отклонена'
+        text = cls.html(f'Ваша жалоба на вопрос №{question_id} {status}.')
+        if reason:
+            text += cls.html.separator(n=2) + cls.html(reason).escape()
+        return text
+
+    @classmethod
+    def report_author_notification(cls, data: dict):
+        question = Question.model_validate(data['question'])
+        text = cls.html(f'🚩 Принята жалоба на ваш вопрос №{question.question_id}').bold()
+        text += cls.html.separator(n=2) + cls.html('❔ ') + cls.html(question.body).escape().code()
+        if data.get('is_anonim', False):
+            text += cls.html.separator() + '👻 Анонимная жалоба'
+        else:
+            text += cls.html.separator() + cls.html('От ') + cls.html(data['author_name']).escape().openmessage(int(data['author_tg_id']))
+        text += cls.html.separator(n=2) + cls.html('📜 Причина жалобы:') + cls.html(data['report_reason']).escape().code().blockquote()
+        if data.get('reason'):
+            text += cls.html.separator() + cls.html('📜 Комментарий модератора:') + cls.html(data['reason']).escape().code().blockquote()
+        return text
+
+    @classmethod
+    def report_restriction_notice(cls, restriction: dict):
+        if restriction['action'] == 'mute':
+            text = cls.html('🔇 Ограничение отправки жалоб на ') + cls.format_duration(restriction['duration'])
+        else:
+            return (cls.html('✅ Отправка жалоб снова доступна').bold()
+                    + cls.html.separator(n=2)
+                    + cls.html('💬 Комментарий модератора:')
+                    + cls.html(restriction['reason']).escape().blockquote())
+        return text + cls.html.separator() + cls.html('📜 Причина:') + cls.html(restriction['reason']).escape().code().blockquote()
 
     @classmethod
     def moderation_edit_prompt(cls, field: str, current_value):

@@ -31,6 +31,7 @@ from app.tg.callback.main import (
     MainUserSettingEditCall,
     MainUsersCall,
     MainUsersPageCall,
+    MainUsersContextPageCall,
     MainUsersSearchCall,
     MainUsersSearchFieldCall,
     MyStateCall,
@@ -474,3 +475,7 @@ async def setting_list_call(callback: CallbackQuery, callback_data: UserListCall
 @main_router.message(MainState.setting_list_input, F.text, ~F.text.startswith('/'))
 async def setting_list_input(message: Message, service: MainService):
     await service.list_input()
+
+@main_router.callback_query(MainUsersContextPageCall.filter())
+async def users_context_page(callback: CallbackQuery, callback_data: MainUsersContextPageCall, service: MainService):
+    await service.users_page(callback_data.page, context_ref=callback_data.context_ref)

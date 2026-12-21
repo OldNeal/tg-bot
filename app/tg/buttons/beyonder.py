@@ -10,7 +10,7 @@ from app.tg.callback.beyonder import (
     BeyonderInfoByIdCall,
     BeyonderHistoryCall,
     BeyonderHistoryRestoreCall,
-    BeyonderListPageCall,
+    BeyonderContextPageCall,
     BeyonderTimeInfoCall,
     BeyonderUpSeqCall,
     BeyonderStudyMethodActionCall,
@@ -116,7 +116,7 @@ class BeyonderIKB(BotIKB):
         )], width=1)
         return self.builder.as_markup()
 
-    def list(self, datas: list[AnswerBeyonderInfo], page: int, max_page: int, path_id: int, where: str | None = None):
+    def list(self, datas: list[AnswerBeyonderInfo], page: int, max_page: int, path_id: int, where: str | None = None, *, context_ref: str):
         for data in datas:
             telegram = data.purpose.telegram if data.purpose else None
             if telegram is None:
@@ -130,17 +130,17 @@ class BeyonderIKB(BotIKB):
             if page > 0:
                 if max_page >= 3:
                     page_back = page - 10
-                    pages.append(InlineKeyboardButton(text='⏪', callback_data=BeyonderListPageCall(page=page_back if page_back > 0 else 0, path_id=path_id, where=where, tg_id=self.tg_id).pack()))
-                pages.append(InlineKeyboardButton(text='⬅️', callback_data=BeyonderListPageCall(page=page-1, path_id=path_id, where=where, tg_id=self.tg_id).pack()))
+                    pages.append(InlineKeyboardButton(text='⏪', callback_data=BeyonderContextPageCall(page=page_back if page_back > 0 else 0, context_ref=context_ref, tg_id=self.tg_id).pack()))
+                pages.append(InlineKeyboardButton(text='⬅️', callback_data=BeyonderContextPageCall(page=page-1, context_ref=context_ref, tg_id=self.tg_id).pack()))
             else:
                 if max_page >= 3:
                     pages.append(InlineKeyboardButton(text='⏪', disabled=DisabledButton()))
                 pages.append(InlineKeyboardButton(text='⬅️', disabled=DisabledButton()))
             if page < max_page - 1:
-                pages.append(InlineKeyboardButton(text='➡️', callback_data=BeyonderListPageCall(page=page+1, path_id=path_id, where=where, tg_id=self.tg_id).pack()))
+                pages.append(InlineKeyboardButton(text='➡️', callback_data=BeyonderContextPageCall(page=page+1, context_ref=context_ref, tg_id=self.tg_id).pack()))
                 if max_page >= 3:
                     page_next = page + 10
-                    pages.append(InlineKeyboardButton(text='⏩', callback_data=BeyonderListPageCall(page=page_next if page_next < max_page - 1 else max_page - 1, path_id=path_id, where=where, tg_id=self.tg_id).pack()))
+                    pages.append(InlineKeyboardButton(text='⏩', callback_data=BeyonderContextPageCall(page=page_next if page_next < max_page - 1 else max_page - 1, context_ref=context_ref, tg_id=self.tg_id).pack()))
             else:
                 pages.append(InlineKeyboardButton(text='➡️', disabled=DisabledButton()))
                 if max_page >= 3:

@@ -20,7 +20,7 @@ from app.tg.callback.main import (
     MainUserSettingsGroupDefaultCall,
     MainUserSettingEditCall,
     MainUsersCall,
-    MainUsersPageCall,
+    MainUsersContextPageCall,
     MainUsersSearchCall,
     MainUsersSearchFieldCall,
     MyStateCall,
@@ -220,7 +220,7 @@ class MainIKB(BotIKB):
         self.builder.button(text='🔄️ Обновить', callback_data=MyStateCall(tg_id=self.tg_id))
         return self.builder.as_markup()
 
-    def users(self, users: list[AnswerUserBody], page: int, max_page: int):
+    def users(self, users: list[AnswerUserBody], page: int, max_page: int, *, context_ref: str):
         for user in users:
             self.builder.button(
                 text=f'{user.emodzi if user.emodzi else '👤'} {BaseText.answer_user_name(user)[:24]}',
@@ -239,11 +239,11 @@ class MainIKB(BotIKB):
                     page_back = page - 10
                     pages.append(InlineKeyboardButton(
                         text='⏪',
-                        callback_data=MainUsersPageCall(page=page_back if page_back > 0 else 0, tg_id=self.tg_id).pack(),
+                        callback_data=MainUsersContextPageCall(page=page_back if page_back > 0 else 0, context_ref=context_ref, tg_id=self.tg_id).pack(),
                     ))
                 pages.append(InlineKeyboardButton(
                     text='⬅️',
-                    callback_data=MainUsersPageCall(page=page - 1, tg_id=self.tg_id).pack(),
+                    callback_data=MainUsersContextPageCall(page=page - 1, context_ref=context_ref, tg_id=self.tg_id).pack(),
                 ))
             else:
                 if max_page >= 3:
@@ -258,13 +258,13 @@ class MainIKB(BotIKB):
             if page < max_page - 1:
                 pages.append(InlineKeyboardButton(
                     text='➡️',
-                    callback_data=MainUsersPageCall(page=page + 1, tg_id=self.tg_id).pack(),
+                    callback_data=MainUsersContextPageCall(page=page + 1, context_ref=context_ref, tg_id=self.tg_id).pack(),
                 ))
                 if max_page >= 3:
                     page_next = page + 10
                     pages.append(InlineKeyboardButton(
                         text='⏩',
-                        callback_data=MainUsersPageCall(page=page_next if page_next < max_page - 1 else max_page - 1, tg_id=self.tg_id).pack(),
+                        callback_data=MainUsersContextPageCall(page=page_next if page_next < max_page - 1 else max_page - 1, context_ref=context_ref, tg_id=self.tg_id).pack(),
                     ))
             else:
                 pages.append(InlineKeyboardButton(

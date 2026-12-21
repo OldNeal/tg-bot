@@ -29,8 +29,10 @@ from app.tg.callback.organ import (
     OrganMemberCall,
     OrganMemberByIdCall,
     OrganMemberPageCall,
+    OrganMembersContextPageCall,
     OrganMyCall,
     OrganPageCall,
+    OrganListContextPageCall,
     OrganRankRedactCall,
     OrganSearchCall,
     OrganSettingCall,
@@ -1342,3 +1344,11 @@ async def setting_list_call(callback: CallbackQuery, callback_data: OrganListCal
 @organ_router.message(OrganState.setting_list_input, F.text, ~F.text.startswith('/'))
 async def setting_list_input(message: Message, service: OrganService):
     await service.list_input()
+
+@organ_router.callback_query(OrganMembersContextPageCall.filter())
+async def organ_members_context_page(callback: CallbackQuery, callback_data: OrganMembersContextPageCall, service: OrganService):
+    await service.info_members(page=callback_data.page, context_ref=callback_data.context_ref)
+
+@organ_router.callback_query(OrganListContextPageCall.filter())
+async def organ_list_context_page(callback: CallbackQuery, callback_data: OrganListContextPageCall, service: OrganService):
+    await service.list_context_page(callback_data.page, callback_data.context_ref)

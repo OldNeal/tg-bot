@@ -50,6 +50,8 @@ class QuestionState(StatesGroup):
     moderation_edit = State()
     moderation_reason = State()
     pending_edit = State()
+    report = State()
+    report_moderation_reason = State()
 
 class ItemState(StatesGroup):
     quantity = State()

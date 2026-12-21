@@ -1,3 +1,6 @@
+from hashlib import sha256
+from json import dumps
+
 from aiogram.enums import ChatType
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
@@ -26,6 +29,30 @@ class FSMUtils:
     async def update_data(self, **kwargs):
         state_keys = await self.get_value('state_keys', [])
         return await self._state.update_data(**{self.prefix + k: v for k, v in kwargs.items()} | {self.prefix + 'state_keys': state_keys + [self.prefix + k for k in kwargs.keys() if self.prefix + k not in state_keys]})
+
+    async def _remember_reference(self, key: str, value, serialized: str) -> str:
+        ref = sha256(serialized.encode('utf-8')).hexdigest()[:16]
+        values = await self.get_value(key, {})
+        values.pop(ref, None)
+        values[ref] = value
+        await self.update_data(**{key: dict(list(values.items())[-20:])})
+        return ref
+
+    async def _recall_reference(self, key: str, ref: str):
+        values = await self.get_value(key, {})
+        return values.get(ref)
+
+    async def remember_search(self, value: str) -> str:
+        return await self._remember_reference('search_values', value, value)
+
+    async def recall_search(self, ref: str) -> str | None:
+        return await self._recall_reference('search_values', ref)
+
+    async def remember_navigation(self, **context) -> str:
+        return await self._remember_reference('navigation_contexts', context, dumps(context, sort_keys=True))
+
+    async def recall_navigation(self, ref: str) -> dict | None:
+        return await self._recall_reference('navigation_contexts', ref)
 
     async def set_state(self, new_state = None):
         return await self._state.set_state(new_state)

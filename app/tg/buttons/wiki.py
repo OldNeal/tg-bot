@@ -1,7 +1,7 @@
 from aiogram.types import CopyTextButton, InlineKeyboardButton, InlineKeyboardMarkup, DisabledButton
 
 from app.tg.buttons.base import BotIKB, MenuCall, CancelCall
-from app.tg.callback.wiki import WikiBackCall, PathCall, GroupCall, GACall, WikiSearchCall, WikiMenuCall, PathsPageCall, GasPageCall
+from app.tg.callback.wiki import WikiBackCall, PathCall, GroupCall, GACall, WikiSearchCall, WikiMenuCall, PathsSearchPageCall, GasSearchPageCall
 from app.tg.callback.beyonder import DrinkCall, BeyonderListCall
 from app.tg.callback.back_values import WikiBackValues
 from app.validate.core import AnswerAllPathInfo, AnswerPathInfo, AnswerGAInfo
@@ -29,24 +29,24 @@ class WikiIKB(BotIKB):
             self.builder.row(InlineKeyboardButton(text='↩️ Назад', callback_data=WikiBackCall(where=where, tg_id=self.tg_id).pack()))
         return self.builder.as_markup()
     
-    def paths(self, paths: list[AnswerPathInfo], max_page: int, page: int, value: str, where: str | None = None):
+    def paths(self, paths: list[AnswerPathInfo], max_page: int, page: int, search_ref: str, where: str | None = None):
         self.paths_buttons(paths, 1)
         pages = []
         if max_page > 1:
             if page > 0:
                 if max_page >= 3:
                     page_back = page - 10
-                    pages.append(InlineKeyboardButton(text='⏪', callback_data=PathsPageCall(page=page_back if page_back > 0 else 0, value=value, tg_id=self.tg_id).pack()))
-                pages.append(InlineKeyboardButton(text='⬅️', callback_data=PathsPageCall(page=page-1, value=value, tg_id=self.tg_id).pack()))
+                    pages.append(InlineKeyboardButton(text='⏪', callback_data=PathsSearchPageCall(page=page_back if page_back > 0 else 0, search_ref=search_ref, tg_id=self.tg_id).pack()))
+                pages.append(InlineKeyboardButton(text='⬅️', callback_data=PathsSearchPageCall(page=page-1, search_ref=search_ref, tg_id=self.tg_id).pack()))
             else:
                 if max_page >= 3:
                     pages.append(InlineKeyboardButton(text='⏪', disabled=DisabledButton()))
                 pages.append(InlineKeyboardButton(text='⬅️', disabled=DisabledButton()))
             if page < max_page - 1:
-                pages.append(InlineKeyboardButton(text='➡️', callback_data=PathsPageCall(page=page+1, value=value, tg_id=self.tg_id).pack()))
+                pages.append(InlineKeyboardButton(text='➡️', callback_data=PathsSearchPageCall(page=page+1, search_ref=search_ref, tg_id=self.tg_id).pack()))
                 if max_page >= 3:
                     page_next = page + 10
-                    pages.append(InlineKeyboardButton(text='⏩', callback_data=PathsPageCall(page=page_next if page_next < max_page - 1 else max_page - 1, value=value, tg_id=self.tg_id).pack()))
+                    pages.append(InlineKeyboardButton(text='⏩', callback_data=PathsSearchPageCall(page=page_next if page_next < max_page - 1 else max_page - 1, search_ref=search_ref, tg_id=self.tg_id).pack()))
             else:
                 pages.append(InlineKeyboardButton(text='➡️', disabled=DisabledButton()))
                 if max_page >= 3:
@@ -77,24 +77,24 @@ class WikiIKB(BotIKB):
             self.builder.row(InlineKeyboardButton(text='↩️ Назад', callback_data=WikiBackCall(where=where, tg_id=self.tg_id).pack()))
         return self.builder.as_markup()
     
-    def gas(self, gas: list[AnswerGAInfo], max_page: int, page: int, value: str, where: str | None = None):
+    def gas(self, gas: list[AnswerGAInfo], max_page: int, page: int, search_ref: str, where: str | None = None):
         self.gas_buttons(gas, 1)
         pages = []
         if max_page > 1:
             if page > 0:
                 if max_page >= 3:
                     page_back = page - 10
-                    pages.append(InlineKeyboardButton(text='⏪', callback_data=GasPageCall(page=page_back if page_back > 0 else 0, value=value, tg_id=self.tg_id).pack()))
-                pages.append(InlineKeyboardButton(text='⬅️', callback_data=GasPageCall(page=page-1, value=value, tg_id=self.tg_id).pack()))
+                    pages.append(InlineKeyboardButton(text='⏪', callback_data=GasSearchPageCall(page=page_back if page_back > 0 else 0, search_ref=search_ref, tg_id=self.tg_id).pack()))
+                pages.append(InlineKeyboardButton(text='⬅️', callback_data=GasSearchPageCall(page=page-1, search_ref=search_ref, tg_id=self.tg_id).pack()))
             else:
                 if max_page >= 3:
                     pages.append(InlineKeyboardButton(text='⏪', disabled=DisabledButton()))
                 pages.append(InlineKeyboardButton(text='⬅️', disabled=DisabledButton()))
             if page < max_page - 1:
-                pages.append(InlineKeyboardButton(text='➡️', callback_data=GasPageCall(page=page+1, value=value, tg_id=self.tg_id).pack()))
+                pages.append(InlineKeyboardButton(text='➡️', callback_data=GasSearchPageCall(page=page+1, search_ref=search_ref, tg_id=self.tg_id).pack()))
                 if max_page >= 3:
                     page_next = page + 10
-                    pages.append(InlineKeyboardButton(text='⏩', callback_data=GasPageCall(page=page_next if page_next < max_page - 1 else max_page - 1, value=value, tg_id=self.tg_id).pack()))
+                    pages.append(InlineKeyboardButton(text='⏩', callback_data=GasSearchPageCall(page=page_next if page_next < max_page - 1 else max_page - 1, search_ref=search_ref, tg_id=self.tg_id).pack()))
             else:
                 pages.append(InlineKeyboardButton(text='➡️', disabled=DisabledButton()))
                 if max_page >= 3:

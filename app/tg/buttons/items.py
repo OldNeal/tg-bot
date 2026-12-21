@@ -5,6 +5,7 @@ from app.tg.callback.base import PageCall
 from app.tg.callback.main import MainInfoCall
 from app.tg.callback.items import (
     ItemInfoCall,
+    ItemDraftBackCall,
     ItemInventoryPageCall,
     ItemQuantityCall,
     ItemTransferCall,
@@ -83,7 +84,8 @@ class ItemIKB(BotIKB):
         return self.builder.as_markup()
 
     def transfer_selection(self, data: AnswerInventory):
-        return self._item_selection(data.items, data.page, ItemTransferSelectCall, ItemTransferPageCall)
+        items = [item for item in data.items if item.parameters.transferable]
+        return self._item_selection(items, data.page, ItemTransferSelectCall, ItemTransferPageCall)
 
     def use_selection(self, items: list[ItemInfo], page: Page | None):
         return self._item_selection(items, page, ItemUseSelectCall, ItemUsePageCall)
@@ -211,9 +213,9 @@ class ItemIKB(BotIKB):
                 ).pack(),
             ))
         if source == 'inventory':
-            if any(stack.quantity > 0 for stack in item.stacks or []):
+            if item.parameters.usable and any(stack.quantity > 0 for stack in item.stacks or []):
                 self._use_actions(item.item_id, page, item_actions(item.actions))
-            if item.quantity and item.quantity > 0:
+            if item.parameters.transferable and item.quantity and item.quantity > 0:
                 self.builder.row(InlineKeyboardButton(
                     text='🎁 Передать',
                     callback_data=ItemTransferCall(item_id=item.item_id, page=page, tg_id=self.tg_id).pack(),
@@ -244,6 +246,10 @@ class ItemIKB(BotIKB):
     def action_confirmation(self, item_id: int, page: int, callback: ItemUseStepCall):
         self._action_step_button('✅ Подтвердить', callback)
         return self.quantity_cancel(item_id, 'inventory', page, label='↩️ Отмена')
+
+    def draft_back(self):
+        self.builder.button(text='↩️ К предмету', callback_data=ItemDraftBackCall(tg_id=self.tg_id))
+        return self.builder.as_markup()
 
     def quantity_cancel(
         self, item_id: int, source: str, page: int, owned_quantity: int | None = None,

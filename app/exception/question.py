@@ -41,5 +41,24 @@ class QuestionModerationRequestError(BotError):
 class QuestionModerationPendingError(BotError):
     msg = 'У вас уже есть вопрос, ожидающий модерации'
 
+class QuestionReportExpiredError(BotError):
+    msg = 'Жалоба уже отправлена или результат ответа недоступен'
+
+class QuestionReportMutedError(BotError):
+    msg = 'Отправка жалоб ограничена ещё на {duration}. Причина: {reason}'
+
+    @property
+    def to_msg(self):
+        return f'{self.emodzi} {self.msg.format_map(self.kwargs)}'
+
+class QuestionReportMuteDurationError(BotError):
+    msg = 'Только владелец бота может устанавливать ограничения дольше 5 часов или изменять такое действующее ограничение'
+
+class QuestionReportMuteInputError(BotError):
+    msg = 'Укажите срок ограничения и причину, например 2h Спам жалобами. Причина должна содержать от 1 до 500 символов'
+
+class QuestionReportReasonError(BotError):
+    msg = 'Укажите причину жалобы длиной от 1 до 500 символов'
+
 class QuestionModerationReasonError(BotError):
     msg = 'Укажите причину отказа'

@@ -142,6 +142,7 @@ OPERATION_ALIASES = {
     'promocode_list': 'promocode_list_promocode_list_post',
     'promocode_settings_redact': 'promocode_settings_redact_promocode_settings_redact_patch',
     'question_answer': 'question_answer_player_question_answer_post',
+    'question_author': 'question_author_player_question_author_get',
     'question_answer_incorrect': 'question_answer_incorrect_player_question_answer_incorrect_post',
     'question_create': 'question_create_player_question_create_post',
     'question_delete': 'question_delete_player_question_delete_patch',

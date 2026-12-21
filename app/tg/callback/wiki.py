@@ -1,4 +1,4 @@
-from app.tg.callback.base import BackCall, BaseCall, PageCall
+from app.tg.callback.base import BackCall, BaseCall, PageCall, SearchPageCall
 
 class WikiCall(BaseCall, prefix='wiki', full_name='wiki'):
     id: int
@@ -29,4 +29,10 @@ class PathsPageCall(PageCall, prefix='wpp', full_name='wiki_paths_page'):
     value: str
 
 class GasPageCall(PathsPageCall, prefix='wgp', full_name='wiki_gas_page'):
+    pass
+
+class PathsSearchPageCall(SearchPageCall, prefix='wps', full_name='wiki_paths_search_page'):
+    pass
+
+class GasSearchPageCall(SearchPageCall, prefix='wgs', full_name='wiki_gas_search_page'):
     pass

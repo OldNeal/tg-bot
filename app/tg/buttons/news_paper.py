@@ -14,6 +14,7 @@ from app.tg.callback.news_paper import (
     NewsPaperMenuCall,
     NewsPaperNotifyCall,
     NewsPaperPageCall,
+    NewsPaperContextPageCall,
     NewsPaperSearchCall,
     NewsPaperSubscribeCall,
     NewsPaperSettingsCall,
@@ -37,7 +38,8 @@ class NewsPaperIKB(BotIKB):
         page: int,
         max_page: int,
         mode: str = 'search',
-        back_to_menu: bool = False
+        back_to_menu: bool = False,
+        *, context_ref: str | None = None,
     ):
         for news_paper in news_papers:
             label = f'{news_paper.emodzi or "📰"} {news_paper.name}'
@@ -53,22 +55,27 @@ class NewsPaperIKB(BotIKB):
             self.builder.button(text=label[:64], icon_custom_emoji_id=news_paper.custom_emodzi_id, callback_data=callback_data)
         self.builder.adjust(1)
 
+        def page_call(target: int):
+            if context_ref is not None:
+                return NewsPaperContextPageCall(page=target, context_ref=context_ref, tg_id=self.tg_id).pack()
+            return NewsPaperPageCall(page=target, mode=mode, tg_id=self.tg_id).pack()
+
         pages = []
         if max_page > 1:
             if page > 0:
                 if max_page >= 3:
                     page_back = page - 10
-                    pages.append(InlineKeyboardButton(text='⏪', callback_data=NewsPaperPageCall(page=page_back if page_back > 0 else 0, mode=mode, tg_id=self.tg_id).pack()))
-                pages.append(InlineKeyboardButton(text='⬅️', callback_data=NewsPaperPageCall(page=page - 1, mode=mode, tg_id=self.tg_id).pack()))
+                    pages.append(InlineKeyboardButton(text='⏪', callback_data=page_call(page_back if page_back > 0 else 0)))
+                pages.append(InlineKeyboardButton(text='⬅️', callback_data=page_call(page - 1)))
             else:
                 if max_page >= 3:
                     pages.append(InlineKeyboardButton(text='⏪', disabled=DisabledButton()))
                 pages.append(InlineKeyboardButton(text='⬅️', disabled=DisabledButton()))
             if page < max_page - 1:
-                pages.append(InlineKeyboardButton(text='➡️', callback_data=NewsPaperPageCall(page=page + 1, mode=mode, tg_id=self.tg_id).pack()))
+                pages.append(InlineKeyboardButton(text='➡️', callback_data=page_call(page + 1)))
                 if max_page >= 3:
                     page_next = page + 10
-                    pages.append(InlineKeyboardButton(text='⏩', callback_data=NewsPaperPageCall(page=page_next if page_next < max_page - 1 else max_page - 1, mode=mode, tg_id=self.tg_id).pack()))
+                    pages.append(InlineKeyboardButton(text='⏩', callback_data=page_call(page_next if page_next < max_page - 1 else max_page - 1)))
             else:
                 pages.append(InlineKeyboardButton(text='➡️', disabled=DisabledButton()))
                 if max_page >= 3:
@@ -107,7 +114,7 @@ class NewsPaperIKB(BotIKB):
         self.builder.button(text='↩️ Назад', callback_data=NewsPaperPageCall(page=page, mode=mode, tg_id=self.tg_id))
         return self.builder.adjust(2, 1).as_markup()
 
-    def readers(self, readers: list[AnswerReaderInfo], news_paper_id: int, page: int, max_page: int):
+    def readers(self, readers: list[AnswerReaderInfo], news_paper_id: int, page: int, max_page: int, *, context_ref: str):
         for reader in readers:
             telegram = reader.purpose.telegram
             if telegram is None:
@@ -122,19 +129,17 @@ class NewsPaperIKB(BotIKB):
                     page_back = page - 10
                     pages.append(InlineKeyboardButton(
                         text='⏪',
-                        callback_data=NewsPaperPageCall(
+                        callback_data=NewsPaperContextPageCall(
                             page=page_back if page_back > 0 else 0,
-                            mode='readers',
-                            news_paper_id=news_paper_id,
+                            context_ref=context_ref,
                             tg_id=self.tg_id,
                         ).pack(),
                     ))
                 pages.append(InlineKeyboardButton(
                     text='⬅️',
-                    callback_data=NewsPaperPageCall(
+                    callback_data=NewsPaperContextPageCall(
                         page=page - 1,
-                        mode='readers',
-                        news_paper_id=news_paper_id,
+                        context_ref=context_ref,
                         tg_id=self.tg_id,
                     ).pack(),
                 ))
@@ -145,10 +150,9 @@ class NewsPaperIKB(BotIKB):
             if page < max_page - 1:
                 pages.append(InlineKeyboardButton(
                     text='➡️',
-                    callback_data=NewsPaperPageCall(
+                    callback_data=NewsPaperContextPageCall(
                         page=page + 1,
-                        mode='readers',
-                        news_paper_id=news_paper_id,
+                        context_ref=context_ref,
                         tg_id=self.tg_id,
                     ).pack(),
                 ))
@@ -156,10 +160,9 @@ class NewsPaperIKB(BotIKB):
                     page_next = page + 10
                     pages.append(InlineKeyboardButton(
                         text='⏩',
-                        callback_data=NewsPaperPageCall(
+                        callback_data=NewsPaperContextPageCall(
                             page=page_next if page_next < max_page - 1 else max_page - 1,
-                            mode='readers',
-                            news_paper_id=news_paper_id,
+                            context_ref=context_ref,
                             tg_id=self.tg_id,
                         ).pack(),
                     ))

@@ -78,3 +78,6 @@ class ItemInventoryPageCall(PageCall, prefix='iip', full_name='item_inventory_pa
 
 class ItemsPageCall(PageCall, prefix='ip', full_name='items_page'):
     pass
+
+class ItemDraftBackCall(BaseCall, prefix='idb', full_name='item_draft_back'):
+    pass

@@ -17,6 +17,8 @@ from app.tg.callback.wiki import (
     WikiSearchCall,
     PathsPageCall,
     GasPageCall,
+    PathsSearchPageCall,
+    GasSearchPageCall,
 )
 from app.tg.callback.back_values import WikiBackValues
 from app.tg.fsm.state import WikiState
@@ -217,3 +219,13 @@ async def call(
     service: WikiService,
 ):
     await service.search_ga(value=callback_data.value, page=callback_data.page)
+
+
+@wiki_router.callback_query(PathsSearchPageCall.filter())
+async def search_path_page_call(callback: CallbackQuery, callback_data: PathsSearchPageCall, service: WikiService):
+    await service.search_path(page=callback_data.page, search_ref=callback_data.search_ref)
+
+
+@wiki_router.callback_query(GasSearchPageCall.filter())
+async def search_ga_page_call(callback: CallbackQuery, callback_data: GasSearchPageCall, service: WikiService):
+    await service.search_ga(page=callback_data.page, search_ref=callback_data.search_ref)

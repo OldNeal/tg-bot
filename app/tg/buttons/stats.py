@@ -1,7 +1,7 @@
 from aiogram.types import CopyTextButton, InlineKeyboardButton, InlineKeyboardMarkup, DisabledButton
 
 from app.tg.buttons.base import BotIKB, MenuCall, CancelCall
-from app.tg.callback.stats import StatsBackCall, StatsLeaderboardCall, StatsPageCall, StatsPathsCall
+from app.tg.callback.stats import StatsBackCall, StatsLeaderboardCall, StatsSearchPageCall, StatsPathsCall
 from app.tg.callback.beyonder import BeyonderListPageCall
 from app.tg.callback.back_values import StatsBackValues
 from app.tg.text.stats import LEADERBOARD_TITLES
@@ -28,7 +28,7 @@ class StatsIKB(BotIKB):
         self.builder.button(text='↩️ К рейтингам', callback_data=StatsLeaderboardCall(tg_id=self.tg_id))
         return self.builder.as_markup()
         
-    def paths(self, paths: list[AnswerPathInfo], max_page: int, page: int, value: str, where: str | None = None):
+    def paths(self, paths: list[AnswerPathInfo], max_page: int, page: int, search_ref: str, where: str | None = None):
         for path in sorted(paths, key=lambda x: x.path_id):
             self.builder.button(text=path.name, icon_custom_emoji_id=path.custom_emodzi_id, callback_data=BeyonderListPageCall(path_id=path.path_id, page=0, where=StatsBackValues.stats_paths, tg_id=self.tg_id))
         self.builder.adjust(1)
@@ -37,17 +37,17 @@ class StatsIKB(BotIKB):
             if page > 0:
                 if max_page >= 3:
                     page_back = page - 10
-                    pages.append(InlineKeyboardButton(text='⏪', callback_data=StatsPageCall(page=page_back if page_back > 0 else 0, value=value, tg_id=self.tg_id).pack()))
-                pages.append(InlineKeyboardButton(text='⬅️', callback_data=StatsPageCall(page=page-1, value=value, tg_id=self.tg_id).pack()))
+                    pages.append(InlineKeyboardButton(text='⏪', callback_data=StatsSearchPageCall(page=page_back if page_back > 0 else 0, search_ref=search_ref, tg_id=self.tg_id).pack()))
+                pages.append(InlineKeyboardButton(text='⬅️', callback_data=StatsSearchPageCall(page=page-1, search_ref=search_ref, tg_id=self.tg_id).pack()))
             else:
                 if max_page >= 3:
                     pages.append(InlineKeyboardButton(text='⏪', disabled=DisabledButton()))
                 pages.append(InlineKeyboardButton(text='⬅️', disabled=DisabledButton()))
             if page < max_page - 1:
-                pages.append(InlineKeyboardButton(text='➡️', callback_data=StatsPageCall(page=page+1, value=value, tg_id=self.tg_id).pack()))
+                pages.append(InlineKeyboardButton(text='➡️', callback_data=StatsSearchPageCall(page=page+1, search_ref=search_ref, tg_id=self.tg_id).pack()))
                 if max_page >= 3:
                     page_next = page + 10
-                    pages.append(InlineKeyboardButton(text='⏩', callback_data=StatsPageCall(page=page_next if page_next < max_page - 1 else max_page - 1, value=value, tg_id=self.tg_id).pack()))
+                    pages.append(InlineKeyboardButton(text='⏩', callback_data=StatsSearchPageCall(page=page_next if page_next < max_page - 1 else max_page - 1, search_ref=search_ref, tg_id=self.tg_id).pack()))
             else:
                 pages.append(InlineKeyboardButton(text='➡️', disabled=DisabledButton()))
                 if max_page >= 3:

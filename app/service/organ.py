@@ -116,9 +116,10 @@ class OrganService(SettingListMixin, BaseService):
         await self.fsm.remove_value('organ_id')
         return await self.menu()
 
-    async def search(self, value: str | None = None, is_new_search: bool = False, page: int | None = None):
+    async def search(self, value: str | None = None, is_new_search: bool = False, page: int | None = None, *, where: str = OrganBackValues.search):
         page = page if page is not None else await self.fsm.get_value('page', 0)
-        value = await self.fsm.pop_value('search_value', value)
+        if value is None:
+            value = await self.fsm.get_value('search_value')
         if value and not is_new_search:
             data = await self.logic.search(value=value, page=page)
         else:
@@ -126,17 +127,19 @@ class OrganService(SettingListMixin, BaseService):
         max_page = data.page.max
         page = data.page.number
         if len(data.organs) == 0:
-            await self.fsm.update_data(back_where2=OrganBackValues.search,page=page,)
+            await self.fsm.remove_value('search_value')
+            await self.fsm.update_data(back_where2=OrganBackValues.search, page=page)
         else:
             await self.fsm.update_data(
                 search_value=data.search_value,
                 back_where2=OrganBackValues.search,
                 page=page,
             )
+        context_ref = await self.fsm.remember_navigation(value=data.search_value or value, where=where)
         return await self.answer([
             AnswerBody(text=self.text.search(data.search_value, data.count, page, max_page),
                 data=data,
-                reply_markup=self.IKB.organs(data.organs, page, max_page, OrganBackValues.search),
+                reply_markup=self.IKB.organs(data.organs, page, max_page, where, context_ref=context_ref),
             )
         ])
 
@@ -157,17 +160,23 @@ class OrganService(SettingListMixin, BaseService):
         await self.fsm.remove_value('search_value')
         return await self.search()
 
-    async def info_members(self, organ_id: int, page: int | None = None):
+    async def info_members(self, organ_id: int | None = None, page: int | None = None, *, context_ref: str | None = None):
+        if context_ref is not None:
+            context = await self.fsm.recall_navigation(context_ref)
+            if context is None or 'organ_id' not in context:
+                return await self.callback.answer('Список устарел. Откройте его заново.', show_alert=True)
+            organ_id = context['organ_id']
         page = page if page is not None else await self.fsm.get_value('info_members_page', 0)
         data = await self.logic.info_members(organ_id=organ_id, page=page)
         max_page = data.page.max
         page = data.page.number
         await self.fsm.update_data(organ_id=data.id, info_members_page=page)
+        context_ref = await self.fsm.remember_navigation(organ_id=data.id)
         return await self.answer([
             AnswerBody(
                 text=self.text(data).members(page, max_page),
                 data=data,
-                reply_markup=self.IKB.members(data.members, page, max_page, data.id),
+                reply_markup=self.IKB.members(data.members, page, max_page, data.id, context_ref=context_ref),
             )
         ])
 
@@ -182,17 +191,26 @@ class OrganService(SettingListMixin, BaseService):
             )
         ])
 
+    async def list_context_page(self, page: int, context_ref: str):
+        context = await self.fsm.recall_navigation(context_ref)
+        if context is None or 'where' not in context:
+            return await self.callback.answer('Список устарел. Откройте его заново.', show_alert=True)
+        if context['where'] is None:
+            return await self.list(page)
+        return await self.search(value=context['value'], page=page, where=context['where'])
+
     async def list(self, page: int | None = None):
         page = page if page is not None else await self.fsm.get_value('page', 0)
         data = await self.logic.list(page=page)
         max_page = data.page.max
         page = data.page.number
         await self.fsm.update_data(back_where2=OrganBackValues.list, page=page)
+        context_ref = await self.fsm.remember_navigation(value=None, where=None)
         return await self.answer([
             AnswerBody(
                 text=self.text.list(page, max_page),
                 data=data,
-                reply_markup=self.IKB.organs(data.organs, page, max_page),
+                reply_markup=self.IKB.organs(data.organs, page, max_page, context_ref=context_ref),
             )
         ])
 
@@ -222,11 +240,12 @@ class OrganService(SettingListMixin, BaseService):
             page = data.page.number
             max_page = data.page.max
             await self.fsm.update_data(search_value=data.search_value or name, page=page)
+            context_ref = await self.fsm.remember_navigation(value=data.search_value or name, where='login')
             return await self.answer([
                 AnswerBody(
                     text=self.text.search(data.search_value or name, data.count, page, max_page),
                     data=data,
-                    reply_markup=self.IKB.organs(data.organs, page, max_page, 'login'),
+                    reply_markup=self.IKB.organs(data.organs, page, max_page, 'login', context_ref=context_ref),
                 )
             ])
         return await self.search()

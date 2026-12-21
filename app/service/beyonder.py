@@ -278,13 +278,19 @@ class BeyonderService(BaseService):
             )
         ])
 
-    async def list(self, path_id: int | None = None, page: int | None = None, where: str | None = None):
+    async def list(self, path_id: int | None = None, page: int | None = None, where: str | None = None, *, context_ref: str | None = None):
+        if context_ref is not None:
+            context = await self.fsm.recall_navigation(context_ref)
+            if context is None:
+                return await self.callback.answer('Список устарел. Откройте его заново.', show_alert=True)
+            path_id, where = context['path_id'], context['where']
         page = page if page is not None else await self.fsm.get_value('page', 0)
         path_id = path_id if path_id is not None else await self.fsm.get_value('path_id')
         data = await self.logic.list(path_id, page=page)
         max_page = data.page.max
         page = data.page.number
         await self.fsm.update_data(back_where=BeyonderBackValues.list, page=page, path_id=path_id)
+        context_ref = await self.fsm.remember_navigation(path_id=data.path.path_id, where=where)
         current_page = ([data.ga] if data.ga and page == 0 else []) + data.beyonders
         return await self.answer([
             AnswerBody(
@@ -295,7 +301,7 @@ class BeyonderService(BaseService):
                     page,
                     max_page,
                     data.path.path_id,
-                    where=where
+                    where=where, context_ref=context_ref
                 )
             )
         ])

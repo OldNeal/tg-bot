@@ -21,6 +21,11 @@ class QuestionLogic(BaseLogic):
             per_page=10,
         )
 
+    async def author(self, question_id: int):
+        return await self.client.question_author(
+            question_id=question_id, headers=self.admin_headers(is_admin=True),
+        )
+
     async def statistics(self, question_id: int):
         return await self.client.question_statistics(
             question_id,

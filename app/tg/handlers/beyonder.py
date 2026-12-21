@@ -17,6 +17,7 @@ from app.tg.callback.beyonder import (
     BeyonderInfoByIdCall,
     BeyonderListCall,
     BeyonderListPageCall,
+    BeyonderContextPageCall,
     BeyonderMethodActionBackCall,
     BeyonderStudyMethodActionCall,
     BeyonderTimeInfoCall,
@@ -405,3 +406,7 @@ async def call(
     service: BeyonderService
 ):
     await service.list()
+
+@beyonder_router.callback_query(BeyonderContextPageCall.filter())
+async def beyonder_context_page(callback: CallbackQuery, callback_data: BeyonderContextPageCall, service: BeyonderService):
+    await service.list(page=callback_data.page, context_ref=callback_data.context_ref)

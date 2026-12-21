@@ -26,10 +26,10 @@ from app.tg.callback.organ import (OrganBackCall,
                                         OrganExitCall,
                                         OrganLoginCall,
                                         OrganTitulDeleteCall,
-                                        OrganPageCall,
+                                        OrganListContextPageCall,
                                         OrganCaptureCall,
                                         OrganGiveCall,
-                                        OrganMemberPageCall,
+                                        OrganMembersContextPageCall,
                                         OrganSearchCall,
                                         OrganCreateCall,
                                         OrganMyCall,
@@ -105,27 +105,28 @@ class OrganIKB(BotIKB):
             self.builder.row(button('↩️ Назад', OrganBackCall(where=where, tg_id=self.tg_id)))
         return self.builder.as_markup()
 
-    def organs(self, organs: list[OrganInfo], page: int, max_page: int, where: str | None = None):
+    def organs(self, organs: list[OrganInfo], page: int, max_page: int, where: str | None = None, *, context_ref: str):
         for organ in organs:
             callback = OrganLoginCall(organ_id=organ.id, tg_id=self.tg_id) if where == 'login' else OrganInfoCall(organ_id=organ.id, tg_id=self.tg_id)
-            self.builder.button(text=f'{organ.emodzi or '🏛'} {self.ogr_name(organ.name)}', icon_custom_emoji_id=organ.custom_emodzi_id, callback_data=callback)
+            emoji = '' if organ.custom_emodzi_id else f'{organ.emodzi or '🏛'} '
+            self.builder.button(text=f'{emoji}{self.ogr_name(organ.name)}', icon_custom_emoji_id=organ.custom_emodzi_id, callback_data=callback)
         self.builder.adjust(1)
         pages = []
         if max_page > 1:
             if page > 0:
                 if max_page >= 3:
                     page_back = page - 10
-                    pages.append(InlineKeyboardButton(text='⏪', callback_data=OrganPageCall(page=page_back if page_back > 0 else 0, is_search=bool(where), tg_id=self.tg_id).pack()))
-                pages.append(InlineKeyboardButton(text='⬅️', callback_data=OrganPageCall(page=page-1, is_search=bool(where), tg_id=self.tg_id).pack()))
+                    pages.append(InlineKeyboardButton(text='⏪', callback_data=OrganListContextPageCall(page=page_back if page_back > 0 else 0, context_ref=context_ref, tg_id=self.tg_id).pack()))
+                pages.append(InlineKeyboardButton(text='⬅️', callback_data=OrganListContextPageCall(page=page-1, context_ref=context_ref, tg_id=self.tg_id).pack()))
             else:
                 if max_page >= 3:
                     pages.append(InlineKeyboardButton(text='⏪', disabled=DisabledButton()))
                 pages.append(InlineKeyboardButton(text='⬅️', disabled=DisabledButton()))
             if page < max_page - 1:
-                pages.append(InlineKeyboardButton(text='➡️', callback_data=OrganPageCall(page=page+1, is_search=bool(where), tg_id=self.tg_id).pack()))
+                pages.append(InlineKeyboardButton(text='➡️', callback_data=OrganListContextPageCall(page=page+1, context_ref=context_ref, tg_id=self.tg_id).pack()))
                 if max_page >= 3:
                     page_next = page + 10
-                    pages.append(InlineKeyboardButton(text='⏩', callback_data=OrganPageCall(page=page_next if page_next < max_page - 1 else max_page - 1, is_search=bool(where), tg_id=self.tg_id).pack()))
+                    pages.append(InlineKeyboardButton(text='⏩', callback_data=OrganListContextPageCall(page=page_next if page_next < max_page - 1 else max_page - 1, context_ref=context_ref, tg_id=self.tg_id).pack()))
             else:
                 pages.append(InlineKeyboardButton(text='➡️', disabled=DisabledButton()))
                 if max_page >= 3:
@@ -160,7 +161,7 @@ class OrganIKB(BotIKB):
         self.builder.button(text='↩️ Назад', callback_data=OrganInfoMembersCall(organ_id=data.member.organ_id, tg_id=self.tg_id))
         return self.builder.adjust(*row).as_markup()
 
-    def members(self, members: list[AnswerMemberInfo], page: int, max_page: int, organ_id: int):
+    def members(self, members: list[AnswerMemberInfo], page: int, max_page: int, organ_id: int, *, context_ref: str):
         for mbr in members:
             telegram = mbr.purpose.telegram
             if telegram is None:
@@ -173,17 +174,17 @@ class OrganIKB(BotIKB):
             if page > 0:
                 if max_page >= 3:
                     page_back = page - 10
-                    pages.append(InlineKeyboardButton(text='⏪', callback_data=OrganMemberPageCall(page=page_back if page_back > 0 else 0, organ_id=organ_id, tg_id=self.tg_id).pack()))
-                pages.append(InlineKeyboardButton(text='⬅️', callback_data=OrganMemberPageCall(page=page-1, organ_id=organ_id, tg_id=self.tg_id).pack()))
+                    pages.append(InlineKeyboardButton(text='⏪', callback_data=OrganMembersContextPageCall(page=page_back if page_back > 0 else 0, context_ref=context_ref, tg_id=self.tg_id).pack()))
+                pages.append(InlineKeyboardButton(text='⬅️', callback_data=OrganMembersContextPageCall(page=page-1, context_ref=context_ref, tg_id=self.tg_id).pack()))
             else:
                 if max_page >= 3:
                     pages.append(InlineKeyboardButton(text='⏪', disabled=DisabledButton()))
                 pages.append(InlineKeyboardButton(text='⬅️', disabled=DisabledButton()))
             if page < max_page - 1:
-                pages.append(InlineKeyboardButton(text='➡️', callback_data=OrganMemberPageCall(page=page+1, organ_id=organ_id, tg_id=self.tg_id).pack()))
+                pages.append(InlineKeyboardButton(text='➡️', callback_data=OrganMembersContextPageCall(page=page+1, context_ref=context_ref, tg_id=self.tg_id).pack()))
                 if max_page >= 3:
                     page_next = page + 10
-                    pages.append(InlineKeyboardButton(text='⏩', callback_data=OrganMemberPageCall(page=page_next if page_next < max_page - 1 else max_page - 1, organ_id=organ_id, tg_id=self.tg_id).pack()))
+                    pages.append(InlineKeyboardButton(text='⏩', callback_data=OrganMembersContextPageCall(page=page_next if page_next < max_page - 1 else max_page - 1, context_ref=context_ref, tg_id=self.tg_id).pack()))
             else:
                 pages.append(InlineKeyboardButton(text='➡️', disabled=DisabledButton()))
                 if max_page >= 3:
@@ -328,7 +329,8 @@ class OrganIKB(BotIKB):
     
     def top(self, organs: list[OrganInfo]):
         for n, organ in enumerate(organs, start=1):
-            self.builder.button(text=f'{n}. {organ.emodzi or '🏛'} {self.ogr_name(organ.name)} ({organ.member_counts} участ.)', icon_custom_emoji_id=organ.custom_emodzi_id, callback_data=OrganInfoCall(organ_id=organ.id, tg_id=self.tg_id))
+            emoji = '' if organ.custom_emodzi_id else f'{organ.emodzi or '🏛'} '
+            self.builder.button(text=f'{n}. {emoji}{self.ogr_name(organ.name)} ({organ.member_counts} участ.)', icon_custom_emoji_id=organ.custom_emodzi_id, callback_data=OrganInfoCall(organ_id=organ.id, tg_id=self.tg_id))
         self.builder.row(InlineKeyboardButton(text='↩️ В меню', callback_data=OrganBackCall(where=OrganBackValues.menu, tg_id=self.tg_id).pack()))
         return self.builder.adjust(1).as_markup()
 

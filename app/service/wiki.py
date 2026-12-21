@@ -44,7 +44,11 @@ class WikiService(BaseService):
             )
         ])
 
-    async def search_ga(self, value: str | None = None, page: int | None = None, where: str | None = None):
+    async def search_ga(self, value: str | None = None, page: int | None = None, where: str | None = None, *, search_ref: str | None = None):
+        if search_ref is not None:
+            value = await self.fsm.recall_search(search_ref)
+            if value is None:
+                return await self.callback.answer('Поиск устарел. Выполните его заново.', show_alert=True)
         if not value:
             return await self.to_enter_search_value('ga')
         page = page if page is not None else await self.fsm.get_value('page', 0)
@@ -52,12 +56,13 @@ class WikiService(BaseService):
         max_page = data.page.max
         page = data.page.number
         await self.fsm.update_data(back_where=WikiBackValues.search, page=page, value=value, is_all=False)
+        search_ref = await self.fsm.remember_search(value)
         return await self.answer([
             AnswerBody(
                 text=self.text.ga.search(max_page, page, value, data.count),
                 data=data,
                 reply_markup=(
-                    self.IKB.gas(data.gas, max_page, page, value, where=where)
+                    self.IKB.gas(data.gas, max_page, page, search_ref, where=where)
                     if data.gas
                     else self.IKB.search('ga')
                 ),
@@ -123,7 +128,11 @@ class WikiService(BaseService):
             )
         ])
 
-    async def search_path(self, value: str | None = None, page: int | None = None, where: str | None = None):
+    async def search_path(self, value: str | None = None, page: int | None = None, where: str | None = None, *, search_ref: str | None = None):
+        if search_ref is not None:
+            value = await self.fsm.recall_search(search_ref)
+            if value is None:
+                return await self.callback.answer('Поиск устарел. Выполните его заново.', show_alert=True)
         if not value:
             return await self.to_enter_search_value('path')
         page = page if page is not None else await self.fsm.get_value('page', 0)
@@ -131,12 +140,13 @@ class WikiService(BaseService):
         max_page = data.page.max
         page = data.page.number
         await self.fsm.update_data(back_where=WikiBackValues.search, page=page, value=value, is_all=False)
+        search_ref = await self.fsm.remember_search(value)
         return await self.answer([
             AnswerBody(
                 text=self.text.path.search(max_page, page, value, data.count),
                 data=data,
                 reply_markup=(
-                    self.IKB.paths(data.paths, max_page, page, value, where=where)
+                    self.IKB.paths(data.paths, max_page, page, search_ref, where=where)
                     if data.paths
                     else self.IKB.search('path')
                 ),

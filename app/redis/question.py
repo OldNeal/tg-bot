@@ -6,6 +6,9 @@ from app.redis.base import BaseStore, BaseHashs
 class QuestionHashs(BaseHashs):
     MODERATION = '{namespace}:{chat_id}:{author_tg_id}:{message_id}'
     QUIZ_ACTIVE = 'quiz_active:{tg_id}:{question_id}'
+    QUIZ_RESULT = 'quiz_result:{tg_id}:{message_id}'
+    REPORT_MUTE = 'question_report_mute:{user_id}'
+    AUTO_CREATE_BLOCKED = 'question_auto_create_blocked:{tg_id}'
 
     @classmethod
     def moderation(cls, namespace: str, chat_id: int, author_tg_id: int, message_id: int | None = None):
@@ -20,6 +23,16 @@ class QuestionHashs(BaseHashs):
 class QuestionStore(BaseStore):
     hashs_cls = QuestionHashs
     hashs: type[QuestionHashs]
+
+    async def auto_create_blocked(self, tg_id: int) -> bool:
+        return bool(await self.client.exists(self.hashs.AUTO_CREATE_BLOCKED.format(tg_id=tg_id)))
+
+    async def set_auto_create_blocked(self, tg_id: int, blocked: bool):
+        key = self.hashs.AUTO_CREATE_BLOCKED.format(tg_id=tg_id)
+        if blocked:
+            await self.client.set(key, '1')
+        else:
+            await self.client.delete(key)
 
     async def pending_moderation(
         self, chat_id: int, namespaces: tuple[str, ...], *, author_tg_id: int | None = None,
@@ -45,7 +58,7 @@ class QuestionStore(BaseStore):
                             )
                             if await self.client.exists(current_key):
                                 continue
-                    if payload.get('status', 'pending') == 'pending' and payload['request']['question']:
+                    if payload.get('status', 'pending') == 'pending' and (payload.get('question') if payload.get('operation') == 'report' else payload['request']['question']):
                         payloads.append(payload)
                 except (AttributeError, KeyError, TypeError, ValueError):
                     continue
@@ -61,6 +74,31 @@ class QuestionStore(BaseStore):
             return await self.client.get(self.hashs.moderation(namespaces[0], chat_id, author_tg_id))
         return None
 
+    async def get_report_mute(self, user_id: int):
+        raw = await self.client.get(self.hashs.REPORT_MUTE.format(user_id=user_id))
+        return json.loads(raw) if raw else None
+
+    async def save_report_restriction(self, namespace: str, chat_id: int, payload: dict, user_id: int, duration: int):
+        mute_key = self.hashs.REPORT_MUTE.format(user_id=user_id)
+        moderation_key = self.hashs.moderation(namespace, chat_id, int(payload['author_tg_id']), int(payload['moderation_message_id']))
+        async with self.client.pipeline(transaction=True) as transaction:
+            if duration:
+                transaction.set(mute_key, json.dumps(payload['report_restriction'], ensure_ascii=False), ex=duration)
+            else:
+                transaction.delete(mute_key)
+            transaction.set(moderation_key, json.dumps(payload, ensure_ascii=False))
+            await transaction.execute()
+
+    async def get_anonymous_report(self, namespace: str, chat_id: int, message_id: int):
+        pattern = self.hashs.moderation(namespace, chat_id, '*', message_id)
+        async for key in self.client.scan_iter(match=pattern):
+            raw = await self.client.get(key)
+            if raw is not None:
+                payload = json.loads(raw)
+                if payload.get('operation') == 'report' and payload.get('is_anonim', False):
+                    return raw
+        return None
+
     async def save_moderation(self, namespace: str, chat_id: int, payload: dict, ttl: int | None = None):
         key = self.hashs.moderation(
             namespace,
@@ -69,6 +107,28 @@ class QuestionStore(BaseStore):
             int(payload['moderation_message_id']),
         )
         return await self.client.set(key, json.dumps(payload, ensure_ascii=False))
+
+    async def save_report_moderation(self, namespace: str, chat_id: int, payload: dict, result_id: int):
+        author = int(payload['author_tg_id'])
+        moderation_key = self.hashs.moderation(namespace, chat_id, author, int(payload['moderation_message_id']))
+        result_key = self.hashs.QUIZ_RESULT.format(tg_id=author, message_id=result_id)
+        async with self.client.pipeline(transaction=True) as transaction:
+            transaction.set(moderation_key, json.dumps(payload, ensure_ascii=False))
+            transaction.delete(result_key)
+            await transaction.execute()
+
+    async def save_quiz_result(self, tg_id: int, message_id: int, payload: dict, ttl: int):
+        key = self.hashs.QUIZ_RESULT.format(tg_id=tg_id, message_id=message_id)
+        await self.client.set(key, json.dumps(payload, ensure_ascii=False), ex=ttl)
+
+    async def get_quiz_result(self, tg_id: int, message_id: int):
+        key = self.hashs.QUIZ_RESULT.format(tg_id=tg_id, message_id=message_id)
+        raw = await self.client.get(key)
+        return json.loads(raw) if raw else None
+
+    async def delete_quiz_result(self, tg_id: int, message_id: int):
+        key = self.hashs.QUIZ_RESULT.format(tg_id=tg_id, message_id=message_id)
+        await self.client.delete(key)
 
     async def delete_active_quiz(self, tg_id: int, question_id: int):
         return await self.client.delete(self.hashs.quiz_active(tg_id, question_id))

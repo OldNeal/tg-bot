@@ -9,6 +9,10 @@ import pydantic
 
 from clientele.schemas import ListResponse  # noqa
 
+class PingResponse(pydantic.BaseModel):
+    ping_ms: int = pydantic.Field(ge=0)
+
+
 class AccountLinkResponse(pydantic.BaseModel):
     request_id: str
     status: str
@@ -578,6 +582,11 @@ class AnswerQuestionSearch(pydantic.BaseModel):
     search_value: str
 
 
+class AnswerQuestionAuthor(pydantic.BaseModel):
+    author_user_id: int
+    author_tg_id: int | None = None
+
+
 class AnswerQuestionStatistics(pydantic.BaseModel):
     user: "AnswerUserBody"
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
@@ -851,6 +860,17 @@ class InventoryStackInfo(pydantic.BaseModel):
     data: dict[str, typing.Any]
 
 
+class ItemParameters(pydantic.BaseModel):
+    transferable: bool = True
+    usable: bool = True
+    warehouse_deposit_allowed: bool = True
+    promocode_allowed: bool = True
+
+
+class OfferParameters(pydantic.BaseModel):
+    allow_multiple: bool = True
+
+
 class ItemInfo(pydantic.BaseModel):
     item_id: int
     name: str
@@ -861,6 +881,7 @@ class ItemInfo(pydantic.BaseModel):
     custom_emodzi_id: typing.Optional[str | None] = None
     data: dict[str, typing.Any]
     actions: dict[str, typing.Any]
+    parameters: ItemParameters = pydantic.Field(default_factory=ItemParameters)
     quantity: typing.Optional[int | None] = None
     stacks: typing.Optional[list["InventoryStackInfo"] | None] = None
 
@@ -1366,6 +1387,7 @@ class ShopOffer(pydantic.BaseModel):
     code: str
     item: "ItemInfo"
     prices: dict[str, typing.Any]
+    parameters: OfferParameters = pydantic.Field(default_factory=OfferParameters)
     availability: "ShopAvailability"
 
 
@@ -1429,6 +1451,7 @@ class UserSettingValidate(pydantic.BaseModel):
     notify_organ: bool = True
     block_account_link_codes: bool = False
     notify_platform: str
+    notify_batch_interval: str = 'off'
     use_telegram_features: bool = True
     use_ephemeral_message: bool
     use_rich_message: bool = True
