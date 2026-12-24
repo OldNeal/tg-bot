@@ -130,7 +130,7 @@ async def user_delete_user_delete_patch(result: schemas.AnswerUserBody | schemas
     return result
 
 
-@client.put("/chat/update", response_map={200: schemas.AnswerChatBody, 403: schemas.BaseExceptionResponse, 404: schemas.BaseExceptionResponse, 409: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 432: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+@client.put("/chat/update", response_map={200: schemas.AnswerChatBody, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 404: schemas.BaseExceptionResponse, 409: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 432: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
 
 async def chat_update_chat_update_put(result: schemas.AnswerChatBody | schemas.BaseExceptionResponse | schemas.HTTPValidationError, data: schemas.QueryChatUpdate) -> schemas.AnswerChatBody | schemas.BaseExceptionResponse | schemas.HTTPValidationError:
     """Chat Update

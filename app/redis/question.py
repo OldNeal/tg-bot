@@ -64,6 +64,22 @@ class QuestionStore(BaseStore):
                     continue
         return sorted(payloads, key=lambda item: int(item.get('moderation_message_id', 0)))
 
+    async def approved_reports(self, namespace: str, chat_id: int):
+        payloads = []
+        async for key in self.client.scan_iter(match=f'{namespace}:{chat_id}:*:*'):
+            raw = await self.client.get(key)
+            if not raw:
+                continue
+            try:
+                payload = json.loads(raw)
+                if payload.get('operation') == 'report' and payload.get('status') == 'approved':
+                    int(payload['question_id'])
+                    int(payload['moderation_message_id'])
+                    payloads.append(payload)
+            except (AttributeError, KeyError, TypeError, ValueError):
+                continue
+        return sorted(payloads, key=lambda item: int(item['moderation_message_id']), reverse=True)
+
     async def get_moderation(self, chat_id: int, author_tg_id: int, message_id: int, namespaces: tuple[str, ...]):
         for namespace in namespaces:
             payload = await self.client.get(self.hashs.moderation(namespace, chat_id, author_tg_id, message_id))

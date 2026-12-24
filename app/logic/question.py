@@ -2,10 +2,25 @@ from app.exception.question import QuestionRandomExhaustedError
 from app.logic.base import BaseLogic
 from app.logic.utils import class_decor
 from app.validate.core import BaseExceptionResponse
+from app.core.schemas import QueryQuestionUpdate
+
+
+class VisibilityUpdate(QueryQuestionUpdate):
+    def model_dump(self, **kwargs):
+        kwargs['exclude_unset'] = True
+        return super().model_dump(**kwargs)
 
 
 @class_decor
 class QuestionLogic(BaseLogic):
+    async def manage_question(self, question_id: int, action: str, *, moderator: bool = False):
+        headers = self.admin_headers(is_admin=True) if moderator else {}
+        if action == 'delete':
+            return await self.client.question_delete(question_id=question_id, headers=headers)
+        query = VisibilityUpdate(question=self.schemas.QuestionUpdate(
+            question_id=question_id, is_hidden=action == 'hide'))
+        return await self.client.question_update(query, headers=headers)
+
     async def similar(self, value: str, limit: int = 5):
         return await self.client.question_similar(value=value, limit=limit)
 

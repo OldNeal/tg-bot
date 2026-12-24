@@ -3,7 +3,7 @@ from typing import Literal
 from app.logging.base import botlog
 
 class PythonError:
-    msg = '⚠️ Непредвиденная ошибка'
+    msg = '⚠️ Непредвиденная ошибка бота'
 
 class BotError(Exception):
     msg = 'Базовый класс ошибки'
@@ -66,7 +66,7 @@ class CoreError(BotError):
 
     @property
     def to_msg(self):
-        return self.msg
+        return f'❌ Ошибка Core: {self.msg}'
 
     @property
     def code(self):

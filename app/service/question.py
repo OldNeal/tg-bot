@@ -141,7 +141,7 @@ class QuestionService(BaseService):
         return self.settings.question_create_topic_id
 
     async def pending_questions(self, operation: str = '', page: int = 0, author: int = 0):
-        if operation == 'mine':
+        if operation in ('mine', 'mine_reports'):
             await self.require_private_chat()
         else:
             await self.require_moderator()
@@ -153,7 +153,7 @@ class QuestionService(BaseService):
                 operation = 'update'
             elif topic_id and topic_id == self.settings.question_report_topic_id:
                 operation = 'report'
-        if operation not in ('create', 'update', 'report', 'mine'):
+        if operation not in ('create', 'update', 'report', 'mine', 'mine_reports'):
             return await self.answer([
                 AnswerBody(
                     text=self.text.pending_questions_menu(),
@@ -162,10 +162,11 @@ class QuestionService(BaseService):
             ])
         payloads = await self.store.question.pending_moderation(
             self.settings.question_moderation_chat_id,
-            self.namespaces_for(operation),
-            author_tg_id=self.tg_id if operation == 'mine' else (author or None),
+            ((self.question_create_namespace, self.question_update_namespace) if operation == 'mine'
+             else self.namespaces_for('report' if operation == 'mine_reports' else operation)),
+            author_tg_id=self.tg_id if operation in ('mine', 'mine_reports') else (author or None),
         )
-        if operation != 'mine' and author:
+        if operation not in ('mine', 'mine_reports') and author:
             payloads = [payload for payload in payloads if moderation_author_id(payload) == author]
         total = len(payloads)
         page_count = max(1, (total + PENDING_QUESTIONS_PAGE_SIZE - 1) // PENDING_QUESTIONS_PAGE_SIZE)
@@ -186,6 +187,40 @@ class QuestionService(BaseService):
                 reply_markup=self.IKB.new.pending_questions_refresh(operation, page, page_count, author, payloads[start:start + PENDING_QUESTIONS_PAGE_SIZE]),
             )
         ])
+
+    async def received_reports(self, page: int = 0, message_id: int = 0):
+        await self.require_private_chat()
+        reports = await self.store.question.approved_reports(
+            self.question_report_namespace, self.settings.question_moderation_chat_id)
+        authors = {}
+        own = []
+        for payload in reports:
+            question_id = int(payload['question_id'])
+            if payload.get('question_author_user_id') is not None:
+                author_id = int(payload['question_author_user_id'])
+            else:
+                if question_id not in authors:
+                    try:
+                        authors[question_id] = (await self.logic.author(question_id)).author_user_id
+                    except (CoreError, CoreTimeoutError) as error:
+                        self.botlog.logger.warning(error)
+                        authors[question_id] = None
+                author_id = authors[question_id]
+            if author_id == self.user_id:
+                own.append(payload)
+        page_count = max(1, (len(own) + PENDING_QUESTIONS_PAGE_SIZE - 1) // PENDING_QUESTIONS_PAGE_SIZE)
+        page = min(max(page, 0), page_count - 1)
+        if message_id:
+            payload = next((item for item in own if int(item['moderation_message_id']) == message_id), None)
+            if payload is None:
+                raise QuestionModerationRequestError()
+            text = self.text.report_author_notification(payload)
+            markup = self.IKB.new.received_reports([], page, page_count, detail=True)
+        else:
+            start = page * PENDING_QUESTIONS_PAGE_SIZE
+            text = self.text.received_reports(len(own), page, page_count)
+            markup = self.IKB.new.received_reports(own[start:start + PENDING_QUESTIONS_PAGE_SIZE], page, page_count)
+        return await self.answer([AnswerBody(text=text, reply_markup=markup)])
 
     async def load_pending(self, author_id: int, message_id: int):
         raw = await self.store.question.get_moderation(
@@ -235,7 +270,7 @@ class QuestionService(BaseService):
             payload['status'] = 'withdrawn'
             await self.save_pending_change(payload)
             await self.fsm.set_state()
-            return await self.pending_questions('mine', page)
+            return await self.pending_questions('mine_reports' if payload.get('operation') == 'report' else 'mine', page)
         if action == 'field':
             if payload.get('operation') == 'report':
                 if field != 'report_reason':
@@ -572,13 +607,20 @@ class QuestionService(BaseService):
             await self.remember_quiz_result(result_id, answer, result_text)
         return await self.answer([AnswerBody(text=result_text, reply_markup=self.IKB.quiz_result(result_id))])
 
-    async def menu(self):
+    async def menu(self, section: str = 'menu'):
+        if section not in ('menu', 'questions', 'reports'):
+            section = 'menu'
         await self.clear_quiz()
         await self.fsm.set_state()
+        keyboard = {
+            'menu': self.IKB.menu,
+            'questions': self.IKB.questions_menu,
+            'reports': self.IKB.reports_menu,
+        }[section]
         return await self.answer([
             AnswerBody(
-                text=self.text.menu(),
-                reply_markup=self.IKB.menu(),
+                text=self.text.menu(section),
+                reply_markup=keyboard(),
             )
         ])
 
@@ -763,6 +805,21 @@ class QuestionService(BaseService):
                 reply_markup=self.IKB.question(question, page),
             )
         ])
+
+    async def manage_own_question(self, question_id: int, page: int, action: str, confirm: bool):
+        await self.require_private_chat()
+        if action not in ('hide', 'show', 'delete'):
+            raise QuestionModerationRequestError()
+        data = await self.logic.mine(page)
+        question = next((item for item in data.questions if item.question_id == question_id), None)
+        if question is None:
+            return await self.questions(page)
+        if not confirm:
+            verb = {'hide': 'Скрыть', 'show': 'Показать', 'delete': 'Удалить'}[action]
+            return await self.answer([AnswerBody(text=f'{verb} этот вопрос?',
+                reply_markup=self.IKB.question_manage_confirmation(question_id, page, action))])
+        await self.logic.manage_question(question_id, action)
+        return await self.questions(page)
 
     async def start_edit(self, question_id: int):
         await self.require_private_chat()
@@ -1395,7 +1452,7 @@ class QuestionService(BaseService):
             target, field = int(head), tail
         report = await self.load_report(author_tg_id, target, pending_only=action in ('report_accept', 'report_reject', 'report_accept_no_comment'))
         if report is not None:
-            return await self.moderate_report(report, action, list_context, random_context)
+            return await self.moderate_report(report, action, list_context, random_context, field)
         payload, request, author_tg_id = await self.moderation_payload(author_tg_id, target)
         show_collapse = self.moderation_notification_view(payload, self.message.message_id)
         def targeted(markup):
@@ -1587,12 +1644,28 @@ class QuestionService(BaseService):
             moderation_author_id(payload), pending=payload.get('status') == 'pending',
             muted=mute is not None, show_collapse=show_collapse and payload.get('status') == 'pending',
             notification_failed=payload.get('status') == 'approved' and payload.get('question_author_notification_delivered') is False,
+            question_deleted=payload.get('question_management') == 'delete',
         )
         return self.IKB.moderation_target(markup, int(payload['moderation_message_id']))
 
-    async def moderate_report(self, payload: dict, action: str, list_context, random_context: bool):
+    async def moderate_report(self, payload: dict, action: str, list_context, random_context: bool, field: str = ''):
         target = int(payload['moderation_message_id'])
         author = moderation_author_id(payload)
+        if action.startswith('question_') and payload.get('question_management') == 'delete':
+            raise QuestionModerationRequestError()
+        if action in ('question_hide', 'question_show', 'question_delete'):
+            operation = action.removeprefix('question_')
+            verb = {'hide': 'Скрыть', 'show': 'Показать', 'delete': 'Удалить'}[operation]
+            return await self.bot.edit_message_text(chat_id=self.chat.id, message_id=self.message.message_id,
+                text=self.text.report_payload(payload) + f'\n\n{verb} этот вопрос?',
+                reply_markup=self.IKB.new.report_question_confirmation(author, target, operation))
+        if action == 'question_confirm':
+            if field not in ('hide', 'show', 'delete'):
+                raise QuestionModerationRequestError()
+            await self.logic.manage_question(payload['question_id'], field, moderator=True)
+            payload['question_management'] = field
+            await self.store.question.save_moderation(self.question_report_namespace, self.chat.id, payload)
+            return await self.update_report_cards(payload, self.message.message_id)
         if action in ('open', 'collapse'):
             await self.clear_moderation_state()
             if action == 'open':
@@ -1617,6 +1690,7 @@ class QuestionService(BaseService):
             if payload.get('status') != 'approved' or payload.get('question_author_notification_delivered') is not False:
                 raise QuestionModerationRequestError()
             question_author = await self.logic.author(payload['question_id'])
+            payload['question_author_user_id'] = question_author.author_user_id
             payload['question_author_notification_delivered'] = await self.notify_question_author(payload, question_author.author_tg_id)
             await self.store.question.save_moderation(self.question_report_namespace, self.chat.id, payload)
             return await self.update_report_cards(payload, self.message.message_id)
@@ -1710,6 +1784,7 @@ class QuestionService(BaseService):
             except (CoreError, CoreTimeoutError) as error:
                 self.botlog.logger.warning(error)
             else:
+                payload['question_author_user_id'] = question_author.author_user_id
                 payload['question_author_notification_delivered'] = await self.notify_question_author(
                     payload, question_author.author_tg_id,
                 )

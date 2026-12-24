@@ -4,6 +4,7 @@ from config import settings
 from app.tg.buttons.base import BotIKB, MenuCall
 from app.tg.deep.base import QuestionDeep
 from app.tg.callback.question import (
+    ReceivedReportsCall,
     QuestionCreateCall,
     QuestionModerationCall,
     QuestionAutoCreateBlockCall,
@@ -26,6 +27,7 @@ from app.tg.callback.question import (
     QuestionQuizAnswerCall,
     QuestionSelectCall,
     QuestionEditCall,
+    QuestionDeleteCall,
     QuestionEditDraftCall,
     QuestionReportCall,
     moderation_author_id,
@@ -42,7 +44,7 @@ class QuestionIKB(BotIKB):
         return self.builder.as_markup()
 
     def pending_questions_refresh(self, operation: str = '', page: int = 0, page_count: int = 1, author: int = 0, payloads: list[dict] | None = None):
-        if operation in ('mine', 'create', 'update', 'report'):
+        if operation in ('mine', 'mine_reports', 'create', 'update', 'report'):
             for payload in payloads or []:
                 question = payload['question'] if payload.get('operation') == 'report' else payload['request']['question']
                 body = ' '.join(question['body'].split()) or 'Вопрос без текста'
@@ -50,20 +52,20 @@ class QuestionIKB(BotIKB):
                 if payload.get('operation') == 'report':
                     label = '🚩 ' + label
                 message_id = int(payload['moderation_message_id'])
-                if operation == 'mine':
+                if operation in ('mine', 'mine_reports'):
                     self.builder.button(text=label, callback_data=PendingOwnCall(
                         tg_id=self.tg_id, action='open', message_id=message_id, page=page))
                 else:
                     self.builder.button(text=label, callback_data=PendingModerationOpenCall(
                         tg_id=moderation_author_id(payload), message_id=message_id,
                         operation=operation, page=page, filtered=bool(author)))
-        if operation != 'mine':
+        if operation not in ('mine', 'mine_reports'):
             for value, label in (('create', '➕ Новые вопросы'), ('update', '✏️ Изменения вопросов'), ('report', '🚩 Жалобы на вопросы')):
                 self.builder.button(
                     text=label,
                     callback_data=PendingQuestionsRefreshCall(tg_id=self.tg_id, operation=value),
                 )
-        if operation != 'mine':
+        if operation not in ('mine', 'mine_reports'):
             self.builder.button(text='🎲 Случайная заявка', callback_data=PendingRandomCall(
                 tg_id=self.tg_id, operation=operation, author=author, page=page))
         if operation in ('create', 'update', 'report'):
@@ -75,8 +77,8 @@ class QuestionIKB(BotIKB):
                 text='🔄 Обновить список',
                 callback_data=(PendingAuthorsCall(tg_id=self.tg_id, operation=operation, author=author, page=page, mode='questions') if author else PendingQuestionsPageCall(tg_id=self.tg_id, operation=operation, page=page, refresh=True)),
             )
-        sizes = [1] * len(payloads or []) if operation in ('mine', 'create', 'update', 'report') else []
-        if operation != 'mine':
+        sizes = [1] * len(payloads or []) if operation in ('mine', 'mine_reports', 'create', 'update', 'report') else []
+        if operation not in ('mine', 'mine_reports'):
             sizes.extend([2, 1, 2 if operation in ('create', 'update', 'report') else 1])
         if author and operation in ('create', 'update', 'report'):
             sizes.append(1)
@@ -93,10 +95,10 @@ class QuestionIKB(BotIKB):
                 ))
         if navigation:
             self.builder.row(*navigation)
-        if operation == 'mine':
+        if operation in ('mine', 'mine_reports'):
             self.builder.row(InlineKeyboardButton(
-                text='↩️ К меню вопросов',
-                callback_data=QuestionMenuCall(action='menu', tg_id=self.tg_id).pack(),
+                text='↩️ К меню жалоб' if operation == 'mine_reports' else '↩️ К моим вопросам',
+                callback_data=QuestionMenuCall(action='reports' if operation == 'mine_reports' else 'questions', tg_id=self.tg_id).pack(),
             ))
         return self.builder.as_markup()
 
@@ -124,7 +126,7 @@ class QuestionIKB(BotIKB):
                 tg_id=self.tg_id, action='open', message_id=message_id, page=page))
         else:
             self.builder.button(text='↩️ К моим заявкам', callback_data=PendingQuestionsPageCall(
-                tg_id=self.tg_id, operation='mine', page=page))
+                tg_id=self.tg_id, operation='mine_reports' if report else 'mine', page=page))
         return self.builder.adjust(1).as_markup()
 
     def pending_random(self, operation: str, author: int, page: int, payload: dict | None = None):
@@ -154,39 +156,50 @@ class QuestionIKB(BotIKB):
         return self.builder.as_markup()
 
     def menu(self):
-        self.builder.button(
-            text='🎲 Ответить на случайный вопрос',
-            callback_data=QuestionRandomCall(tg_id=self.tg_id),
-        )
-        self.builder.button(
-            text='📊 Моя статистика',
-            callback_data=QuestionUserStatsCall(tg_id=self.tg_id),
-        )
-        self.builder.button(
-            text='⚡ Лимиты ответов',
-            callback_data=QuestionLimitsCall(tg_id=self.tg_id),
-        )
-        self.builder.button(
-            text='📝 Мои вопросы',
-            callback_data=QuestionMineCall(tg_id=self.tg_id),
-        )
-        self.builder.button(
-            text='⏳ На модерации',
-            callback_data=PendingQuestionsRefreshCall(tg_id=self.tg_id, operation='mine'),
-        )
-        self.builder.button(
-            text='➕ Создать вопрос',
-            callback_data=QuestionStartCreateCall(tg_id=self.tg_id),
-        )
-        self.builder.button(
-            text='📋 Создать через JSON',
-            callback_data=QuestionStartJsonCreateCall(tg_id=self.tg_id),
-        )
-        self.builder.button(
-            text='↩️ В главное меню',
-            callback_data=MenuCall(where='main', tg_id=self.tg_id),
-        )
-        return self.builder.adjust(1, 2, 2, 2, 1).as_markup()
+        self.builder.button(text='🎲 Ответить на случайный вопрос', callback_data=QuestionRandomCall(tg_id=self.tg_id))
+        self.builder.button(text='📊 Моя статистика', callback_data=QuestionUserStatsCall(tg_id=self.tg_id))
+        self.builder.button(text='⚡ Лимиты ответов', callback_data=QuestionLimitsCall(tg_id=self.tg_id))
+        self.builder.button(text='📝 Мои вопросы', callback_data=QuestionMenuCall(action='questions', tg_id=self.tg_id))
+        self.builder.button(text='🚩 Жалобы', callback_data=QuestionMenuCall(action='reports', tg_id=self.tg_id))
+        self.builder.button(text='↩️ В главное меню', callback_data=MenuCall(where='main', tg_id=self.tg_id))
+        return self.builder.adjust(1, 2, 2, 1).as_markup()
+
+    def questions_menu(self):
+        self.builder.button(text='📝 Мои вопросы', callback_data=QuestionMineCall(tg_id=self.tg_id))
+        self.builder.button(text='⏳ На модерации', callback_data=PendingQuestionsRefreshCall(
+            tg_id=self.tg_id, operation='mine'))
+        self.builder.button(text='➕ Создать вопрос', callback_data=QuestionStartCreateCall(tg_id=self.tg_id))
+        self.builder.button(text='📋 Создать через JSON', callback_data=QuestionStartJsonCreateCall(tg_id=self.tg_id))
+        self.builder.button(text='↩️ К меню вопросов', callback_data=QuestionMenuCall(action='menu', tg_id=self.tg_id))
+        return self.builder.adjust(2, 2, 1).as_markup()
+
+    def reports_menu(self):
+        self.builder.button(text='🚩 Мои жалобы', callback_data=PendingQuestionsRefreshCall(
+            tg_id=self.tg_id, operation='mine_reports'))
+        self.builder.button(text='📩 Жалобы на мои вопросы', callback_data=ReceivedReportsCall(tg_id=self.tg_id))
+        self.builder.button(text='↩️ К меню вопросов', callback_data=QuestionMenuCall(action='menu', tg_id=self.tg_id))
+        return self.builder.adjust(1).as_markup()
+
+    def received_reports(self, payloads: list[dict], page: int, page_count: int, *, detail: bool = False):
+        if not detail:
+            for payload in payloads:
+                body = ' '.join(payload['question']['body'].split()) or 'Вопрос без текста'
+                label = body[:40] + ('…' if len(body) > 40 else '')
+                self.builder.button(text='🚩 ' + label, callback_data=ReceivedReportsCall(
+                    tg_id=self.tg_id, page=page, message_id=int(payload['moderation_message_id'])))
+            self.builder.adjust(1)
+            navigation = []
+            for label, target in (('⬅️', page - 1), ('➡️', page + 1)):
+                if 0 <= target < page_count:
+                    navigation.append(InlineKeyboardButton(text=label, callback_data=ReceivedReportsCall(
+                        tg_id=self.tg_id, page=target).pack()))
+            if navigation:
+                self.builder.row(*navigation)
+        self.builder.row(InlineKeyboardButton(
+            text='↩️ К списку жалоб' if detail else '↩️ К меню жалоб',
+            callback_data=(ReceivedReportsCall(tg_id=self.tg_id, page=page) if detail
+                           else QuestionMenuCall(action='reports', tg_id=self.tg_id)).pack()))
+        return self.builder.as_markup()
 
     def back_to_menu(self):
         self.builder.button(
@@ -205,6 +218,8 @@ class QuestionIKB(BotIKB):
             label = question.body[:40]
             if len(question.body) > 40:
                 label += '…'
+            if question.is_hidden is True:
+                label = '🙈 ' + label
             self.builder.button(
                 text=label,
                 callback_data=QuestionSelectCall(
@@ -227,8 +242,8 @@ class QuestionIKB(BotIKB):
             self.builder.row(*pages)
 
         self.builder.row(InlineKeyboardButton(
-            text='↩️ К меню вопросов',
-            callback_data=QuestionMenuCall(action='menu', tg_id=self.tg_id).pack(),
+            text='↩️ К моим вопросам',
+            callback_data=QuestionMenuCall(action='questions', tg_id=self.tg_id).pack(),
         ))
         return self.builder.as_markup()
 
@@ -237,10 +252,25 @@ class QuestionIKB(BotIKB):
             text='✏️ Изменить вопрос',
             callback_data=QuestionEditCall(action='open', question_id=question.question_id, tg_id=self.tg_id),
         )
+        actions = []
+        if question.is_hidden is not True:
+            actions.append(('hide', '🙈 Скрыть вопрос'))
+        if question.is_hidden is not False:
+            actions.append(('show', '👁 Показать вопрос'))
+        actions.append(('delete', '🗑 Удалить вопрос'))
+        for action, label in actions:
+            self.builder.button(text=label, callback_data=QuestionDeleteCall(
+                question_id=question.question_id, page=page, action=action, tg_id=self.tg_id))
         self.builder.button(
             text='↩️ К моим вопросам',
             callback_data=QuestionMineCall(page=page, tg_id=self.tg_id),
         )
+        return self.builder.adjust(1).as_markup()
+
+    def question_manage_confirmation(self, question_id: int, page: int, action: str):
+        self.builder.button(text='✅ Подтвердить', callback_data=QuestionDeleteCall(
+            question_id=question_id, page=page, action=action, confirm=True, tg_id=self.tg_id))
+        self.builder.button(text='↩️ К моим вопросам', callback_data=QuestionMineCall(page=page, tg_id=self.tg_id))
         return self.builder.adjust(1).as_markup()
 
     def quiz(self, question_id: int, answers: list[QuestionAnswer]):
@@ -283,13 +313,13 @@ class QuestionIKB(BotIKB):
         return InlineKeyboardMarkup(inline_keyboard=[*rows, buttons])
 
     def quiz_result(self, result_id: int | None = None):
-        if result_id is not None:
-            self.builder.button(text='🚩 Пожаловаться на вопрос', callback_data=QuestionReportCall(
-                tg_id=self.tg_id, action='open', result_id=result_id))
         self.builder.button(
             text='🎲 Другой вопрос',
             callback_data=QuestionRandomCall(tg_id=self.tg_id),
         )
+        if result_id is not None:
+            self.builder.button(text='🚩 Пожаловаться на вопрос', callback_data=QuestionReportCall(
+                tg_id=self.tg_id, action='open', result_id=result_id))
         self.builder.button(
             text='↩️ К меню вопросов',
             callback_data=QuestionMenuCall(action='menu', tg_id=self.tg_id),
@@ -308,8 +338,10 @@ class QuestionIKB(BotIKB):
             tg_id=self.tg_id, action='cancel', result_id=result_id))
         return self.builder.adjust(1).as_markup()
 
-    def report_moderation(self, author_tg_id: int, *, show_collapse: bool = False, pending: bool = True, muted: bool = False, notification_failed: bool = False):
+    def report_moderation(self, author_tg_id: int, *, show_collapse: bool = False, pending: bool = True, muted: bool = False, notification_failed: bool = False, question_deleted: bool = False):
         actions = [('report_accept', '✅ Принять жалобу'), ('report_reject', '❌ Отклонить жалобу')] if pending else []
+        if not question_deleted:
+            actions.extend([('question_hide', '🙈 Скрыть вопрос'), ('question_show', '👁 Показать вопрос'), ('question_delete', '🗑 Удалить вопрос')])
         actions.append(('report_mute', '🔇 Ограничить отправку жалоб'))
         if muted:
             actions.append(('report_unmute', '🔊 Снять ограничение'))
@@ -321,6 +353,13 @@ class QuestionIKB(BotIKB):
         if show_collapse:
             self.builder.button(text='↩️ Свернуть карточку', callback_data=QuestionModerationCall(
                 tg_id=author_tg_id, action='collapse'))
+        return self.builder.adjust(1).as_markup()
+
+    def report_question_confirmation(self, author_tg_id: int, target: int, action: str):
+        self.builder.button(text='✅ Подтвердить', callback_data=QuestionModerationCall(
+            tg_id=author_tg_id, action='question_confirm', field=f'{target},{action}'))
+        self.builder.button(text='↩️ К жалобе', callback_data=QuestionModerationCall(
+            tg_id=author_tg_id, action='open', field=str(target)))
         return self.builder.adjust(1).as_markup()
 
     def report_moderation_prompt(self, author_tg_id: int, target: int, *, accept: bool = False):

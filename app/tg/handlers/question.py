@@ -10,6 +10,7 @@ from app.service.utils import DEFAULT_BOT_ERROR_HANDLER
 from app.tg.args import Optionals
 from app.tg.callback.base import MenuCall
 from app.tg.callback.question import (
+    ReceivedReportsCall,
     QuestionCreateCall,
     QuestionModerationCall,
     QuestionAutoCreateBlockCall,
@@ -21,6 +22,7 @@ from app.tg.callback.question import (
     QuestionLeaveQuizCall,
     QuestionLeaveQuizConfirmCall,
     QuestionEditCall,
+    QuestionDeleteCall,
     QuestionEditDraftCall,
     QuestionPageCall,
     QuestionQuizAnswerCall,
@@ -124,6 +126,12 @@ async def pending_questions_refresh_call(
         await callback.answer('Список обновлён')
     else:
         await callback.answer()
+
+
+@question_router.callback_query(ReceivedReportsCall.filter())
+async def received_reports_call(callback: CallbackQuery, callback_data: ReceivedReportsCall, service: QuestionService):
+    await service.received_reports(callback_data.page, callback_data.message_id)
+    await callback.answer()
 
 
 @question_router.callback_query(PendingOwnCall.filter())
@@ -231,6 +239,12 @@ async def edit_call(callback: CallbackQuery, callback_data: QuestionEditCall, se
         await service.edit_draft_action(callback_data.action, callback_data.field, callback_data.question_id)
 
 
+@question_router.callback_query(QuestionDeleteCall.filter())
+async def manage_question_call(callback: CallbackQuery, callback_data: QuestionDeleteCall, service: QuestionService):
+    await service.manage_own_question(callback_data.question_id, callback_data.page, callback_data.action, callback_data.confirm)
+    await callback.answer()
+
+
 @question_router.callback_query(QuestionEditDraftCall.filter())
 async def edit_draft_call(callback: CallbackQuery, callback_data: QuestionEditDraftCall, service: QuestionService):
     await service.edit_draft_action(callback_data.action, callback_data.field, edit_ref=callback_data.edit_ref)
@@ -242,7 +256,7 @@ async def menu_action_call(
     callback_data: QuestionMenuCall,
     service: QuestionService,
 ):
-    await service.menu()
+    await service.menu(callback_data.action)
 
 
 @question_router.callback_query(QuestionPageCall.filter())

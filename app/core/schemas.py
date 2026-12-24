@@ -597,6 +597,7 @@ class AnswerQuestionStatistics(pydantic.BaseModel):
     purpose: typing.Optional[typing.Union["AnswerUserBody", None]] = None
     chat: typing.Optional[typing.Union["AnswerChatBody", None]] = None
     question_id: int
+    is_hidden: typing.Optional[bool] = None
     tags: typing.Optional[list[str]] = None
     answers: list["QuestionAnswerStatistics"]
     statistics: "UserQuestionStatistics"
@@ -1043,6 +1044,13 @@ class QueryChatUpdate(pydantic.BaseModel):
     telegram: "TelegramChatBody"
     owner_id: typing.Optional[int | None] = None
 
+    @pydantic.model_serializer(mode="wrap")
+    def serialize_update(self, handler):
+        data = handler(self)
+        if "owner_id" not in self.model_fields_set:
+            data.pop("owner_id", None)
+        return data
+
 
 class QueryDiscordServerUpdate(pydantic.BaseModel):
     discord: "DiscordServerBody"
@@ -1158,6 +1166,7 @@ class Question(pydantic.BaseModel):
     description: typing.Optional[str | None] = None
     tags: typing.Optional[list[str]] = None
     question_id: int
+    is_hidden: typing.Optional[bool] = None
     answers: list["QuestionAnswer"]
     rating: typing.Optional[typing.Union["RatingInfo", None]] = None
 
@@ -1194,6 +1203,7 @@ class QuestionSummary(pydantic.BaseModel):
     description: typing.Optional[str | None] = None
     tags: typing.Optional[list[str]] = None
     question_id: int
+    is_hidden: typing.Optional[bool] = None
     total_answers: int
     rating: typing.Optional[typing.Union["RatingInfo", None]] = None
 
@@ -1421,7 +1431,7 @@ class TelegramChatBody(pydantic.BaseModel):
     fullname: str
     type_: str = pydantic.Field(alias="type")
 
-    model_config = pydantic.ConfigDict(populate_by_name=True)
+    model_config = pydantic.ConfigDict(populate_by_name=True, serialize_by_alias=True)
 
 
 class TimeRedact(pydantic.BaseModel):

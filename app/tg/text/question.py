@@ -53,6 +53,7 @@ class QuestionText(BaseText):
     ):
         title, empty = {
             'mine': ('⏳ Мои заявки на модерации', 'У вас нет заявок на модерации.'),
+            'mine_reports': ('🚩 Мои жалобы на модерации', 'У вас нет жалоб на модерации.'),
             'update': ('✏️ Изменения вопросов', 'Необработанных заявок нет.'),
             'create': ('➕ Новые вопросы', 'Необработанных заявок нет.'),
             'report': ('🚩 Жалобы на вопросы', 'Необработанных жалоб нет.'),
@@ -88,8 +89,8 @@ class QuestionText(BaseText):
         return text
 
     @classmethod
-    def menu(cls):
-        return '❔ Меню вопросов'
+    def menu(cls, section: str = 'menu'):
+        return {'menu': '❔ Меню вопросов', 'questions': '📝 Мои вопросы', 'reports': '🚩 Меню жалоб'}[section]
 
     @classmethod
     def limits(cls, data: AnswerQuestionLimit):
@@ -237,11 +238,14 @@ class QuestionText(BaseText):
 
     @classmethod
     def question_card(cls, question: Question, statistics: AnswerQuestionStatistics):
-        return cls.html.separator(n=2).join([
+        parts = [
             cls.question(question, include_metadata=False),
             cls.rating_line('📈 Рейтинг вопроса', question.rating),
             cls.statistics(statistics, question),
-        ])
+        ]
+        if question.is_hidden is not None:
+            parts.insert(1, '🙈 Вопрос скрыт' if question.is_hidden else '👁 Вопрос виден')
+        return cls.html.separator(n=2).join(parts)
 
     @classmethod
     def rating_line(cls, label: str, rating: RatingInfo | None):
@@ -426,6 +430,8 @@ class QuestionText(BaseText):
         if selected:
             text += cls.html.separator() + cls.html('✏️ Выбранный ответ:') + cls.html(selected.body).escape().code().blockquote()
         text += cls.html.separator(n=2) + cls.html('📜 Причина жалобы:') + cls.html(data['report_reason']).escape().code().blockquote()
+        if data.get('question_management') in ('hide', 'show', 'delete'):
+            text += cls.html.separator(n=2) + {'hide': '🙈 Вопрос скрыт', 'show': '👁 Вопрос показан', 'delete': '🗑 Вопрос удалён'}[data['question_management']]
         if data.get('status') == 'withdrawn':
             text += cls.html.separator(n=2) + '🗑 Жалоба отозвана автором'
         if data.get('status') in ('approved', 'rejected'):
@@ -444,6 +450,15 @@ class QuestionText(BaseText):
         text = cls.html(f'Ваша жалоба на вопрос №{question_id} {status}.')
         if reason:
             text += cls.html.separator(n=2) + cls.html(reason).escape()
+        return text
+
+    @classmethod
+    def received_reports(cls, total: int, page: int, page_count: int):
+        text = cls.html(f'📩 Принятые жалобы на мои вопросы ({total})').bold()
+        if page_count > 1:
+            text += cls.html.separator() + f'Страница {page + 1} из {page_count}'
+        if not total:
+            text += cls.html.separator(n=2) + 'Принятых жалоб на ваши вопросы нет.'
         return text
 
     @classmethod

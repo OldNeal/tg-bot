@@ -8,6 +8,7 @@ from aiogram.types import Chat, Message, CallbackQuery, User, Update
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from aiogram.dispatcher.flags import get_flag
 from redis.exceptions import RedisError
+from httpx2 import HTTPError
 from telegram_click_aio.parser import (
     is_argument_key,
     parse_command_args,
@@ -189,6 +190,10 @@ class ExceptionMessageMiddleware(BaseMiddleware):
                 await answer((TextHTML(bote.to_msg).escape())[:4000])
         except (TelegramBadRequest, TelegramForbiddenError) as e:
             botlog.logger.warning(f'AioPartPath: {e}', tg_id=event.from_user.id, chat_id=event.chat.id)
+        except HTTPError:
+            botlog.logger.exception('Ошибка HTTP в боте', tg_id=event.from_user.id, chat_id=event.chat.id)
+            if is_send_exception:
+                await answer('⚠️ Ошибка сети при работе бота')
         except Exception as e:
             str_e = str(e)
             botlog.logger.error(f'AioPartPath: {e}', tg_id=event.from_user.id, chat_id=event.chat.id)
@@ -236,6 +241,10 @@ class ExceptionCallbackQueryMiddleware(BaseMiddleware):
                 await event.answer(f'{TextHTML(bote.to_msg).escape()[:200]}', show_alert=True)
         except (TelegramBadRequest, TelegramForbiddenError) as e:
             botlog.logger.warning(f'AioPartPath: {e}', tg_id=event.from_user.id, chat_id=chat_id)
+        except HTTPError:
+            botlog.logger.exception('Ошибка HTTP в боте', tg_id=event.from_user.id, chat_id=chat_id)
+            if is_send_exception:
+                await event.answer('⚠️ Ошибка сети при работе бота', show_alert=True)
         except Exception as e:
             str_e = str(e)
             botlog.logger.error(f'AioPartPath: {e}', tg_id=event.from_user.id, chat_id=chat_id)

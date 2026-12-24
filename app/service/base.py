@@ -14,7 +14,7 @@ from redis.exceptions import RedisError
 
 from config import settings, bot
 from app.core.schemas import AnswerChatBody, ChatSettingValidate
-from app.exception.base import CoreError
+from app.exception.base import CoreError, CoreTimeoutError
 from app.tg.buttons.base import BotIKB
 from app.tg.fsm.utils import FSMUtils
 from app.tg.text.base import BaseText
@@ -115,7 +115,7 @@ class BaseService:
             return cls.message_ttl(chat_settings)
         try:
             chat_settings = (await BaseLogic.fetch_chat_for_broadcast(chat)).settings
-        except (CoreError, HTTPError, APIException, ValidationError) as error:
+        except (CoreError, CoreTimeoutError, HTTPError, APIException, ValidationError) as error:
             cls.botlog.logger.warning(
                 'Не удалось прочитать настройки автоудаления чата',
                 chat_id=chat.id,

@@ -35,6 +35,13 @@ class QuestionEditCall(BaseCall, prefix='qe', full_name='question_edit'):
     field: str = ''
 
 
+class QuestionDeleteCall(BaseCall, prefix='qdel', full_name='question_delete'):
+    question_id: int
+    page: int = 0
+    action: str = 'delete'
+    confirm: bool = False
+
+
 class QuestionUserStatsCall(BaseCall, prefix='qu', full_name='question_userstats'):
     pass
 
@@ -134,3 +141,8 @@ class QuestionEditDraftCall(BaseCall, prefix='qed', full_name='question_edit_dra
     edit_ref: str
     action: str
     field: str = ''
+
+
+class ReceivedReportsCall(BaseCall, prefix='qrr', full_name='received_reports'):
+    page: int = 0
+    message_id: int = 0
