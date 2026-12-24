@@ -73,6 +73,8 @@ class ShopState(StatesGroup):
 
 class BeyonderState(StatesGroup):
     method_action_study = State()
+    meditation_input = State()
+    meditation_confirm = State()
     history_input = State()
     history_confirm = State()
 

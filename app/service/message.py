@@ -50,6 +50,12 @@ class MessageSender:
         hashs = self.store.hashs
         self.notifications = {
             hashs.ACHIEVEMENT: ('telegram_notifications_enabled', MessageText.achievement),
+            **{
+                hashs.MADNESS.format(action=action): (
+                    'telegram_notifications_enabled', partial(MessageText.madness, action),
+                )
+                for action in ('warning', 'threshold', 'protection_end', 'loss')
+            },
             hashs.LIMIT_EXHAUSTED: ('telegram_notify_limits', MessageText.limit_exhausted),
             hashs.GET_ACTIVITY_POINT: ('telegram_notify_activity_points', MessageText.activity_points),
             hashs.item('give'): ('telegram_notify_item_give', partial(MessageText.item, 'give')),

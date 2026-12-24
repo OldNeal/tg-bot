@@ -37,6 +37,7 @@ OPERATION_ALIASES = {
     'beyonder_info': 'beyonder_info_beyonder_info_get',
     'beyonder_kill': 'beyonder_kill_beyonder_kill_post',
     'beyonder_list': 'beyonder_list_beyonder_list_get',
+    'beyonder_meditate': 'beyonder_meditate_beyonder_meditate_post',
     'beyonder_sistem_info': 'beyonder_sistem_info_beyonder_sistem_info_get',
     'beyonder_study_method_action': 'beyonder_study_method_action_beyonder_method_action_study_post',
     'beyonder_time_info': 'beyonder_time_info_beyonder_time_info_get',

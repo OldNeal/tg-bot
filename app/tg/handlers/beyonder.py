@@ -5,6 +5,9 @@ from telegram_click_aio.decorator import command
 from aiogram.types import Message, CallbackQuery
 from aiogram import Router, F, flags
 from aiogram.filters import Command
+from aiogram.fsm.storage.memory import SimpleEventIsolation
+from aiogram.fsm.storage.redis import RedisStorage
+from config import storage
 
 from app.service.beyonder import BeyonderService
 from app.service.utils import DEFAULT_BOT_ERROR_HANDLER
@@ -19,6 +22,7 @@ from app.tg.callback.beyonder import (
     BeyonderListPageCall,
     BeyonderContextPageCall,
     BeyonderMethodActionBackCall,
+    BeyonderMeditationCall,
     BeyonderStudyMethodActionCall,
     BeyonderTimeInfoCall,
     BeyonderUpSeqCall,
@@ -30,6 +34,7 @@ from app.tg.fsm.state import BeyonderState
 from app.tg.middlewares import ServiceMiddleware
 
 beyonder_router = Router()
+meditation_isolation = storage.create_isolation() if isinstance(storage, RedisStorage) else SimpleEventIsolation()
 beyonder_router.message.middleware(ServiceMiddleware(BeyonderService))
 beyonder_router.callback_query.middleware(ServiceMiddleware(BeyonderService))
 
@@ -107,6 +112,24 @@ async def study_method_action_input(message: Message, service: BeyonderService):
     await service.fsm.set_state()
     await service.bot.delete_message(*prompt_message)
     await service.fsm.remove_message()
+
+
+@beyonder_router.callback_query(BeyonderMeditationCall.filter())
+async def meditation_call(callback: CallbackQuery, callback_data: BeyonderMeditationCall, service: BeyonderService):
+    async with meditation_isolation.lock(service.fsm.state.key):
+        await service.meditation_action(callback_data.action, callback_data.token)
+
+
+@beyonder_router.message(BeyonderState.meditation_input, F.text, ~F.text.startswith('/'))
+async def meditation_input(message: Message, service: BeyonderService):
+    async with meditation_isolation.lock(service.fsm.state.key):
+        if await service.fsm.get_state() != BeyonderState.meditation_input.state or not await service.fsm.is_prompt_reply(message):
+            return
+        try:
+            points = int(message.text.strip())
+        except ValueError:
+            points = 0
+        await service.meditation_input(points)
 
 
 @beyonder_router.message(Command('drink'))

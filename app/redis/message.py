@@ -12,6 +12,7 @@ class MessageHashs(BaseHashs):
     ACHIEVEMENT = 'message:telegram:notify:achievement'
     ITEM = 'message:telegram:notify:item:{action}'
     ORGAN = 'message:telegram:notify:organ:{action}'
+    MADNESS = 'message:telegram:notify:madness:{action}'
 
     @classmethod
     def is_activity_points(cls, key: str) -> bool:

@@ -15,6 +15,7 @@ from app.tg.callback.beyonder import (
     BeyonderUpSeqCall,
     BeyonderStudyMethodActionCall,
     BeyonderMethodActionBackCall,
+    BeyonderMeditationCall,
     DrinkCall,
     KillCall,
 )
@@ -44,6 +45,8 @@ class BeyonderIKB(BotIKB):
             callback_data=BeyonderHistoryCall(user_id=purpose.user_id, page=0, tg_id=self.tg_id),
         )
         if telegram.tg_id == self.tg_id:
+            if data.madness is not None:
+                self.builder.button(text='🧘 Медитация', callback_data=BeyonderMeditationCall(action='start', tg_id=self.tg_id))
             if data.points and data.points.study_method_action < 1:
                 self.builder.button(text='📖 Изучить метод действия', callback_data=BeyonderStudyMethodActionCall(tg_id=self.tg_id))
             self.builder.button(text='☠️ Потерять контроль', callback_data=KillCall(purpose_tg_id=telegram.tg_id, tg_id=self.tg_id))
@@ -53,6 +56,14 @@ class BeyonderIKB(BotIKB):
         )
         if where:
             self.builder.button(text='↩️ Назад', callback_data=BeyonderBackCall(where=where, tg_id=self.tg_id))
+        return self.builder.adjust(1).as_markup()
+
+    def meditation(self, *, token: str, confirm: bool = False, allow_max: bool = False):
+        if confirm:
+            self.builder.button(text='✅ Подтвердить', callback_data=BeyonderMeditationCall(action='confirm', tg_id=self.tg_id, token=token))
+        elif allow_max:
+            self.builder.button(text='🧘 Снять максимум', callback_data=BeyonderMeditationCall(action='max', tg_id=self.tg_id, token=token))
+        self.builder.button(text='↩️ К карточке', callback_data=BeyonderMeditationCall(action='cancel', tg_id=self.tg_id, token=token))
         return self.builder.adjust(1).as_markup()
 
     def advancement_history(self, user_id: int, page: int, max_page: int, *, show_restore: bool = False):

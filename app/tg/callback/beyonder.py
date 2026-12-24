@@ -62,3 +62,7 @@ class BeyonderHistoryEditCall(BaseCall, prefix='bhed', full_name='beyonder_histo
 
 class BeyonderContextPageCall(ContextPageCall, prefix='blcp', full_name='beyonder_context_page'):
     pass
+
+class BeyonderMeditationCall(BaseCall, prefix='bmed', full_name='beyonder_meditation'):
+    action: str
+    token: str = ''

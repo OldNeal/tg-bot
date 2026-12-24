@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from math import ceil
 
 from app.tg.text.base import Templates, BaseText
@@ -159,8 +159,7 @@ class BeyonderText(BaseText):
             text += f'и сократил время продвижения на {time_text}'
         return text
     
-    @property
-    def info(self):
+    def info_for(self, tg_id: int | None = None):
         beyonder = [f'🔮 Обычный смертный']
         user = self.data.purpose.telegram
 
@@ -181,11 +180,32 @@ class BeyonderText(BaseText):
                 else:
                     beyonder.append('📖 Метод действия изучен полностью')
 
+        madness = self.data.madness
+        if user.tg_id == tg_id and madness is not None:
+            threshold = madness.threshold if madness.threshold is not None else '—'
+            beyonder.append(f'🌀 Безумие: {madness.points} / {threshold}')
+            if madness.threshold is not None and madness.points >= madness.threshold and madness.protected_until:
+                until = datetime.fromisoformat(madness.protected_until.replace('Z', '+00:00'))
+                if until.tzinfo is None:
+                    until = until.replace(tzinfo=timezone.utc)
+                if until > datetime.now(timezone.utc):
+                    beyonder.append(f'🛡 Защита до: {until.astimezone(timezone.utc).strftime("%d.%m.%Y %H:%M UTC")}')
+
         return self.user_mention(self.data.purpose) + self.html(self.html.joined([
             f'🏷 ID: {user.tg_id} ({self.data.purpose.user_id})',
             f'🔗 Имя пользователя: {self.html(user.username or '❌').escape().openmessage(user.tg_id)}'
             ] + beyonder)).blockquote()
     
+    @property
+    def info(self):
+        return self.info_for()
+
+    @classmethod
+    def meditation_result(cls, data):
+        return (f'🧘 Медитация завершена. Снято безумия: {data.removed}.\n'
+                f'Потрачено очков активности: {data.spent}. Осталось: {data.activity_points}.\n'
+                f'Текущее безумие: {data.madness.points}.')
+
     def list(self, max_page: int, page: int, count: int):
         return f'📊 Статистика пути "{self.html(f'{self.html(self.data.path.emodzi or '🎗️').emoji(self.data.path.custom_emodzi_id)} {self.data.path.name}')}" {f'[{page+1}/{max_page} стр.]' if max_page > 1 else ''}' + self.html.joined([
             f'🏵 ВД: {self.user_mention(self.data.ga.user) if self.data.ga else '❌'}',

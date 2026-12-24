@@ -22,6 +22,9 @@ class BeyonderLogic(BaseLogic):
     async def study_method_action(self, points: int):
         return await self.client.beyonder_study_method_action(points)
 
+    async def meditate(self, points: int):
+        return await self.client.beyonder_meditate(points)
+
     async def path(self, name: str | None = None, id: int | None = None):
         return await self.client.get_path(name=name, id=id)
 

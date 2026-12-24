@@ -1,4 +1,8 @@
 from datetime import datetime, timedelta
+from uuid import uuid4
+
+from aiogram.enums import ChatType
+from aiogram.exceptions import TelegramBadRequest
 
 from app.service.base import BaseService, AnswerBody
 from app.logic.beyonder import BeyonderLogic
@@ -29,13 +33,94 @@ class BeyonderService(BaseService):
         reply_markup = self.IKB.info_card(data, where=back_where) if data.purpose and data.purpose.telegram else None
         if back_where and reply_markup is None:
             reply_markup = self.IKB.back(back_where)
+        private_card = (
+            self.chat.type != ChatType.PRIVATE and data.madness is not None
+            and data.purpose and data.purpose.telegram and data.purpose.telegram.tg_id == self.tg_id
+        )
         return await self.answer([
             AnswerBody(
-                text=self.text(data).info,
+                text=self.text(data).info_for(self.tg_id),
+                is_ephemeral=bool(private_card),
+                edit_message=False if private_card else None,
                 data=data,
                 reply_markup=reply_markup
             )
         ])
+
+    async def _meditation_step(self, text: str, *, confirm: bool = False, allow_max: bool = False):
+        previous = await self.fsm.get_message()
+        token = uuid4().hex[:12]
+        group = self.chat.type != ChatType.PRIVATE
+        [prompt] = await self.answer([AnswerBody(
+            text=text,
+            reply_markup=self.IKB.meditation(token=token, confirm=confirm, allow_max=allow_max),
+            is_ephemeral=group,
+            edit_message=False if group else None,
+            is_replace_callback_query_message=True if group and self.callback else None,
+        )])
+        current = (prompt.chat.id, prompt.message_id)
+        await self.fsm.save_message(*current)
+        await self.fsm.update_data(meditation_token=token)
+        if not self.callback and all(previous) and previous != current:
+            try:
+                await self.bot.delete_message(*previous)
+            except TelegramBadRequest as error:
+                if 'message to delete not found' not in error.message.lower():
+                    raise
+
+    async def start_meditation(self):
+        data = await self.logic.info(user_id=self.user_id)
+        madness = data.madness
+        if not madness or not madness.points or not madness.meditation_price:
+            await self.fsm.set_state()
+            return await self._meditation_step('Сейчас медитация недоступна.')
+        price = madness.meditation_price
+        maximum = min(madness.points, (data.activity_points or 0) // price)
+        if not maximum:
+            await self.fsm.set_state()
+            return await self._meditation_step(f'Для медитации нужно хотя бы {price} очков активности.')
+        await self._meditation_step(
+            f'🧘 Сколько очков безумия снять? За каждое нужно {price} очков активности. '
+            f'Введите число от 1 до {maximum} или выберите «Снять максимум».',
+            allow_max=True,
+        )
+        await self.fsm.update_data(meditation_max=maximum, meditation_price=price)
+        await self.fsm.set_state(BeyonderState.meditation_input)
+
+    async def meditation_input(self, points: int):
+        maximum = await self.fsm.get_value('meditation_max', 0)
+        if not 0 < points <= maximum:
+            return await self._meditation_step(f'Введите число от 1 до {maximum}.', allow_max=True)
+        price = await self.fsm.get_value('meditation_price')
+        await self._meditation_step(
+            f'🧘 Снять {points} очков безумия за {points * price} очков активности?',
+            confirm=True,
+        )
+        await self.fsm.update_data(meditation_points=points)
+        await self.fsm.set_state(BeyonderState.meditation_confirm)
+
+    async def meditation_action(self, action: str, token: str):
+        if action == 'start':
+            return await self.start_meditation()
+        if token != await self.fsm.get_value('meditation_token'):
+            return await self.callback.answer('Это меню уже обновилось.')
+        if action == 'cancel':
+            await self.fsm.set_state()
+            await self.fsm.remove_message()
+            await self.fsm.remove_value('meditation_token')
+            return await self.info(user_id=self.user_id)
+        state = await self.fsm.get_state()
+        if action == 'max' and state == BeyonderState.meditation_input.state:
+            return await self.meditation_input(await self.fsm.get_value('meditation_max', 0))
+        if action == 'confirm' and state == BeyonderState.meditation_confirm.state:
+            points = await self.fsm.get_value('meditation_points')
+            if not isinstance(points, int) or points <= 0:
+                return await self.start_meditation()
+            await self.fsm.set_state()
+            await self.fsm.remove_value('meditation_points')
+            data = await self.logic.meditate(points)
+            return await self._meditation_step(self.text.meditation_result(data))
+        return await self.callback.answer('Это меню уже обновилось.')
 
     async def advancement_history(self, user_id: int, page: int, *, show_restore: bool = True):
         per_page = ADVANCEMENT_HISTORY_PER_PAGE
