@@ -21,3 +21,7 @@ class HelpLLMCall(BaseCall, prefix='hai', full_name='help_ai'):
 
 class HelpLLMCancelCall(BaseCall, prefix='haic', full_name='help_ai_cancel'):
     pass
+
+
+class MadnessHelpCall(BaseCall, prefix='hmad', full_name='help_madness'):
+    pass

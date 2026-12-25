@@ -15,6 +15,7 @@ from app.service.utils import DEFAULT_BOT_ERROR_HANDLER
 from app.tg.args import Optionals, Requireds
 from app.tg.callback.base import MenuCall
 from app.tg.callback.items import (
+    UnifiedUseCall,
     ItemActionCall,
     ItemInfoCall,
     ItemDraftBackCall,
@@ -74,7 +75,7 @@ async def items_command(message: Message, service: ItemService):
     error_handler=DEFAULT_BOT_ERROR_HANDLER,
 )
 async def use_item_command(message: Message, service: ItemService):
-    await service.use_selection()
+    await service.unified_use()
 
 
 @items_router.message(Command('transfer'))
@@ -381,3 +382,14 @@ async def items_menu_call(
 @items_router.callback_query(ItemDraftBackCall.filter())
 async def item_draft_back_call(callback: CallbackQuery, service: ItemService):
     await service.draft_back()
+
+
+@items_router.callback_query(UnifiedUseCall.filter())
+async def unified_use_call(callback: CallbackQuery, callback_data: UnifiedUseCall, service: ItemService):
+    await service.unified_choice(callback_data.choice)
+    await callback.answer()
+
+
+@items_router.message(ItemState.unified_points, F.text, ~F.text.startswith('/'), is_transfer_input)
+async def unified_points_input(message: Message, service: ItemService):
+    await service.unified_points()

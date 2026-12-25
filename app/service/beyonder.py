@@ -240,16 +240,21 @@ class BeyonderService(BaseService):
         else:
             current_path_name = path_name or info.beyonder.path_name
             path = await self.logic.path(name=current_path_name)
-        ga = await self.logic.ga(id=path.ga.ga_id)
+        current = await self.logic.path(name=info.beyonder.path_name)
+        ga = await self.logic.ga(id=current.ga.ga_id)
+        preview = await self.logic.promotion_preview(
+            info.user.user_id, path.name, await self.fsm.get_value('seq', seq),
+            await self.fsm.get_value('is_admin', self.is_admin),
+        )
         paths = ga.paths
-        if not any(item.path_id == path.path_id for item in paths):
-            paths = [*paths, path]
+        await self.fsm.update_data(promotion_selected=path.path_id, promotion_target=info.purpose.telegram.tg_id if info.purpose and info.purpose.telegram else purpose_tg_id or self.tg_id, promotion_seq=seq)
         return await self.answer([
             AnswerBody(
                 text=(
                     f'🚀 Подтвердите продвижение {self.text.user_mention(info.purpose)} '
                     f'по пути «{path.name}»'
                     + (f' до последовательности {seq}' if seq is not None else '')
+                    + '\n\n' + self.text.promotion_changes(preview)
                 ),
                 data=info,
                 reply_markup=self.IKB.confirm_upseq(
@@ -258,7 +263,7 @@ class BeyonderService(BaseService):
                     info.purpose.telegram.tg_id
                     if info.purpose and info.purpose.telegram
                     else purpose_tg_id or self.purpose.id,
-                    seq,
+                    seq, selected_path=path,
                 ),
             )
         ])
@@ -395,3 +400,44 @@ class BeyonderService(BaseService):
                 )
             )
         ])
+
+    async def other_path_start(self, purpose_tg_id, seq):
+        await self.fsm.update_data(promotion_target=purpose_tg_id, promotion_seq=seq)
+        [prompt] = await self.answer([AnswerBody(text='🔍 Введите часть названия пути для поиска.',
+                                               reply_markup=self.IKB.promotion_search_back())])
+        await self.fsm.save_message(prompt.chat.id, prompt.message_id)
+        await self.fsm.set_state(BeyonderState.other_path)
+
+    async def other_path_input(self, name):
+        await self.fsm.set_state()
+        await self.fsm.update_data(promotion_search=name.strip())
+        await self.promotion_paths(search=True)
+
+    async def promotion_paths(self, page=0, search=False, group=0):
+        target = await self.fsm.get_value('promotion_target', self.tg_id)
+        seq = await self.fsm.get_value('promotion_seq')
+        groups = []
+        if search:
+            query = await self.fsm.get_value('promotion_search', '')
+            if not query:
+                return await self.other_path_start(target, seq)
+            data = await self.logic.client.search_path(query, page=page, per_page=10)
+            paths, total = data.paths or [], data.count
+        else:
+            data = await self.logic.client.get_paths()
+            from app.tg.buttons.wiki import WikiIKB
+            groups = WikiIKB.sorted_groups(self.IKB, sorted({p.group for p in data.paths}))
+            group = max(0, min(group, len(groups)-1))
+            matching = sorted((p for p in data.paths if p.group == groups[group]), key=lambda p: p.path_id) if groups else []
+            total = len(matching)
+            paths = matching
+        title = f'⚗️ Выберите путь · стр. {page+1}' if search else '⚗️ Выберите путь'
+        return await self.answer([AnswerBody(text=title,
+            reply_markup=self.IKB.promotion_paths(paths, groups, group, page, total, search, target, seq))])
+
+    async def promotion_back(self):
+        target = await self.fsm.get_value('promotion_target', self.tg_id)
+        seq = await self.fsm.get_value('promotion_seq')
+        path_id = await self.fsm.get_value('promotion_selected')
+        await self.fsm.set_state()
+        await self.upseq(path_id=path_id, seq=seq, purpose_tg_id=target)

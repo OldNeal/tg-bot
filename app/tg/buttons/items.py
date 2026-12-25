@@ -4,6 +4,7 @@ from app.tg.buttons.base import BotIKB, MenuCall
 from app.tg.callback.base import PageCall
 from app.tg.callback.main import MainInfoCall
 from app.tg.callback.items import (
+    UnifiedUseCall,
     ItemInfoCall,
     ItemDraftBackCall,
     ItemInventoryPageCall,
@@ -88,7 +89,9 @@ class ItemIKB(BotIKB):
         return self._item_selection(items, data.page, ItemTransferSelectCall, ItemTransferPageCall)
 
     def use_selection(self, items: list[ItemInfo], page: Page | None):
-        return self._item_selection(items, page, ItemUseSelectCall, ItemUsePageCall)
+        self._item_selection(items, page, ItemUseSelectCall, ItemUsePageCall)
+        self.builder.row(InlineKeyboardButton(text="↩️ К действиям", callback_data=UnifiedUseCall(choice=-2, tg_id=self.tg_id).pack()))
+        return self.builder.as_markup()
 
     def _item_selection(
         self, items: list[ItemInfo], page: Page | None,

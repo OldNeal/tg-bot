@@ -112,7 +112,7 @@ class WikiService(BaseService):
             AnswerBody(
                 text=self.text.path(data).info(value),
                 data=data,
-                reply_markup=self.IKB.path(data.path_id, back_where),
+                reply_markup=self.IKB.path(data.path_id, back_where, data.for_buttons),
             )
         ])
 

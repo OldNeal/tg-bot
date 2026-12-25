@@ -57,6 +57,9 @@ class ItemState(StatesGroup):
     quantity = State()
     transfer_select = State()
     use_select = State()
+    unified_select = State()
+    unified_points = State()
+    unified_confirm = State()
     transfer = State()
     transfer_quantity = State()
     transfer_recipient = State()
@@ -72,6 +75,7 @@ class ShopState(StatesGroup):
 
 
 class BeyonderState(StatesGroup):
+    other_path = State()
     method_action_study = State()
     meditation_input = State()
     meditation_confirm = State()

@@ -81,3 +81,7 @@ class ItemsPageCall(PageCall, prefix='ip', full_name='items_page'):
 
 class ItemDraftBackCall(BaseCall, prefix='idb', full_name='item_draft_back'):
     pass
+
+
+class UnifiedUseCall(BaseCall, prefix='uuc', full_name='unified_use'):
+    choice: int

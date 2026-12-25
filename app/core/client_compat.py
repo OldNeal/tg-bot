@@ -34,6 +34,7 @@ OPERATION_ALIASES = {
     'advancement_restore_all': 'advancement_restore_all_beyonder_history_restore_all_post',
     'beyonder_dowseq': 'beyonder_dowseq_beyonder_downseq_patch',
     'beyonder_drink': 'beyonder_drink_beyonder_drink_put',
+    'beyonder_promotion_preview': 'beyonder_promotion_preview',
     'beyonder_info': 'beyonder_info_beyonder_info_get',
     'beyonder_kill': 'beyonder_kill_beyonder_kill_post',
     'beyonder_list': 'beyonder_list_beyonder_list_get',

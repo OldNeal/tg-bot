@@ -3,7 +3,7 @@ from aiogram.types import InlineKeyboardButton
 from app.core.schemas import SettingGroupMetadata, SettingTypeMetadata
 from config import settings
 from app.tg.buttons.base import BotIKB, MenuCall
-from app.tg.callback.help import BeyonderSistemCall, CmdListCall, SettingsHelpCall, HelpLLMCall, HelpLLMCancelCall
+from app.tg.callback.help import BeyonderSistemCall, CmdListCall, SettingsHelpCall, HelpLLMCall, HelpLLMCancelCall, MadnessHelpCall
 
 SETTING_TYPE_LABELS = {
     'user': 'Личные',
@@ -12,18 +12,19 @@ SETTING_TYPE_LABELS = {
     'news_paper': 'Газета',
 }
 
-class HelpIKB(BotIKB):    
+class HelpIKB(BotIKB):
     def main(self):
         self.builder.button(text='🕹️ Список команд', callback_data=CmdListCall(tg_id=self.tg_id))
-        self.builder.button(text='⚗️ Система потусторонних', callback_data=BeyonderSistemCall(tg_id=self.tg_id))
         self.builder.button(text='⚙️ Параметры настроек', callback_data=SettingsHelpCall(tg_id=self.tg_id))
-        self.builder.button(text='🤖 Спросить ИИ', callback_data=HelpLLMCall(tg_id=self.tg_id))
+        self.builder.button(text='⚗️ Система потусторонних', callback_data=BeyonderSistemCall(tg_id=self.tg_id))
+        self.builder.button(text='🌀 Безумие', callback_data=MadnessHelpCall(tg_id=self.tg_id))
         self.builder.button(text='📖 Гайд на бота', url=settings.docs_url)
         self.builder.button(text='📰 Газета Старого Нила', url=settings.news_url)
         self.builder.button(text='🔒 Политика конфиденциальности', url=settings.privacy_url)
         self.builder.button(text='📄 Пользовательское соглашение', url=settings.terms_url)
+        self.builder.button(text='🤖 Спросить ИИ', callback_data=HelpLLMCall(tg_id=self.tg_id))
         self.builder.button(text='↩️ В главное меню', callback_data=MenuCall(where='main', tg_id=self.tg_id))
-        return self.builder.adjust(2, 1, 2, 2, 1).as_markup()
+        return self.builder.adjust(2, 2, 2, 2, 1).as_markup()
 
     def settings_help(
         self,
@@ -58,7 +59,7 @@ class HelpIKB(BotIKB):
             callback_data=MenuCall(where='help', tg_id=self.tg_id).pack(),
         ))
         return self.builder.as_markup()
-    
+
     def cmds(self):
         self.builder.button(text='↩️ Назад', callback_data=MenuCall(where='help', tg_id=self.tg_id))
         return self.builder.adjust(1).as_markup()

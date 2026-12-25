@@ -45,7 +45,7 @@ class BuffAdminService(BaseService):
             raise PromoCodeInputError(detail='некорректная страница.')
         await self.fsm.update_data(entries=[e.model_dump() for e in entries], page=page)
         selected = entries[page * 5:(page + 1) * 5]
-        text = '<b>✨ Каталог эффектов</b>\nВыберите эффект для выдачи.'
+        text = '<b>✨ Каталог эффектов</b>\nВыберите эффект, чтобы открыть его карточку.'
         if selected:
             text += '\n\n' + '\n\n'.join(self.text.catalog(selected))
         else:
@@ -55,22 +55,18 @@ class BuffAdminService(BaseService):
             buttons.append(('⬅️ Назад', 'catalog', page - 1))
         if (page + 1) * 5 < len(entries):
             buttons.append(('➡️ Далее', 'catalog', page + 1))
-        buttons.append(('📋 Выдачи эффектов', 'grants', 0))
         await self.show(text, buttons)
 
-    async def grants(self, page=0):
-        self.guard()
-        if page < 0:
-            raise PromoCodeInputError(detail='некорректная страница.')
-        result = await self.logic.grants(page)
-        await self.fsm.update_data(grants=[g.model_dump() for g in result.items], grant_page=page)
-        buttons = [(f'🗑 Снять #{g.id}', 'revoke', i) for i, g in enumerate(result.items) if g.status == 'active']
-        if page:
-            buttons.append(('⬅️ Назад', 'grants', page - 1))
-        if page + 1 < result.pages:
-            buttons.append(('➡️ Далее', 'grants', page + 1))
-        buttons.append(('✨ Каталог', 'catalog', 0))
-        await self.show(self.text.grants(result), buttons)
+    async def card(self):
+        entry = await self.fsm.get_value('entry')
+        if not entry:
+            raise PromoCodeInputError(detail='эффект не найден, откройте каталог заново.')
+        from app.core.schemas import BuffCatalogEntry
+        text = self.text.catalog([BuffCatalogEntry.model_validate(entry)])[0]
+        await self.show(text, [
+            ('✨ Выдать эффект', 'give', 0),
+            ('↩️ К каталогу', 'catalog', await self.fsm.get_value('page', 0)),
+        ])
 
     async def action(self, call):
         self.guard()
@@ -79,14 +75,19 @@ class BuffAdminService(BaseService):
         state = await self.fsm.get_state()
         if call.action == 'catalog':
             return await self.catalog(call.value)
-        if call.action == 'grants':
-            return await self.grants(call.value)
+        if call.action == 'card':
+            return await self.card()
         if call.action == 'pick' and state == BuffAdminState.menu.state:
             entries = await self.fsm.get_value('entries', [])
             if not 0 <= call.value < len(entries):
                 raise PromoCodeInputError(detail='эффект не найден.')
             entry = entries[call.value]
             await self.fsm.update_data(entry=entry)
+            return await self.card()
+        if call.action == 'give' and state == BuffAdminState.menu.state:
+            entry = await self.fsm.get_value('entry')
+            if not entry:
+                raise PromoCodeInputError(detail='эффект не найден.')
             scopes = entry.get('scopes') or list(self.text.scopes)
             buttons = [(self.text.scopes[s], 'scope', i) for i, s in enumerate(self.text.scopes) if s in scopes]
             buttons.append(('↩️ К каталогу', 'catalog', await self.fsm.get_value('page', 0)))
@@ -107,19 +108,7 @@ class BuffAdminService(BaseService):
             await self.fsm.set_state(BuffAdminState.menu)
             await self.fsm.update_data(ref=None)
             result = await self.logic.grant(BuffGrantInput(**values))
-            return await self.show('✅ Эффект выдан\n\n' + self.text.grant(result), [('✨ Каталог', 'catalog', 0), ('📋 Выдачи', 'grants', 0)])
-        if call.action == 'revoke' and state == BuffAdminState.menu.state:
-            grants = await self.fsm.get_value('grants', [])
-            if not 0 <= call.value < len(grants) or grants[call.value]['status'] != 'active':
-                raise PromoCodeInputError(detail='выдача не найдена.')
-            await self.fsm.update_data(revoke_id=grants[call.value]['id'])
-            return await self.show(f'Снять эффект #{grants[call.value]["id"]}?', [('✅ Снять', 'revoke_confirm', 0), ('↩️ К выдачам', 'grants', await self.fsm.get_value('grant_page', 0))], BuffAdminState.confirm)
-        if call.action == 'revoke_confirm' and state == BuffAdminState.confirm.state:
-            grant_id = await self.fsm.get_value('revoke_id')
-            await self.fsm.set_state(BuffAdminState.menu)
-            await self.fsm.update_data(ref=None)
-            result = await self.logic.revoke(grant_id)
-            return await self.show('✅ Эффект снят\n\n' + self.text.grant(result), [('📋 Выдачи', 'grants', await self.fsm.get_value('grant_page', 0)), ('✨ Каталог', 'catalog', 0)])
+            return await self.show('✅ Эффект выдан\n\n' + self.text.grant(result), [('↩️ К эффекту', 'card', 0)])
         raise PromoCodeInputError(detail='эта кнопка устарела.')
 
     async def input(self):

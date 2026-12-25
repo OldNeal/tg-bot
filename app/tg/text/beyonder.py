@@ -204,8 +204,9 @@ class BeyonderText(BaseText):
     @staticmethod
     def madness_details(state):
         from html import escape
-        lines = [f'Стадия: {escape(state.stage)}'] if state.stage else []
-        lines.extend(f'• {escape(effect)}' for effect in state.effects)
+        stage = getattr(state, 'stage', None)
+        lines = [f'Стадия: {escape(stage)}'] if stage else []
+        lines.extend(f'• {escape(effect)}' for effect in getattr(state, 'effects', ()))
         return lines
 
     @classmethod
@@ -220,3 +221,19 @@ class BeyonderText(BaseText):
             f'🏵 ВД: {self.user_mention(self.data.ga.user) if self.data.ga else '❌'}',
             f'🧪 Потусторонних: {count}'
         ]).blockquote()
+
+    @classmethod
+    def promotion_changes(cls, preview):
+        changes = [
+            ('⚗️ Последовательность', preview.old_seq, preview.new_seq),
+            ('🌀 Безумие', preview.points_before, preview.points_after),
+            ('📈 Ежедневный рост', preview.growth_before, preview.growth_after),
+            ('📉 Успокоение', preview.calming_before, preview.calming_after),
+            ('🚨 Порог безумия', preview.threshold_before, preview.threshold_after),
+        ]
+        lines = [f'{label} · {before} → {after}' for label, before, after in changes if before != after]
+        if preview.path_changed:
+            lines.append('Смена пути добавляет безумие и повышает ежедневный рост.')
+        return (cls.html('📜 Последствия продвижения').bold() + '\n'
+                + cls.html('\n'.join(lines)).escape().blockquote() + '\n'
+                + '🛡 Защита от потери контроля на 24 часа.')

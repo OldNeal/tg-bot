@@ -152,3 +152,6 @@ class HelpService(BaseService):
                 reply_markup=self.IKB.settings_help(types, groups, setting_type, group_tag),
             )
         ])
+
+    async def madness_help(self):
+        return await self.answer([AnswerBody(text=self.text.madness(), reply_markup=self.IKB.cmds())])

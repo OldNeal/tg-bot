@@ -5,6 +5,9 @@ from app.tg.callback.back_values import BeyonderBackValues
 from app.tg.callback.base import BackCall
 from app.tg.callback.main import MainInfoByIdCall
 from app.tg.callback.beyonder import (
+    BeyonderOtherPathCall,
+    PromotionPathsCall,
+    PromotionBackCall,
     BeyonderBackCall,
     BeyonderInfoCall,
     BeyonderInfoByIdCall,
@@ -104,19 +107,23 @@ class BeyonderIKB(BotIKB):
         self.builder.button(text='❌ Нет', callback_data=KillCall(cancel=True, purpose_tg_id=(purpose_tg_id or self.tg_id), tg_id=self.tg_id))
         return self.builder.adjust(2).as_markup()
 
-    def confirm_upseq(self, paths: list[AnswerPathInfo], path_id: int, purpose_tg_id: int, seq: int | None = None):
-        for path in sorted(paths, key=lambda item: item.path_id):
-            self.builder.button(
+    def confirm_upseq(self, paths: list[AnswerPathInfo], path_id: int, purpose_tg_id: int, seq: int | None = None, selected_path=None):
+        def path_button(path):
+            return InlineKeyboardButton(
                 text=f'{"✅ " if path.path_id == path_id else ""}{path.name}',
                 icon_custom_emoji_id=path.custom_emodzi_id,
                 callback_data=BeyonderUpSeqCall(
-                    purpose_tg_id=purpose_tg_id,
-                    path_id=path.path_id,
-                    seq=seq,
-                    tg_id=self.tg_id,
-                ),
+                    purpose_tg_id=purpose_tg_id, path_id=path.path_id, seq=seq, tg_id=self.tg_id,
+                ).pack(),
             )
-        self.builder.adjust(3, 2)
+
+        ordered = sorted(paths, key=lambda item: item.path_id)
+        for index in range(0, len(ordered), 3):
+            self.builder.row(*(path_button(path) for path in ordered[index:index + 3]))
+        if selected_path and not any(p.path_id == path_id for p in paths):
+            self.builder.row(path_button(selected_path))
+        self.builder.row(InlineKeyboardButton(text='🌐 Все пути', callback_data=PromotionPathsCall(tg_id=self.tg_id).pack()),
+                         InlineKeyboardButton(text='🔍 Поиск', callback_data=BeyonderOtherPathCall(purpose_tg_id=purpose_tg_id, seq=seq, tg_id=self.tg_id).pack()))
         self.builder.row(*[InlineKeyboardButton(
             text='✅ Продвинуться',
             callback_data=BeyonderUpSeqCall(
@@ -187,3 +194,24 @@ class BeyonderIKB(BotIKB):
             self.builder.button(text='🚀 Продвинуться', callback_data=BeyonderUpSeqCall(purpose_tg_id=purpose_tg_id, tg_id=self.tg_id))
         self.builder.button(text='↩️ Назад', callback_data=BeyonderInfoCall(purpose_tg_id=purpose_tg_id, tg_id=self.tg_id))
         return self.builder.adjust(1).as_markup()
+
+    def promotion_paths(self, paths, groups, group, page, total, search, target, seq):
+        from app.tg.buttons.wiki import WikiIKB
+        WikiIKB.paths_buttons(self, paths, 2, callback=lambda path: BeyonderUpSeqCall(
+            path_id=path.path_id, purpose_tg_id=target, seq=seq, tg_id=self.tg_id,
+        ))
+        if groups:
+            self.builder.row(*(InlineKeyboardButton(text=('✅ ' if index == group else '') + name.title(),
+                callback_data=PromotionPathsCall(group=index, tg_id=self.tg_id).pack()) for index, name in enumerate(groups)))
+        navigation = []
+        if search and page > 0:
+            navigation.append(InlineKeyboardButton(text='⬅️', callback_data=PromotionPathsCall(group=group, page=page-1, search=search, tg_id=self.tg_id).pack()))
+        if search and (page+1)*10 < total:
+            navigation.append(InlineKeyboardButton(text='➡️', callback_data=PromotionPathsCall(group=group, page=page+1, search=search, tg_id=self.tg_id).pack()))
+        if navigation:
+            self.builder.row(*navigation)
+        self.builder.row(InlineKeyboardButton(text='↩️ Назад', callback_data=PromotionBackCall(tg_id=self.tg_id).pack()))
+        return self.builder.as_markup()
+
+    def promotion_search_back(self):
+        return self.builder.button(text='↩️ Назад', callback_data=PromotionBackCall(tg_id=self.tg_id)).as_markup()

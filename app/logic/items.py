@@ -4,7 +4,7 @@ from pydantic import JsonValue
 
 from app.exception.items import ItemUnknownActionError
 from app.logic.base import BaseLogic
-from app.logic.utils import class_decor
+from app.logic.utils import class_decor, _check_core_response
 from app.validate.core import BaseExceptionResponse
 
 
@@ -23,12 +23,23 @@ class ItemLogic(BaseLogic):
 
     async def use(
         self, item_id: int, stack_id: int, arguments: dict[str, JsonValue],
-        purpose_user_id: int | None, *, action: str | None = None, quantity: int = 1,
+        purpose_user_id: int | None, *, action: str, quantity: int = 1, request_id: str | None = None,
     ):
-        return await self.client.item_use(self.schemas.QueryItemUse(
-            item_id=item_id, stack_id=stack_id, purpose_user_id=purpose_user_id,
-            arguments=arguments, action=action, quantity=quantity,
-        ))
+        result = _check_core_response(await self.client.execute_action(self.schemas.QueryAction(
+            code=action, item=self.schemas.QueryItemUse(
+                item_id=item_id, stack_id=stack_id, purpose_user_id=purpose_user_id,
+                arguments=arguments, action=action, quantity=quantity,
+            ),
+        ), request_id=request_id))
+        return result.result
+
+    async def list_actions(self):
+        return _check_core_response(await self.client.list_actions()).root
+
+    async def execute_action(self, code: str, points: int | None, request_id: str):
+        return await self.client.execute_action(
+            self.schemas.QueryAction(code=code, points=points), request_id=request_id,
+        )
 
     async def transfer(
         self, item_id: int, quantity: int, recipient_tg_id: int | None = None,

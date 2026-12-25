@@ -66,7 +66,7 @@ class CoreError(BotError):
 
     @property
     def to_msg(self):
-        return f'❌ Ошибка Core: {self.msg}'
+        return self.msg
 
     @property
     def code(self):

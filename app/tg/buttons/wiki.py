@@ -2,7 +2,7 @@ from aiogram.types import CopyTextButton, InlineKeyboardButton, InlineKeyboardMa
 
 from app.tg.buttons.base import BotIKB, MenuCall, CancelCall
 from app.tg.callback.wiki import WikiBackCall, PathCall, GroupCall, GACall, WikiSearchCall, WikiMenuCall, PathsSearchPageCall, GasSearchPageCall
-from app.tg.callback.beyonder import DrinkCall, BeyonderListCall
+from app.tg.callback.beyonder import DrinkCall, BeyonderListCall, BeyonderUpSeqCall
 from app.tg.callback.back_values import WikiBackValues
 from app.validate.core import AnswerAllPathInfo, AnswerPathInfo, AnswerGAInfo
 
@@ -15,9 +15,9 @@ class WikiIKB(BotIKB):
             *[InlineKeyboardButton(text=('✅ ' if group == g else '') + g.title(), callback_data=GroupCall(name=g, type=type, tg_id=self.tg_id).pack()) for g in iter],
             width=len(iter))
 
-    def paths_buttons(self, paths: list[AnswerPathInfo], values_in_string: int = 2):
+    def paths_buttons(self, paths: list[AnswerPathInfo], values_in_string: int = 2, callback=None):
         for path in sorted(paths, key=lambda x: x.path_id):
-            self.builder.button(text=path.name, icon_custom_emoji_id=path.custom_emodzi_id, callback_data=PathCall(id=path.path_id, tg_id=self.tg_id))
+            self.builder.button(text=path.name, icon_custom_emoji_id=path.custom_emodzi_id, callback_data=callback(path) if callback else PathCall(id=path.path_id, tg_id=self.tg_id))
         self.builder.adjust(values_in_string)
 
     def all_paths(self, paths: list[AnswerPathInfo], group: str, where: str | None = None):
@@ -56,8 +56,13 @@ class WikiIKB(BotIKB):
             self.builder.row(InlineKeyboardButton(text='↩️ Назад', callback_data=WikiBackCall(where=where, tg_id=self.tg_id).pack()))
         return self.builder.as_markup()
 
-    def path(self, path_id: int, where: str | None = None):
-        self.builder.button(text='🧪 Стать потусторонним', callback_data=DrinkCall(path_id=path_id, tg_id=self.tg_id))
+    def path(self, path_id: int, where: str | None = None, buttons=None):
+        if buttons is not None and not buttons.is_beyonder:
+            self.builder.button(text='🧪 Выпить зелье', callback_data=DrinkCall(path_id=path_id, tg_id=self.tg_id))
+        elif buttons is not None and buttons.can_upseq:
+            self.builder.button(text='🚀 Продвинуться', callback_data=BeyonderUpSeqCall(
+                path_id=path_id, purpose_tg_id=self.tg_id, tg_id=self.tg_id,
+            ))
         self.builder.button(text='📊 Статистика', callback_data=BeyonderListCall(path_id=path_id, tg_id=self.tg_id))
         if where:
             self.builder.button(text='↩️ Назад', callback_data=WikiBackCall(where=where, tg_id=self.tg_id))

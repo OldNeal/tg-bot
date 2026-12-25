@@ -26,6 +26,9 @@ from app.tg.callback.beyonder import (
     BeyonderStudyMethodActionCall,
     BeyonderTimeInfoCall,
     BeyonderUpSeqCall,
+    BeyonderOtherPathCall,
+    PromotionPathsCall,
+    PromotionBackCall,
     DrinkCall,
     KillCall,
 )
@@ -433,3 +436,24 @@ async def call(
 @beyonder_router.callback_query(BeyonderContextPageCall.filter())
 async def beyonder_context_page(callback: CallbackQuery, callback_data: BeyonderContextPageCall, service: BeyonderService):
     await service.list(page=callback_data.page, context_ref=callback_data.context_ref)
+
+@beyonder_router.callback_query(BeyonderOtherPathCall.filter())
+async def other_path_start(callback: CallbackQuery, callback_data: BeyonderOtherPathCall, service: BeyonderService):
+    await callback.answer()
+    await service.other_path_start(callback_data.purpose_tg_id, callback_data.seq)
+
+
+@beyonder_router.message(BeyonderState.other_path, F.text, ~F.text.startswith('/'))
+async def other_path_input(message: Message, service: BeyonderService):
+    if await service.fsm.is_prompt_reply(message):
+        await service.other_path_input(message.text)
+
+@beyonder_router.callback_query(PromotionPathsCall.filter())
+async def promotion_paths(callback: CallbackQuery, callback_data: PromotionPathsCall, service: BeyonderService):
+    await service.promotion_paths(callback_data.page, callback_data.search, callback_data.group)
+    await callback.answer()
+
+@beyonder_router.callback_query(PromotionBackCall.filter())
+async def promotion_back(callback: CallbackQuery, service: BeyonderService):
+    await service.promotion_back()
+    await callback.answer()

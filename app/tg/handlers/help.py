@@ -9,7 +9,7 @@ from app.service.help import HelpService
 from app.service.utils import DEFAULT_BOT_ERROR_HANDLER
 from app.tg.args import Optionals
 from app.tg.callback.base import MenuCall
-from app.tg.callback.help import BeyonderSistemCall, CmdListCall, SettingsHelpCall, HelpLLMCall, HelpLLMCancelCall
+from app.tg.callback.help import BeyonderSistemCall, CmdListCall, SettingsHelpCall, HelpLLMCall, HelpLLMCancelCall, MadnessHelpCall
 from app.tg.fsm.state import HelpState
 from app.tg.middlewares import ServiceMiddleware
 
@@ -78,3 +78,9 @@ async def cmd(
     is_admin: bool = False,
 ):
     await service.main()
+
+
+@help_router.callback_query(MadnessHelpCall.filter())
+async def madness_help_call(callback: CallbackQuery, service: HelpService):
+    await service.madness_help()
+    await callback.answer()

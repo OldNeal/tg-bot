@@ -41,6 +41,10 @@ class BeyonderUpSeqCall(BaseCall, prefix='bu', full_name='beyonder_upseq'):
     seq: int | None = None
     confirmed: bool | None = None
 
+class BeyonderOtherPathCall(BaseCall, prefix='bop', full_name='beyonder_other_path'):
+    purpose_tg_id: int
+    seq: int | None = None
+
 class KillCall(AccertCancelCall, prefix='kill', full_name='kill'):
     purpose_tg_id: int
 
@@ -67,3 +71,13 @@ class BeyonderContextPageCall(ContextPageCall, prefix='blcp', full_name='beyonde
 class BeyonderMeditationCall(BaseCall, prefix='bmed', full_name='beyonder_meditation'):
     action: str
     token: str = ''
+
+
+class PromotionPathsCall(BaseCall, prefix='ppaths', full_name='promotion_paths'):
+    group: int = 0
+    page: int = 0
+    search: bool = False
+
+
+class PromotionBackCall(BaseCall, prefix='ppback', full_name='promotion_back'):
+    pass

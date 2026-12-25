@@ -1,10 +1,11 @@
+from html import escape
 from json import dumps
 from typing import Literal
 from uuid import uuid4
 
 from aiogram.enums import ChatType
 from aiogram.exceptions import TelegramBadRequest
-from aiogram.types import InlineKeyboardMarkup, MessageOriginUser
+from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, MessageOriginUser
 from redis.exceptions import LockError
 
 from app.exception.base import PermissionError
@@ -25,7 +26,7 @@ from app.exception.items import (
 from app.logic.items import ItemLogic
 from app.service.base import AnswerBody, BaseService
 from app.tg.buttons.items import ItemIKB
-from app.tg.callback.items import ItemUseChoiceCall, ItemUseStepCall
+from app.tg.callback.items import ItemUseChoiceCall, ItemUseStepCall, UnifiedUseCall
 from app.tg.fsm.state import ItemState
 from app.tg.fsm.utils import ItemFSM
 from app.tg.settings import coerce_setting_input
@@ -244,6 +245,125 @@ class ItemService(BaseService):
         await self.fsm.save_message(self.chat.id, messages[0].message_id)
         await self.fsm.set_state(ItemState.transfer_quantity if recipient_tg_id is None else ItemState.transfer)
 
+    def _unified_keyboard(self, choices):
+        return InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text=label[:60], callback_data=UnifiedUseCall(choice=choice, tg_id=self.tg_id).pack())]
+            for choice, label in choices
+        ])
+
+    async def unified_use(self, page: int = 0):
+        actions = [action for action in await self.logic.list_actions() if action.source != 'item']
+        page = max(0, min(page, max(0, (len(actions) - 1) // 8)))
+        choices = [(index, ('' if action.available else '🔒 ') + action.name)
+                   for index, action in enumerate(actions) if page * 8 <= index < (page + 1) * 8]
+        if page:
+            choices.append((-10 - (page - 1), '⬅️ Предыдущая страница'))
+        if (page + 1) * 8 < len(actions):
+            choices.append((-10 - (page + 1), '➡️ Следующая страница'))
+        choices.append((-1, '🎒 Предметы'))
+        [prompt] = await self.answer([AnswerBody(
+            text='✨ <b>Действия</b>\n\nВыберите действие или откройте предметы.', reply_markup=self._unified_keyboard(choices),
+        )])
+        await self.fsm.clear_this_state()
+        await self.fsm.update_data(unified_actions=[action.model_dump(mode='json') for action in actions])
+        await self.fsm.save_message(prompt.chat.id, prompt.message_id)
+        await self.fsm.set_state(ItemState.unified_select)
+
+    async def unified_choice(self, choice: int):
+        state = await self.fsm.get_state()
+        if await self.fsm.get_message() != (self.chat.id, self.message.message_id):
+            raise ItemUseSelectionError()
+        if choice == -2:
+            return await self.unified_use()
+        if choice <= -10 and state == ItemState.unified_select.state:
+            return await self.unified_use(-10 - choice)
+        if choice == -1 and state == ItemState.unified_select.state:
+            return await self.use_selection()
+        if choice == -3 and state == ItemState.unified_confirm.state:
+            return await self._execute_unified()
+        actions = await self.fsm.get_value('unified_actions') or []
+        if state != ItemState.unified_select.state or not 0 <= choice < len(actions):
+            raise ItemUseSelectionError()
+        action = actions[choice]
+        description = escape(action['description'][:1000])
+        if not action['available']:
+            reason = escape(action.get('reason') or 'Действие недоступно')
+            text = f"🔒 <b>{escape(action['name'])}</b>\n{description}\n\n{reason}"
+            [prompt] = await self.answer([AnswerBody(text=text, reply_markup=self._unified_keyboard([(-2, '↩️ К действиям')]))])
+            await self.fsm.save_message(prompt.chat.id, prompt.message_id)
+            return
+        await self.fsm.update_data(unified_action=action, unified_request_id=uuid4().hex)
+        if action.get('min_points') is not None:
+            text = f"<b>{escape(action['name'])}</b>\n{description}"
+            if action.get('price') is not None:
+                text += f"\n\n⚡ Стоимость за очко: {action['price']} очков активности."
+            if action['min_points'] == 0:
+                text += '\n\nСколько очков активности потратить? Введите 0 для просмотра прогресса.'
+            else:
+                text += '\n\nСколько очков безумия снять?'
+            if self.chat.type != ChatType.PRIVATE:
+                text += '\nОтветьте на это сообщение.'
+            [prompt] = await self.answer([AnswerBody(text=text, reply_markup=self._unified_keyboard([(-2, '↩️ К действиям')]))])
+            await self.fsm.save_message(prompt.chat.id, prompt.message_id)
+            await self.fsm.set_state(ItemState.unified_points)
+        else:
+            await self._confirm_unified(None)
+
+    async def unified_points(self):
+        action = await self.fsm.get_value('unified_action')
+        raw = (self.message.text or '').strip()
+        if not action or len(raw) > 10 or not raw.isascii() or not raw.isdecimal():
+            raise ItemUseArgumentError(reason='Введите целое число очков.')
+        points = int(raw)
+        if points < action['min_points'] or points > MAX_ITEM_VALUE:
+            raise ItemUseArgumentError(reason='Количество очков вне допустимого диапазона.')
+        await self._confirm_unified(points)
+
+    async def _confirm_unified(self, points):
+        action = await self.fsm.get_value('unified_action')
+        text = f"✨ <b>{escape(action['name'])}</b>\n\nПроверьте параметры действия."
+        if points is None:
+            text += f"\n{escape(action['description'][:1000])}"
+            text += f"\nСтоимость применения: {action['price']} очк. активности"
+        elif points == 0:
+            text += '\nПосмотреть прогресс без расхода очков.'
+        elif action['min_points'] == 0:
+            text += f'\nПотратить {points} очк. активности на изучение.'
+        else:
+            text += f"\nСнять до {points} очк. безумия. Расход — до {points * action['price']} очк. активности."
+        [prompt] = await self.answer([AnswerBody(text=text, reply_markup=self._unified_keyboard([(-3, '✅ Подтвердить'), (-2, '↩️ К действиям')]))])
+        await self.fsm.update_data(unified_points=points)
+        await self.fsm.save_message(prompt.chat.id, prompt.message_id)
+        await self.fsm.set_state(ItemState.unified_confirm)
+
+    async def _execute_unified(self):
+        prompt_id = self.message.message_id
+        try:
+            async with self.store.item.lock_action(self.bot.id, self.chat.id, prompt_id):
+                if (await self.fsm.get_state() != ItemState.unified_confirm.state
+                    or await self.fsm.get_message() != (self.chat.id, prompt_id)):
+                    return
+                action = await self.fsm.get_value('unified_action')
+                request_id = await self.fsm.get_value('unified_request_id')
+                result = await self.logic.execute_action(action['code'], await self.fsm.get_value('unified_points'), request_id)
+                from app.tg.text.beyonder import BeyonderText
+                from app.core import schemas
+                data = result.result
+                if isinstance(data, schemas.AnswerMeditation):
+                    text = BeyonderText.meditation_result(data)
+                elif isinstance(data, schemas.AnswerAbilityBuff):
+                    text = f'✅ Способность применена. Потрачено: {data.spent}. Осталось очков активности: {data.activity_points}.'
+                elif isinstance(data, schemas.AnswerStudyMethodAction):
+                    text = BeyonderText.method_action_studied(data)
+                else:
+                    text = f"✅ Действие «{escape(action['name'])}» выполнено."
+                await self.fsm.set_state()
+                await self.fsm.clear_this_state()
+                new_prompt = await self._update_transfer_prompt(text, 0, 0, prompt_id, self._unified_keyboard([(-2, '↩️ К действиям')]))
+                await self.fsm.save_message(self.chat.id, new_prompt)
+        except LockError:
+            return
+
     async def _check_use_selection(self):
         if (
             await self.fsm.get_state() != ItemState.use_select.state
@@ -261,8 +381,7 @@ class ItemService(BaseService):
                  if item.parameters.usable and (item.quantity or 0) > 0 and item_actions(item.actions)]
         if from_selection:
             await self._check_use_selection()
-        has_navigation = data.page is not None and data.page.max > 1
-        markup = self.IKB.use_selection(items, data.page) if items or has_navigation else None
+        markup = self.IKB.use_selection(items, data.page)
         [prompt] = await self.answer([AnswerBody(
             text=self.text.use_selection(data.page, has_items=bool(items)),
             reply_markup=markup,
@@ -467,7 +586,7 @@ class ItemService(BaseService):
                 ), None)
                 data = await self.logic.use(
                     item_id, draft.stack_id, arguments,
-                    recipient if isinstance(recipient, int) else None, action=draft.action, quantity=draft.quantity,
+                    recipient if isinstance(recipient, int) else None, action=draft.action, quantity=draft.quantity, request_id=draft.id,
                 )
                 if await self._get_action_draft() != current:
                     return

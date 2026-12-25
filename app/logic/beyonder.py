@@ -35,6 +35,11 @@ class BeyonderLogic(BaseLogic):
         user_id = await self.get_user_id(purpose_tg_id if purpose_tg_id is not None else self.purpose_tg_id)
         return await self.client.beyonder_drink(user_id, path_name, path_id, seq, headers=self.admin_headers())
 
+    async def promotion_preview(self, user_id: int, path_name: str, seq: int | None = None, admin: bool = False):
+        return await self.client.beyonder_promotion_preview(
+            path_name=path_name, seq=seq, headers={'user_id': str(user_id), 'is_admin': str(admin).lower()},
+        )
+
     async def upseq(self, purpose_tg_id: int | None = None, path_name: str | None = None, seq: int | None = None):
         user_id = await self.get_user_id(purpose_tg_id if purpose_tg_id is not None else self.purpose_tg_id)
         return await self.client.beyonder_upseq(user_id, path_name, seq, headers=self.admin_headers())

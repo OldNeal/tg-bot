@@ -9,6 +9,31 @@ client = clientele_api.APIClient(config=config.Config())
 ai_client = clientele_api.APIClient(config=config.Config(timeout=300.0))
 
 
+_action_errors = {
+    code: schemas.BaseExceptionResponse
+    for code in (400, 403, 404, 409, 422, 430, 432, 437, 438, 439, 453, 456, 472, 481, 500)
+}
+
+
+@client.get('/actions', response_map={200: schemas.ActionList, **_action_errors})
+async def list_actions(result: schemas.ActionList | schemas.BaseExceptionResponse):
+    return result
+
+
+@client.post('/actions/execute', response_map={200: schemas.AnswerAction, **_action_errors})
+async def _execute_action(result: schemas.AnswerAction | schemas.BaseExceptionResponse, data: schemas.QueryAction):
+    return result
+
+
+async def execute_action(
+    query: schemas.QueryAction, request_id: str | None = None, *, headers: dict[str, str] | None = None,
+) -> schemas.AnswerAction | schemas.BaseExceptionResponse:
+    request_headers = dict(headers or {})
+    if request_id is not None:
+        request_headers['request_id'] = request_id
+    return await _execute_action(query, headers=request_headers)
+
+
 @client.get('/admin/buffs/catalog', response_map={200: schemas.ResponseAdminBuffCatalogAdminBuffsCatalogGet, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 500: schemas.BaseExceptionResponse})
 async def admin_buff_catalog(
     result: schemas.ResponseAdminBuffCatalogAdminBuffsCatalogGet | schemas.BaseExceptionResponse | schemas.HTTPValidationError,
@@ -1691,4 +1716,9 @@ async def llm_models_llm_models_get(result: schemas.AnswerLLMModels | schemas.Ba
 async def main_endpoint(result: schemas.AnswerMain | schemas.BaseExceptionResponse | schemas.HTTPValidationError) -> schemas.AnswerMain | schemas.BaseExceptionResponse | schemas.HTTPValidationError:
     """Main Endpoint
     """
+    return result
+
+
+@client.get('/beyonder/upseq/preview', response_map={200: schemas.PromotionPreview, 403: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 430: schemas.BaseExceptionResponse, 432: schemas.BaseExceptionResponse, 433: schemas.BaseExceptionResponse, 434: schemas.BaseExceptionResponse, 439: schemas.BaseExceptionResponse, 453: schemas.BaseExceptionResponse, 454: schemas.BaseExceptionResponse, 455: schemas.BaseExceptionResponse, 456: schemas.BaseExceptionResponse, 457: schemas.BaseExceptionResponse, 471: schemas.BaseExceptionResponse, 472: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+async def beyonder_promotion_preview(result: schemas.PromotionPreview | schemas.BaseExceptionResponse | schemas.HTTPValidationError, path_name: str | None = None, seq: int | None = None):
     return result
