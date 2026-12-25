@@ -165,12 +165,12 @@ class BeyonderText(BaseText):
 
         if self.data.beyonder:
             if self.data.beyonder.seq > 0:
-                beyonder = [f'🔮 Путь: {self.data.beyonder.path_name}',
-                f'🧪 Последовательноcть: {self.data.beyonder.seq} - {self.data.beyonder.seq_name}']
+                beyonder = [f'🔮 Путь: {self.html(self.data.beyonder.path_name).escape()}',
+                f'🧪 Последовательность: {self.data.beyonder.seq} - {self.html(self.data.beyonder.seq_name).escape()}']
             elif self.data.beyonder.seq == 0:
-                beyonder = [f'🎗 {self.data.beyonder.seq_name}']
+                beyonder = [f'🎗 {self.html(self.data.beyonder.seq_name).escape()}']
             elif self.data.beyonder.seq < 0:
-                beyonder = [f'🏵 {self.data.beyonder.seq_name}']
+                beyonder = [f'🏵 {self.html(self.data.beyonder.seq_name).escape()}']
             if self.data.beyonder.seq >= 0:
                 if 0 < self.data.points.study_method_action < 1:
                     beyonder.append(f'📚 Очков изучения: {self.data.points.study_points.new}')
@@ -217,7 +217,7 @@ class BeyonderText(BaseText):
                 ''.join(f'\n{line}' for line in cls.madness_details(data.madness)))
 
     def list(self, max_page: int, page: int, count: int):
-        return f'📊 Статистика пути "{self.html(f'{self.html(self.data.path.emodzi or '🎗️').emoji(self.data.path.custom_emodzi_id)} {self.data.path.name}')}" {f'[{page+1}/{max_page} стр.]' if max_page > 1 else ''}' + self.html.joined([
+        return f'📊 Статистика пути "{self.html(f'{self.html(self.data.path.emodzi or '🎗️').escape().emoji(self.data.path.custom_emodzi_id)} {self.html(self.data.path.name).escape()}')}" {f'[{page+1}/{max_page} стр.]' if max_page > 1 else ''}' + self.html.joined([
             f'🏵 ВД: {self.user_mention(self.data.ga.user) if self.data.ga else '❌'}',
             f'🧪 Потусторонних: {count}'
         ]).blockquote()

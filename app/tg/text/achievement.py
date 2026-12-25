@@ -64,7 +64,7 @@ class AchievementText(BaseText):
     def card(cls, series: AchievementSeries) -> str:
         entry = series.levels[0]
         if series.template:
-            title = cls.html(f'{series.template.emoji} {series.name}').bold()
+            title = cls.html(f'{series.template.emoji} {series.name}').escape().bold()
             description = (
                 'За каждый путь награду получает игрок, первым достигший на нём нулевой последовательности.'
                 if series.template == AchievementTemplate.PATH else

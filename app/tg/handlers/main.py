@@ -6,6 +6,7 @@ from aiogram import Router, F
 from aiogram.enums import ChatType
 from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.fsm.context import FSMContext
+from aiogram import flags
 
 from app.service.main import MainService
 from app.validate.tg import AnswerBody
@@ -39,6 +40,7 @@ from app.tg.callback.main import (
     MyStateCall,
 )
 from app.tg.fsm.state import MainState
+from app.tg.fsm.utils import MainFSM
 from app.tg.deep.base import MenuDeep
 from app.tg.handlers.beyonder import beyonder_router
 from app.tg.handlers.history_edit import history_edit_router
@@ -225,7 +227,12 @@ async def users_page_call(
     await service.users_page(callback_data.page)
 
 
-@main_router.message(MainState.users_search, F.text, ~F.text.startswith('/'))
+async def is_users_search_input(message: Message, state: FSMContext):
+    return await MainFSM(state).is_prompt_reply(message)
+
+
+@main_router.message(MainState.users_search, F.text, ~F.text.startswith('/'), is_users_search_input)
+@flags.is_message_delete(False)
 async def users_search_text(
     message: Message,
     state: FSMContext,

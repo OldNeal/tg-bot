@@ -5,6 +5,7 @@ from aiogram.enums import ButtonStyle
 from app.tg.buttons.base import BotIKB, MenuCall
 from app.tg.callback.achievement import AchievementPageCall
 from app.tg.callback.beyonder import BeyonderInfoByIdCall
+from app.tg.callback.buffs import BuffPageCall
 from app.tg.callback.chat import ChatInfoCall
 from app.tg.callback.main import (
     MainBackCall,
@@ -62,38 +63,34 @@ class MainIKB(BotIKB):
             self.builder.row(InlineKeyboardButton(text='💬 Чат', callback_data=ChatInfoCall(tg_id=self.tg_id).pack()))
         return self.builder.as_markup()
 
-    def info(self, data: AnswerProfileInfo, *, from_member: bool = False, back_callback=None):
+    def info(self, data: AnswerProfileInfo, *, from_member: bool = False, back_callback=None, is_admin: bool = False):
         purpose = data.purpose
         telegram = purpose.telegram if purpose else None
         info_user = purpose or data.user
         info_telegram = info_user.telegram if info_user else None
+        def button(text, callback):
+            return InlineKeyboardButton(text=text, callback_data=callback.pack())
+
+        cards = []
         if telegram:
             if data.member and not from_member:
-                self.builder.button(
-                    text='🏛 Карточка участника',
-                    callback_data=OrganMemberFromInfoCall(user_id=purpose.user_id, tg_id=self.tg_id),
-                )
-            self.builder.button(
-                text='🔮 Карточка потустороннего',
-                callback_data=BeyonderInfoByIdCall(user_id=purpose.user_id, tg_id=self.tg_id, origin='info'),
-            )
+                cards.append(button('🏛 Участник', OrganMemberFromInfoCall(user_id=purpose.user_id, tg_id=self.tg_id)))
+            cards.append(button('🔮 Потусторонний', BeyonderInfoByIdCall(user_id=purpose.user_id, tg_id=self.tg_id, origin='info')))
+        if cards:
+            self.builder.row(*cards)
+
         if info_telegram and info_telegram.tg_id == self.tg_id:
-            self.builder.button(text='✨ Эффекты', callback_data=MenuCall(where='buffs', tg_id=self.tg_id))
-            self.builder.button(
-                text='🎒 Инвентарь',
-                callback_data=ItemInventoryCall(tg_id=self.tg_id),
+            self.builder.row(
+                button('✨ Эффекты', MenuCall(where='buffs', tg_id=self.tg_id)),
+                button('🎒 Инвентарь', ItemInventoryCall(tg_id=self.tg_id)),
             )
-            self.builder.button(
-                text='🏆 Достижения',
-                callback_data=AchievementPageCall(tg_id=self.tg_id, origin=AchievementOrigin.INFO),
-            )
-        self.builder.button(text='👤 Аккаунт', callback_data=MainUserInfoCall(
-                    user_id=data.user.user_id,
-                    tg_id=self.tg_id,
-                ))
+            self.builder.row(button('🏆 Достижения', AchievementPageCall(tg_id=self.tg_id, origin=AchievementOrigin.INFO)))
+        elif is_admin and info_user:
+            self.builder.row(button('✨ Эффекты', BuffPageCall(tg_id=self.tg_id, user_id=info_user.user_id)))
+        self.builder.row(button('👤 Аккаунт', MainUserInfoCall(user_id=data.user.user_id, tg_id=self.tg_id)))
         if from_member and purpose:
-            self.builder.button(text='↩️ Назад', callback_data=back_callback or OrganMemberByIdCall(user_id=purpose.user_id, tg_id=self.tg_id))
-        return self.builder.adjust(1).as_markup()
+            self.builder.row(button('↩️ Назад', back_callback or OrganMemberByIdCall(user_id=purpose.user_id, tg_id=self.tg_id)))
+        return self.builder.as_markup()
 
     def user_info(self, data: AnswerProfileInfo, *, show_discord: bool = False):
         purpose = data.purpose

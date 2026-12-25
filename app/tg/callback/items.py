@@ -55,6 +55,10 @@ class ItemUseSelectedActionCall(ItemUseCall, prefix='iusa', full_name='item_use_
     pass
 
 
+class ItemInstancePageCall(ItemUseCall, prefix='iipg'):
+    instance_page: int
+
+
 class ItemUseSelectCall(BaseCall, prefix='iusel', full_name='item_use_select'):
     item_id: int
     page: int

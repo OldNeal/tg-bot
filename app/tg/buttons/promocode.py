@@ -31,7 +31,7 @@ class PromoCodeIKB(BotIKB):
     def buffs(self, entries, selected, reward_ref, page):
         for index, entry in enumerate(entries[page * 8:(page + 1) * 8], start=page * 8):
             marker = '✅ ' if any(b['definition'] == entry.definition for b in selected) else ''
-            self.builder.button(text=f'{marker}✨ {entry.name[:35]}', callback_data=PromoRewardCall(
+            self.builder.button(text=f'{marker}{entry.name[:35]}', callback_data=PromoRewardCall(
                 tg_id=self.tg_id, reward_ref=reward_ref, action='buff', item_id=index))
         if page:
             self.builder.button(text='⬅️', callback_data=PromoCodeCall(tg_id=self.tg_id, action='buffs', page=page - 1))

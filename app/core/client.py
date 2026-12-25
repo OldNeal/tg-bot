@@ -76,6 +76,15 @@ async def buff_list(
     return result
 
 
+@client.get('/buffs/{definition}', response_map={200: schemas.BuffInfo, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 404: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 500: schemas.BaseExceptionResponse})
+async def buff_detail(
+    result: schemas.BuffInfo | schemas.BaseExceptionResponse | schemas.HTTPValidationError,
+    definition: str,
+    history: bool | None = None,
+) -> schemas.BuffInfo | schemas.BaseExceptionResponse | schemas.HTTPValidationError:
+    return result
+
+
 @client.get('/player/question/author/count', response_map={200: schemas.AnswerQuestionAuthorCount, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 404: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 500: schemas.BaseExceptionResponse})
 async def question_author_count_player_question_author_count_get(result: schemas.AnswerQuestionAuthorCount | schemas.BaseExceptionResponse | schemas.HTTPValidationError, author_user_id: int) -> schemas.AnswerQuestionAuthorCount | schemas.BaseExceptionResponse | schemas.HTTPValidationError:
     return result

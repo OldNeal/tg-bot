@@ -7,7 +7,7 @@ import json5
 import asyncio
 from time import perf_counter
 
-from aiogram.exceptions import TelegramAPIError
+from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 
 from app.exception.base import PermissionError
 from app.service.base import BaseService, AnswerBody
@@ -63,7 +63,7 @@ class MainService(SettingListMixin, BaseService):
             AnswerBody(
                 text=self.text(data).info_with_achievements(),
                 data=data,
-                reply_markup=self.IKB.info(data, from_member=from_member, back_callback=back_callback)
+                reply_markup=self.IKB.info(data, from_member=from_member, back_callback=back_callback, is_admin=self.is_admin)
             )
         ])
 
@@ -141,15 +141,20 @@ class MainService(SettingListMixin, BaseService):
     async def to_users_search(self, field: str):
         if field not in self.IKB.search_fields:
             return await self.users_search_fields()
-        await self.fsm.set_state(MainState.users_search)
-        await self.fsm.update_data(search_field=field)
-        await self.fsm.save_message(self.message.chat.id, self.message.message_id)
-        return await self.answer([
+        text = self.text.users_search_input(field)
+        if self.chat.type != ChatType.PRIVATE:
+            text += '\nОтветьте на это сообщение.'
+        result = await self.answer([
             AnswerBody(
-                text=self.text.users_search_input(field),
+                text=text,
                 reply_markup=self.IKB.back_to_list(),
             )
         ])
+        prompt = result[0]
+        await self.fsm.save_message(prompt.chat.id, prompt.message_id)
+        await self.fsm.update_data(search_field=field)
+        await self.fsm.set_state(MainState.users_search)
+        return result
 
     async def search_users(self):
         field = await self.fsm.get_value('search_field')
@@ -160,12 +165,17 @@ class MainService(SettingListMixin, BaseService):
         criteria = parse_user_search(field, self.message.text)
         data = await self.logic.users_search(page=0, **criteria)
         await self.fsm.update_data(search=criteria, page=data.page.number)
-        await self.fsm.set_state()
         saved_message = await self.fsm.get_message()
-        if saved_message[0] and saved_message[1]:
-            await self.bot.delete_message(*saved_message)
+        result = await self.show_users(data, is_search=True)
+        await self.fsm.set_state()
         await self.fsm.remove_message()
-        return await self.show_users(data, is_search=True)
+        if saved_message[0] is not None and saved_message[1] is not None:
+            try:
+                await self.bot.delete_message(*saved_message)
+            except TelegramBadRequest as error:
+                if 'message to delete not found' not in error.message.lower():
+                    raise
+        return result
 
     async def users_page(self, page: int, *, context_ref: str | None = None):
         if context_ref is None:

@@ -21,6 +21,7 @@ from app.tg.callback.items import (
     ItemDraftBackCall,
     ItemInventoryCall,
     ItemInventoryPageCall,
+    ItemInstancePageCall,
     ItemQuantityCall,
     ItemTransferCall,
     ItemTransferFieldCall,
@@ -239,6 +240,15 @@ async def item_use_page_call(callback: CallbackQuery, callback_data: ItemUsePage
 @items_router.callback_query(ItemUseSelectCall.filter())
 async def item_use_select_call(callback: CallbackQuery, callback_data: ItemUseSelectCall, service: ItemService):
     await service.start_action(callback_data.item_id, callback_data.page, from_selection=True)
+    await callback.answer()
+
+
+@items_router.callback_query(ItemInstancePageCall.filter())
+async def item_instance_page(callback: CallbackQuery, callback_data: ItemInstancePageCall, service: ItemService):
+    await service.start_action(
+        callback_data.item_id, callback_data.page, callback_data.action_token,
+        from_selection=True, instance_page=callback_data.instance_page,
+    )
     await callback.answer()
 
 

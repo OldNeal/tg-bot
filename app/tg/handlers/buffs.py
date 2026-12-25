@@ -7,7 +7,7 @@ from app.command_metadata import COMMAND_METADATA
 from app.service.buffs import BuffService
 from app.service.utils import DEFAULT_BOT_ERROR_HANDLER
 from app.tg.callback.base import MenuCall
-from app.tg.callback.buffs import BuffPageCall
+from app.tg.callback.buffs import BuffCardCall, BuffPageCall
 from app.tg.middlewares import ServiceMiddleware
 
 buffs_router = Router()
@@ -28,4 +28,9 @@ async def buffs_menu(callback: CallbackQuery, callback_data: MenuCall, service: 
 
 @buffs_router.callback_query(BuffPageCall.filter())
 async def buffs_page(callback: CallbackQuery, callback_data: BuffPageCall, service: BuffService):
-    await service.page(history=callback_data.history, page=callback_data.page, part=callback_data.part)
+    await service.page(history=callback_data.history, page=callback_data.page, part=callback_data.part, user_id=callback_data.user_id)
+
+
+@buffs_router.callback_query(BuffCardCall.filter())
+async def buffs_card(callback: CallbackQuery, callback_data: BuffCardCall, service: BuffService):
+    await service.card(page=callback_data.page, token=callback_data.token, user_id=callback_data.user_id)

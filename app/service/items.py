@@ -34,7 +34,7 @@ from app.tg.text.items import ItemText
 from app.tg.text.main import MainText
 from app.tg.user_search import USER_SEARCH_FIELDS, parse_user_search
 from app.validate.core import AnswerUserBody
-from app.validate.item_action import ItemActionDraft, action_token, item_actions
+from app.validate.item_action import ItemActionDraft, action_token, instance_options, item_actions
 from app.validate.item_quantity import MAX_ITEM_VALUE, parse_item_quantity
 
 
@@ -392,6 +392,7 @@ class ItemService(BaseService):
 
     async def start_action(
         self, item_id: int, page: int, token: str | None = None, *, from_selection: bool = False,
+        instance_page: int = 0,
     ):
         if from_selection:
             await self._check_use_selection()
@@ -413,6 +414,21 @@ class ItemService(BaseService):
             return
 
         matches = [tag for tag in actions if token is None or action_token(tag) == token]
+        if not item.parameters.stackable and len(stacks) > 1:
+            if len(matches) == 1:
+                options = instance_options(stacks, actions, matches[0])
+                [prompt] = await self.answer([AnswerBody(
+                    text='Выберите экземпляр предмета.',
+                    reply_markup=self.IKB.use_instances(item_id, page, options, action_token(matches[0]), instance_page),
+                )])
+                await self.fsm.save_message(prompt.chat.id, prompt.message_id)
+                return
+            selected = [(tag, stack) for tag in actions for stack in stacks
+                        if action_token(f'{tag}:{stack.id}') == token]
+            if len(selected) != 1:
+                raise ItemUseUnavailableError()
+            tag, stack = selected[0]
+            matches, stacks = [tag], [stack]
         if len(matches) != 1:
             raise ItemUseUnavailableError()
         [tag] = matches

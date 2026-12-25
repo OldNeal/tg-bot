@@ -1005,6 +1005,9 @@ class InventoryStackInfo(pydantic.BaseModel):
 class ItemParameters(pydantic.BaseModel):
     transferable: bool = True
     usable: bool = True
+    consumable: bool = True
+    stackable: bool = True
+    cooldown_seconds: int = 0
     warehouse_deposit_allowed: bool = True
     promocode_allowed: bool = True
 

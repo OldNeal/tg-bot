@@ -8,6 +8,7 @@ from app.tg.callback.items import (
     ItemInfoCall,
     ItemDraftBackCall,
     ItemInventoryPageCall,
+    ItemInstancePageCall,
     ItemQuantityCall,
     ItemTransferCall,
     ItemTransferFieldCall,
@@ -119,6 +120,19 @@ class ItemIKB(BotIKB):
                     item_id=item_id, page=page, action_token=action_token(tag), tg_id=self.tg_id,
                 ).pack(),
             ))
+
+    def use_instances(self, item_id, page, options, token, instance_page):
+        pages = (len(options) + 9) // 10
+        current = max(0, min(instance_page, pages - 1))
+        entries = list(options.items())[current * 10:(current + 1) * 10]
+        self._use_actions(item_id, page, dict(entries), ItemUseSelectedActionCall)
+        for target, label in ((current - 1, '◀️'), (current + 1, '▶️')):
+            if 0 <= target < pages:
+                self.builder.button(text=label, callback_data=ItemInstancePageCall(
+                    item_id=item_id, page=page, action_token=token, tg_id=self.tg_id, instance_page=target,
+                ))
+        self.builder.button(text='↩️ К выбору предмета', callback_data=ItemUsePageCall(page=page, tg_id=self.tg_id))
+        return self.builder.as_markup()
 
     def use_actions(self, item_id: int, page: int, actions: dict[str, ItemActionMetadata]):
         self._use_actions(item_id, page, actions, ItemUseSelectedActionCall)

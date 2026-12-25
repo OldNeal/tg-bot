@@ -35,7 +35,7 @@ class OrganText(BaseText):
 
     @property
     def organ_name(self):
-        return self.data.organ.name
+        return self.html(self.data.organ.name).escape()
  
 
     @classmethod
@@ -65,7 +65,7 @@ class OrganText(BaseText):
     @property
     def info(self):
         organ = self.data.organ
-        return f'{self.html(organ.emodzi or '🏛').emoji(organ.custom_emodzi_id)} {organ.name}' + self.html(self.html.joined([
+        return f'{self.html(organ.emodzi or '🏛').escape().emoji(organ.custom_emodzi_id)} {self.html(organ.name).escape()}' + self.html(self.html.joined([
             f'🏷 ID: {organ.id}',            
             f'👑 Глава: {self.user_mention(organ.owner.user) if organ.owner else "❌"}',
             f'👥 Участников: {organ.member_counts}',
@@ -73,15 +73,15 @@ class OrganText(BaseText):
 
     @property
     def desc(self):
-        return (self.html('🪶 Описание').separator(n=2) + self.html(self.data.description).escape()) if self.data.description else '🪶 Описание отсуствует'
+        return (self.html('🪶 Описание').separator(n=2) + self.html(self.data.description).escape()) if self.data.description else '🪶 Описание отсутствует'
 
     @classmethod
     def member(self, user: AnswerMemberInfo):
         member = [f'🏛 В организации не состоит']
 
         if user.member:
-            member = [f'🏛 Организация: {user.member.organ_name}',
-            f'⚜️ Ранг: {user.member.rank_name} ({user.member.rank})']
+            member = [f'🏛 Организация: {self.html(user.member.organ_name).escape()}',
+            f'⚜️ Ранг: {self.html(user.member.rank_name).escape()} ({user.member.rank})']
             if user.member.titul:
                 member.append(f'🎖 Титул: {self.html(user.member.titul).escape()}')
             #f'⌛ Состоит в организации дней: {(datetime.now() - datetime.fromisoformat(user.member.login_at)).days}'
@@ -104,7 +104,7 @@ class OrganText(BaseText):
 
     @property
     def login(self):
-        return '🎎 ' + self.user_name + f' стал участником организации {self.data.organ.name}'
+        return '🎎 ' + self.user_name + f' стал участником организации {self.organ_name}'
 
     @classmethod
     def to_exit(self):
@@ -203,7 +203,7 @@ class OrganText(BaseText):
 
     @classmethod
     def kick(self, purpose: AnswerMemberInfo):
-        return f'🥊 Вы хотите выгнать {self.user_mention(purpose.purpose)} из организации {purpose.member.organ_name}?'
+        return f'🥊 Вы хотите выгнать {self.user_mention(purpose.purpose)} из организации {self.html(purpose.member.organ_name).escape()}?'
 
     @property
     def accert_kick(self):
@@ -219,9 +219,9 @@ class OrganText(BaseText):
 
     def titul(self, old_titul: str | None = None, new_titul: str | None = None):
         if new_titul:
-            result = f'получил титул "{new_titul}"'
+            result = f'получил титул "{self.html(new_titul).escape()}"'
         elif old_titul:
-            result = f'лишился титула "{old_titul}"'
+            result = f'лишился титула "{self.html(old_titul).escape()}"'
         return f'🎖️ {self.user_mention(self.data.purpose)} {result}'
 
     @classmethod
@@ -232,7 +232,7 @@ class OrganText(BaseText):
 
     @classmethod
     def to_give(self, purpose: AnswerMemberInfo):        
-        return f'👑 Вы хотите передать организацию "{purpose.member.organ_name}" пользователю {self.user_mention(purpose.user)}'
+        return f'👑 Вы хотите передать организацию "{self.html(purpose.member.organ_name).escape()}" пользователю {self.user_mention(purpose.user)}'
 
     @property
     def cancel_give(self):

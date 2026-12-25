@@ -1,6 +1,6 @@
 from aiogram import F, Router
 from aiogram.enums import ChatType
-from aiogram.filters import Command
+from aiogram.filters import Command, CommandObject
 from aiogram.types import CallbackQuery, Message
 from telegram_click_aio.decorator import command
 
@@ -14,6 +14,11 @@ from app.tg.middlewares import ServiceMiddleware
 buff_admin_router = Router(name='buff_admin')
 buff_admin_router.message.middleware(ServiceMiddleware(BuffAdminService))
 buff_admin_router.callback_query.middleware(ServiceMiddleware(BuffAdminService))
+
+
+@buff_admin_router.message(Command('buff'), F.text.regexp(r'^/buff(?:@\w+)?\s+\S'))
+async def buff_admin_arguments(message: Message, command: CommandObject, service: BuffAdminService):
+    await service.command(command.args or '')
 
 
 @buff_admin_router.message(Command('buff'))

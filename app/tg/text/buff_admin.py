@@ -36,23 +36,13 @@ class BuffAdminText(BaseText):
         return '\n\n'.join([header, *(cls.grant(item) for item in result.items)])
 
     @classmethod
-    def catalog(cls, entries):
-        if not entries:
-            return ['В каталоге пока нет эффектов.']
-        pages = []
-        current = ''
-        for item in entries:
-            lines = [f'<code>{escape(item.definition)}</code> · <b>{escape(item.name)}</b>', escape(item.description)]
-            if item.condition:
-                lines.append(escape(item.condition))
-            if item.default_bonus:
-                lines.append(escape(item.default_bonus))
-            if item.scopes:
-                lines.append('Получатели — ' + ', '.join(cls.scopes[scope] for scope in item.scopes))
-            card = '\n'.join(lines)
-            if current and len(current) + len(card) + 2 > 3500:
-                pages.append(current)
-                current = ''
-            current += ('\n\n' if current else '') + card
-        pages.append(current)
-        return pages
+    def card(cls, item):
+        details = [escape(item.description)] if item.description else []
+        if item.condition:
+            details.append(f'🎯 Условие: {escape(item.condition)}')
+        if item.default_bonus:
+            details.append(f'📊 Эффект: {escape(item.default_bonus)}')
+        if item.scopes:
+            details.append('👥 Получатели: ' + ', '.join(cls.scopes[scope] for scope in item.scopes))
+        details.append(f'🔖 Код: <code>{escape(item.definition)}</code>')
+        return f'<b>{escape(item.name)}</b>\n\n<blockquote>' + '\n'.join(details) + '</blockquote>'

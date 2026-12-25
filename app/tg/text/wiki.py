@@ -10,7 +10,7 @@ class PathText(BaseText):
         return '📜 Все пути'
 
     def info(self, value: str | None = None):
-        return self.html(f'{self.html(self.data.emodzi or '🎗️').emoji(self.data.custom_emodzi_id)} {self.data.ga.name}') + self.html.joined([f'{s.number} - {s.name}' for s in sorted(self.data.seqs, key=lambda x: x.number)]).blockquote()
+        return self.html(f'{self.html(self.data.emodzi or '🎗️').escape().emoji(self.data.custom_emodzi_id)} {self.html(self.data.ga.name).escape()}') + self.html.joined([f'{s.number} - {self.html(s.name).escape()}' for s in sorted(self.data.seqs, key=lambda x: x.number)]).blockquote()
 
     @classmethod
     def search(cls, max_page: int, page: int, value: str, results: int = 0):
@@ -28,11 +28,11 @@ class GAText(BaseText):
         return '📜 Все Великие Древние'
 
     def info(self, value: str | None = None):
-        return self.html(f'{self.html(self.data.emodzi or '🏵').emoji(self.data.custom_emodzi_id)} {self.data.name}') 
+        return self.html(f'{self.html(self.data.emodzi or '🏵').escape().emoji(self.data.custom_emodzi_id)} {self.html(self.data.name).escape()}')
 
     @classmethod
     def search(cls, max_page: int, page: int, value: str, results: int = 0):
-        return f'🔎 По запросу "{value}" найдены Великие Древние ({results} шт.) {cls.page_text(page, max_page)}' if results > 0 else '❌ Ничего не найдено'
+        return f'🔎 По запросу "{cls.html(value).escape()}" найдены Великие Древние ({results} шт.) {cls.page_text(page, max_page)}' if results > 0 else '❌ Ничего не найдено'
     
 class WikiText:
     path = PathText

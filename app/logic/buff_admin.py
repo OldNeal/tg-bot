@@ -16,3 +16,6 @@ class BuffAdminLogic(BaseLogic):
 
     async def catalog(self):
         return (await self.client.admin_buff_catalog(headers=self.admin_headers())).root
+
+    async def player_buffs(self, user_id: int, page: int):
+        return await self.client.buff_list(history=False, page=page, per_page=5, headers={'user_id': str(user_id)})

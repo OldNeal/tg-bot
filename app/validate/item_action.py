@@ -1,4 +1,6 @@
 from hashlib import blake2s
+from math import ceil
+from time import time
 from typing import Literal
 
 from pydantic import AliasChoices, BaseModel, Field, JsonValue, ValidationError, field_validator, model_validator
@@ -109,6 +111,23 @@ class ItemActionDraft(BaseModel):
 
 def action_token(tag: str) -> str:
     return blake2s(tag.encode(), digest_size=8).hexdigest()
+
+
+def instance_options(stacks, actions, tag):
+    options = {}
+    for stack in stacks:
+        state = stack.data.get('_item_state', {})
+        mode = state.get('mode')
+        seconds = ceil(state.get('ready_at', 0) - time())
+        if mode:
+            label = actions[mode].button_text if mode in actions else mode
+        elif seconds > 0:
+            label = f'Перезарядка · {seconds} с'
+        else:
+            label = 'Готов'
+        key = f'{tag}:{stack.id}'
+        options[key] = ItemActionMetadata(button_text=f'№{stack.id} · {label}')
+    return options
 
 
 def item_actions(actions: dict) -> dict[str, ItemActionMetadata]:
