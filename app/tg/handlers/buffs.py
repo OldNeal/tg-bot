@@ -1,0 +1,31 @@
+from aiogram import F, Router
+from aiogram.filters import Command
+from aiogram.types import CallbackQuery, Message
+from telegram_click_aio.decorator import command
+
+from app.command_metadata import COMMAND_METADATA
+from app.service.buffs import BuffService
+from app.service.utils import DEFAULT_BOT_ERROR_HANDLER
+from app.tg.callback.base import MenuCall
+from app.tg.callback.buffs import BuffPageCall
+from app.tg.middlewares import ServiceMiddleware
+
+buffs_router = Router()
+buffs_router.message.middleware(ServiceMiddleware(BuffService))
+buffs_router.callback_query.middleware(ServiceMiddleware(BuffService))
+
+
+@buffs_router.message(Command('buffs'))
+@command(name='buffs', description=COMMAND_METADATA['buffs']['description'], arguments=[], error_handler=DEFAULT_BOT_ERROR_HANDLER)
+async def buffs_command(message: Message, service: BuffService):
+    await service.page()
+
+
+@buffs_router.callback_query(MenuCall.filter(F.where == 'buffs'))
+async def buffs_menu(callback: CallbackQuery, callback_data: MenuCall, service: BuffService):
+    await service.page()
+
+
+@buffs_router.callback_query(BuffPageCall.filter())
+async def buffs_page(callback: CallbackQuery, callback_data: BuffPageCall, service: BuffService):
+    await service.page(history=callback_data.history, page=callback_data.page, part=callback_data.part)

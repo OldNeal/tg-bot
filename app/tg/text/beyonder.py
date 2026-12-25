@@ -184,6 +184,7 @@ class BeyonderText(BaseText):
         if user.tg_id == tg_id and madness is not None:
             threshold = madness.threshold if madness.threshold is not None else '—'
             beyonder.append(f'🌀 Безумие: {madness.points} / {threshold}')
+            beyonder.extend(self.madness_details(madness))
             if madness.threshold is not None and madness.points >= madness.threshold and madness.protected_until:
                 until = datetime.fromisoformat(madness.protected_until.replace('Z', '+00:00'))
                 if until.tzinfo is None:
@@ -200,11 +201,19 @@ class BeyonderText(BaseText):
     def info(self):
         return self.info_for()
 
+    @staticmethod
+    def madness_details(state):
+        from html import escape
+        lines = [f'Стадия: {escape(state.stage)}'] if state.stage else []
+        lines.extend(f'• {escape(effect)}' for effect in state.effects)
+        return lines
+
     @classmethod
     def meditation_result(cls, data):
         return (f'🧘 Медитация завершена. Снято безумия: {data.removed}.\n'
                 f'Потрачено очков активности: {data.spent}. Осталось: {data.activity_points}.\n'
-                f'Текущее безумие: {data.madness.points}.')
+                f'Текущее безумие: {data.madness.points}.' +
+                ''.join(f'\n{line}' for line in cls.madness_details(data.madness)))
 
     def list(self, max_page: int, page: int, count: int):
         return f'📊 Статистика пути "{self.html(f'{self.html(self.data.path.emodzi or '🎗️').emoji(self.data.path.custom_emodzi_id)} {self.data.path.name}')}" {f'[{page+1}/{max_page} стр.]' if max_page > 1 else ''}' + self.html.joined([

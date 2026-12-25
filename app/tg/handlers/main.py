@@ -19,6 +19,8 @@ from app.tg.callback.account_link import DiscordUnlinkCall
 from app.tg.callback.main import (
     MainInfoCall,
     MainInfoByIdCall,
+    MainInfoFromMemberCall,
+    MainInfoFromListMemberCall,
     MainUserInfoCall,
     MainUserDiscordCall,
     MainUserDeleteCall,
@@ -42,6 +44,8 @@ from app.tg.handlers.beyonder import beyonder_router
 from app.tg.handlers.history_edit import history_edit_router
 from app.tg.handlers.wiki import wiki_router
 from app.tg.handlers.organ import organ_router
+from app.tg.callback.organ import OrganMemberFromMembersCall
+from app.tg.handlers.buffs import buffs_router
 from app.tg.handlers.stats import stats_router
 from app.tg.handlers.news_paper import news_paper_router
 from app.tg.handlers.question import question_router
@@ -51,6 +55,7 @@ from app.tg.handlers.chat import chat_router
 from app.tg.handlers.promocode import promocode_router
 from app.tg.handlers.account_link import account_link_router
 from app.tg.handlers.achievement import achievement_router
+from app.tg.handlers.buff_admin import buff_admin_router
 from app.tg.handlers.shop import shop_router
 from app.tg.handlers.llm_chat import llm_chat_router
 
@@ -61,6 +66,7 @@ main_router.include_routers(
     llm_chat_router,
     account_link_router,
     achievement_router,
+    buff_admin_router,
     shop_router,
     chat_router,
     history_edit_router,
@@ -68,6 +74,7 @@ main_router.include_routers(
     organ_router,
     wiki_router,
     stats_router,
+    buffs_router,
     news_paper_router,
     question_router,
     items_router,
@@ -335,6 +342,15 @@ async def users_call(callback: CallbackQuery, callback_data: MenuCall, service: 
 @main_router.callback_query(MainInfoByIdCall.filter())
 async def info_by_id(callback: CallbackQuery, callback_data: MainInfoByIdCall, service: MainService):
     await service.info(user_id=callback_data.user_id)
+
+@main_router.callback_query(MainInfoFromMemberCall.filter())
+async def info_from_member(callback: CallbackQuery, callback_data: MainInfoFromMemberCall, service: MainService):
+    await service.info(user_id=callback_data.user_id, from_member=True)
+
+@main_router.callback_query(MainInfoFromListMemberCall.filter())
+async def info_from_list_member(callback: CallbackQuery, callback_data: MainInfoFromListMemberCall, service: MainService):
+    back = OrganMemberFromMembersCall(user_id=callback_data.user_id, page=callback_data.page, context_ref=callback_data.context_ref, tg_id=service.tg_id)
+    await service.info(user_id=callback_data.user_id, from_member=True, back_callback=back)
 
 
 @main_router.callback_query(MainInfoCall.filter())

@@ -78,6 +78,7 @@ class PromoCodeService(BaseService):
             raise PromoCodeInputError(detail='повторите команду, эта кнопка устарела.')
         if await self.fsm.get_value('mode') != 'create' or await self.fsm.get_state() not in (
             PromoCodeState.items.state, PromoCodeState.quantity.state,
+            PromoCodeState.buffs.state, PromoCodeState.buff_input.state,
         ):
             raise PromoCodeInputError(detail='повторите команду, эта кнопка устарела.')
 
@@ -96,13 +97,15 @@ class PromoCodeService(BaseService):
     async def finish_rewards(self):
         await self.check_reward_state()
         rewards = await self.fsm.get_value('rewards', [])
-        if not rewards:
-            raise PromoCodeInputError(detail='добавьте хотя бы один предмет.')
+        buffs = await self.fsm.get_value('buff_rewards', [])
+        if not rewards and not buffs:
+            raise PromoCodeInputError(detail='добавьте хотя бы один предмет или эффект.')
         values = await self.fsm.get_value('values', {})
         values['items'] = [
             {'item_id': item['item_id'], 'quantity': item['quantity']}
             for item in rewards
         ]
+        values['buffs'] = [{k: b[k] for k in ('definition', 'magnitude', 'duration_seconds', 'uses')} for b in buffs]
         await self.fsm.update_data(values=values)
         return await self.next_input()
 
@@ -125,12 +128,61 @@ class PromoCodeService(BaseService):
             reply_markup=self.IKB.new.quantity(reward_ref),
         )])
 
+    async def buffs(self, page=0):
+        await self.check_reward_state()
+        entries = [e for e in await self.logic.buff_catalog() if e.scopes is None or 'personal' in e.scopes]
+        if page < 0 or (page and page * 8 >= len(entries)):
+            raise PromoCodeInputError(detail='некорректная страница.')
+        ref = token_hex(6)
+        await self.fsm.update_data(buff_catalog=[e.model_dump() for e in entries], buff_page=page, reward_ref=ref)
+        await self.fsm.set_state(PromoCodeState.buffs)
+        selected = await self.fsm.get_value('buff_rewards', [])
+        return await self.answer([AnswerBody(text=self.text.buff_catalog(selected, not entries), reply_markup=self.IKB.new.buffs(entries, selected, ref, page))])
+
+    async def buff_input(self):
+        await self.check_reward_state()
+        raw = (self.message.text or '').strip().split()
+        try:
+            if len(raw) != 3:
+                raise ValueError
+            magnitude = int(raw[0])
+            if not 0 < magnitude <= 1_000_000:
+                raise ValueError
+            duration = None if raw[1] == '-' else parse_positive_duration(raw[1])
+            uses = None if raw[2] == '-' else int(raw[2])
+            if duration is not None and not 0 < duration <= MAX_PROMOCODE_VALUE:
+                raise ValueError
+            if uses is not None and not 0 < uses <= MAX_PROMOCODE_VALUE:
+                raise ValueError
+        except (ValueError, TypeError):
+            raise PromoCodeInputError(detail='введите целую величину от 1 до 1000000, срок и число применений, например: 1 7d 10; вместо срока или применений можно указать -.') from None
+        entry = await self.fsm.get_value('buff_entry')
+        buffs = await self.fsm.get_value('buff_rewards', [])
+        buffs = [b for b in buffs if b['definition'] != entry['definition']]
+        buffs.append(dict(definition=entry['definition'], name=entry['name'], magnitude=magnitude, duration_seconds=duration, uses=uses))
+        await self.fsm.update_data(buff_rewards=buffs)
+        return await self.buffs(await self.fsm.get_value('buff_page', 0))
+
     async def reward_action(self, action: str, reward_ref: str, item_id: int = 0):
         await self.check_reward_state()
         if reward_ref != await self.fsm.get_value('reward_ref'):
             raise PromoCodeInputError(detail='повторите команду, эта кнопка устарела.')
         page = await self.fsm.get_value('reward_page', 0)
         state = await self.fsm.get_state()
+        if action == 'buff' and state == PromoCodeState.buffs.state:
+            entries = await self.fsm.get_value('buff_catalog', [])
+            if not 0 <= item_id < len(entries):
+                raise PromoCodeInputError(detail='эффект не найден.')
+            entry = entries[item_id]
+            await self.fsm.update_data(buff_entry=entry)
+            await self.fsm.set_state(PromoCodeState.buff_input)
+            return await self.answer([AnswerBody(text=self.text.enter_buff(entry), reply_markup=self.IKB.new.buff_input(reward_ref))])
+        if state == PromoCodeState.buff_input.state and action in ('buff_back', 'buff_remove'):
+            if action == 'buff_remove':
+                entry = await self.fsm.get_value('buff_entry')
+                buffs = await self.fsm.get_value('buff_rewards', [])
+                await self.fsm.update_data(buff_rewards=[b for b in buffs if b['definition'] != entry['definition']])
+            return await self.buffs(await self.fsm.get_value('buff_page', 0))
         if action == 'pick' and state == PromoCodeState.items.state:
             return await self.select_reward(item_id, page)
         if state == PromoCodeState.quantity.state:
@@ -207,7 +259,7 @@ class PromoCodeService(BaseService):
         await self.fsm.set_state(PromoCodeState.confirm)
         text = self.text.activation_confirmation(values["code"])
         if mode == 'create':
-            text = self.text.confirmation(values, await self.fsm.get_value('rewards', []))
+            text = self.text.confirmation(values, await self.fsm.get_value('rewards', []), await self.fsm.get_value('buff_rewards', []))
         return await self.show(text, confirm=True)
 
     async def skip_cooldown(self):
@@ -270,6 +322,8 @@ class PromoCodeService(BaseService):
         except ValidationError:
             raise PromoCodeInputError(detail='проверьте параметры создания.') from None
 
+        if not body.items and not body.buffs:
+            raise PromoCodeInputError(detail='добавьте хотя бы один предмет или эффект.')
         limits = (body.total_activation_limit, body.user_activation_limit)
         valid_limits = all(
             isinstance(limit, int) and 1 <= limit <= MAX_PROMOCODE_VALUE

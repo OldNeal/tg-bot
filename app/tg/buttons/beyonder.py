@@ -33,30 +33,40 @@ class BeyonderIKB(BotIKB):
             return self.builder.as_markup()
 
         telegram = purpose.telegram
-        if telegram.tg_id == self.tg_id:
+        is_owner = telegram.tg_id == self.tg_id
+
+        def button(text, callback):
+            return InlineKeyboardButton(text=text, callback_data=callback.pack())
+
+        if is_owner:
             if data.beyonder is None:
-                self.builder.button(text='🧪 Выпить зелье', callback_data=DrinkCall(purpose_tg_id=telegram.tg_id, tg_id=self.tg_id, seq=9))
-            if data.beyonder:
-                if data.beyonder.seq >= 0:
-                    self.builder.button(text='🚀 Продвинуться', callback_data=BeyonderUpSeqCall(purpose_tg_id=telegram.tg_id, tg_id=self.tg_id))
-        self.builder.button(text='⏱ Дата продвижения', callback_data=BeyonderTimeInfoCall(purpose_tg_id=telegram.tg_id, tg_id=self.tg_id))
-        self.builder.button(
-            text='📜 История продвижения',
-            callback_data=BeyonderHistoryCall(user_id=purpose.user_id, page=0, tg_id=self.tg_id),
+                self.builder.row(button('🧪 Выпить зелье', DrinkCall(purpose_tg_id=telegram.tg_id, tg_id=self.tg_id, seq=9)))
+            elif data.beyonder.seq >= 0:
+                self.builder.row(button('🚀 Продвинуться', BeyonderUpSeqCall(purpose_tg_id=telegram.tg_id, tg_id=self.tg_id)))
+
+        self.builder.row(
+            button('⏱ Дата продвижения', BeyonderTimeInfoCall(purpose_tg_id=telegram.tg_id, tg_id=self.tg_id)),
+            button('📜 История', BeyonderHistoryCall(user_id=purpose.user_id, page=0, tg_id=self.tg_id)),
         )
-        if telegram.tg_id == self.tg_id:
+        if is_owner:
+            actions = []
             if data.madness is not None:
-                self.builder.button(text='🧘 Медитация', callback_data=BeyonderMeditationCall(action='start', tg_id=self.tg_id))
+                actions.append(button('🧘 Медитация', BeyonderMeditationCall(action='start', tg_id=self.tg_id)))
             if data.points and data.points.study_method_action < 1:
-                self.builder.button(text='📖 Изучить метод действия', callback_data=BeyonderStudyMethodActionCall(tg_id=self.tg_id))
-            self.builder.button(text='☠️ Потерять контроль', callback_data=KillCall(purpose_tg_id=telegram.tg_id, tg_id=self.tg_id))
-        self.builder.button(
-            text='🪪 Главная карточка',
-            callback_data=MainInfoByIdCall(user_id=purpose.user_id, tg_id=self.tg_id),
-        )
-        if where:
-            self.builder.button(text='↩️ Назад', callback_data=BeyonderBackCall(where=where, tg_id=self.tg_id))
-        return self.builder.adjust(1).as_markup()
+                actions.append(button('📖 Изучить метод', BeyonderStudyMethodActionCall(tg_id=self.tg_id)))
+            if actions:
+                self.builder.row(*actions)
+            self.builder.row(button('☠️ Потерять контроль', KillCall(purpose_tg_id=telegram.tg_id, tg_id=self.tg_id)))
+
+        main_card = MainInfoByIdCall(user_id=purpose.user_id, tg_id=self.tg_id)
+        if where == BeyonderBackValues.info:
+            navigation = [button('↩️ Назад', main_card)]
+        else:
+            navigation = [button('🪪 Главная карточка', main_card)]
+            if where == BeyonderBackValues.list:
+                navigation.append(button('↩️ К списку', BeyonderBackCall(where=where, tg_id=self.tg_id)))
+        self.builder.row(*navigation)
+        return self.builder.as_markup()
 
     def meditation(self, *, token: str, confirm: bool = False, allow_max: bool = False):
         if confirm:
@@ -134,7 +144,7 @@ class BeyonderIKB(BotIKB):
                 continue
             name = data.purpose.name or telegram.fullname or telegram.username or 'Неизвестный'
             seq_text = data.beyonder.seq if data.beyonder and data.beyonder.seq is not None else '🏵'
-            self.builder.button(text=f'{seq_text if seq_text >= 0 else '🏵'} - {name}', callback_data=BeyonderInfoByIdCall(user_id=data.purpose.user_id, tg_id=self.tg_id))
+            self.builder.button(text=f'{seq_text if seq_text >= 0 else '🏵'} - {name}', callback_data=BeyonderInfoByIdCall(user_id=data.purpose.user_id, tg_id=self.tg_id, origin='list'))
         self.builder.adjust(1)
         pages = []
         if max_page > 1:

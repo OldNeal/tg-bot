@@ -15,8 +15,14 @@ from app.tg.callback.organ import (OrganBackCall,
                                         OrganSettingEditCall,
                                         OrganSettingModeCall,
                                         OrganInfoCall,
+                                        OrganInfoFromMemberCall,
+                                        OrganInfoFromListCall,
+                                        OrganCardContextCall,
+                                        OrganCardMembersCall,
+                                        OrganCardDescCall,
                                         OrganMemberCall,
                                         OrganMemberByIdCall,
+                                        OrganMemberFromMembersCall,
                                         OrganInfoDescCall,
                                         OrganInfoMembersCall,
                                         OrganKickCall,
@@ -37,7 +43,7 @@ from app.tg.callback.organ import (OrganBackCall,
                                         OrganFeatureAction,
                                         OrganFeatureCall)
 from app.tg.callback.back_values import OrganBackValues
-from app.tg.callback.main import MainInfoByIdCall
+from app.tg.callback.main import MainInfoByIdCall, MainInfoFromMemberCall, MainInfoFromListMemberCall
 from app.tg.deep.base import MenuDeep, OrganFeatureDeep
 from app.validate.core import OrganSettingValidate, AnswerMemberInfo, OrganInfo, AnswerOrganInfo
 from app.tg.settings import is_setting_available, selected_setting_group, values_by_tag
@@ -55,7 +61,7 @@ class OrganIKB(BotIKB):
     def ogr_name(self, name: str, ogr: int = 30):
         return f'{name[:ogr+1]}...' if len(name) > ogr else f'{name}'
 
-    def info(self, data: AnswerOrganInfo, where: str | None = None) -> InlineKeyboardMarkup:
+    def info(self, data: AnswerOrganInfo, where: str | None = None, *, back_callback: str | None = None, card_ref: str | None = None) -> InlineKeyboardMarkup:
         organ_id = data.organ.id
         permissions = data.for_buttons
         is_own_organ = permissions is not None and permissions.is_member and organ_id == permissions.organ_id
@@ -66,10 +72,9 @@ class OrganIKB(BotIKB):
         def section(text: str, action: OrganFeatureAction) -> InlineKeyboardButton:
             return button(text, OrganFeatureCall(action=action, object_id=organ_id, tg_id=self.tg_id))
 
-        self.builder.row(
-            button('🪶 Описание', OrganInfoDescCall(organ_id=organ_id, tg_id=self.tg_id)),
-            button('👥 Участники', OrganInfoMembersCall(organ_id=organ_id, tg_id=self.tg_id)),
-        )
+        desc = OrganCardDescCall(organ_id=organ_id, context_ref=card_ref, tg_id=self.tg_id) if card_ref else OrganInfoDescCall(organ_id=organ_id, tg_id=self.tg_id)
+        members = OrganCardMembersCall(organ_id=organ_id, context_ref=card_ref, tg_id=self.tg_id) if card_ref else OrganInfoMembersCall(organ_id=organ_id, tg_id=self.tg_id)
+        self.builder.row(button('🪶 Описание', desc), button('👥 Участники', members))
         if permissions and is_own_organ:
             sections = [
                 section('📜 Летопись', 'chronicle'),
@@ -101,13 +106,15 @@ class OrganIKB(BotIKB):
                 ))
             self.builder.row(*actions)
 
-        if where:
+        if back_callback:
+            self.builder.row(InlineKeyboardButton(text='↩️ Назад', callback_data=back_callback))
+        elif where:
             self.builder.row(button('↩️ Назад', OrganBackCall(where=where, tg_id=self.tg_id)))
         return self.builder.as_markup()
 
     def organs(self, organs: list[OrganInfo], page: int, max_page: int, where: str | None = None, *, context_ref: str):
         for organ in organs:
-            callback = OrganLoginCall(organ_id=organ.id, tg_id=self.tg_id) if where == 'login' else OrganInfoCall(organ_id=organ.id, tg_id=self.tg_id)
+            callback = OrganLoginCall(organ_id=organ.id, tg_id=self.tg_id) if where == 'login' else OrganInfoFromListCall(organ_id=organ.id, page=page, context_ref=context_ref, tg_id=self.tg_id)
             emoji = '' if organ.custom_emodzi_id else f'{organ.emodzi or '🏛'} '
             self.builder.button(text=f'{emoji}{self.ogr_name(organ.name)}', icon_custom_emoji_id=organ.custom_emodzi_id, callback_data=callback)
         self.builder.adjust(1)
@@ -137,10 +144,10 @@ class OrganIKB(BotIKB):
         self.builder.row(InlineKeyboardButton(text='↩️ В меню', callback_data=OrganBackCall(where=OrganBackValues.menu, tg_id=self.tg_id).pack()))
         return self.builder.as_markup()       
 
-    def member(self, data: AnswerMemberInfo):
+    def member(self, data: AnswerMemberInfo, *, from_info: bool = False, from_members: bool = False, back_callback: BaseCall | None = None):
         row = []
         telegram = data.purpose.telegram
-        if telegram and data.member.organ_id == data.for_buttons.organ_id:
+        if telegram and data.member and data.for_buttons and data.member.organ_id == data.for_buttons.organ_id:
             if data.for_buttons.is_redact_rank and telegram.tg_id != self.tg_id:
                 self.builder.button(text='➕ Повысить', callback_data=OrganRankRedactCall(operation='up', purpose_tg_id=telegram.tg_id, tg_id=self.tg_id))
                 self.builder.button(text='➖ Понизить', callback_data=OrganRankRedactCall(operation='down', purpose_tg_id=telegram.tg_id, tg_id=self.tg_id))
@@ -151,23 +158,33 @@ class OrganIKB(BotIKB):
                 self.builder.button(text='👑 Передать организацию', callback_data=OrganGiveCall(purpose_tg_id=telegram.tg_id, tg_id=self.tg_id))
             if data.for_buttons.is_kick and telegram.tg_id != self.tg_id:
                 self.builder.button(text='🚪 Выгнать', callback_data=OrganKickCall(purpose_tg_id=telegram.tg_id, tg_id=self.tg_id))
-        if telegram:
+        if telegram and not from_info:
+            profile_callback = MainInfoFromMemberCall(user_id=data.purpose.user_id, tg_id=self.tg_id)
+            if from_members and isinstance(back_callback, OrganMembersContextPageCall):
+                profile_callback = MainInfoFromListMemberCall(user_id=data.purpose.user_id, page=back_callback.page, context_ref=back_callback.context_ref, tg_id=self.tg_id)
             self.builder.button(
                 text='🪪 Главная карточка',
-                callback_data=MainInfoByIdCall(user_id=data.purpose.user_id, tg_id=self.tg_id),
+                callback_data=profile_callback,
             )
             row.append(1)
-        row.append(1)
-        self.builder.button(text='↩️ Назад', callback_data=OrganInfoMembersCall(organ_id=data.member.organ_id, tg_id=self.tg_id))
+        if data.member and not from_members:
+            self.builder.button(text='🏛 Карточка организации', callback_data=OrganInfoFromMemberCall(organ_id=data.member.organ_id, user_id=data.purpose.user_id, from_info=from_info, tg_id=self.tg_id))
+            row.append(1)
+        if from_info:
+            self.builder.button(text='↩️ Назад', callback_data=MainInfoByIdCall(user_id=data.purpose.user_id, tg_id=self.tg_id))
+            row.append(1)
+        elif data.member:
+            self.builder.button(text='↩️ Назад', callback_data=back_callback or OrganInfoMembersCall(organ_id=data.member.organ_id, tg_id=self.tg_id))
+            row.append(1)
         return self.builder.adjust(*row).as_markup()
 
-    def members(self, members: list[AnswerMemberInfo], page: int, max_page: int, organ_id: int, *, context_ref: str):
+    def members(self, members: list[AnswerMemberInfo], page: int, max_page: int, organ_id: int, *, context_ref: str, card_ref: str | None = None):
         for mbr in members:
             telegram = mbr.purpose.telegram
             if telegram is None:
                 continue
             name = mbr.purpose.name or telegram.fullname or telegram.username or 'Неизвестный'
-            self.builder.button(text=f'{mbr.member.rank} - {self.ogr_name(name)} ({mbr.member.rank_name})', callback_data=OrganMemberByIdCall(user_id=mbr.purpose.user_id, tg_id=self.tg_id))
+            self.builder.button(text=f'{mbr.member.rank} - {self.ogr_name(name)} ({mbr.member.rank_name})', callback_data=OrganMemberFromMembersCall(user_id=mbr.purpose.user_id, page=page, context_ref=context_ref, tg_id=self.tg_id))
         self.builder.adjust(1)
         pages = []
         if max_page > 1:
@@ -190,7 +207,8 @@ class OrganIKB(BotIKB):
                 if max_page >= 3:
                     pages.append(InlineKeyboardButton(text='⏩', disabled=DisabledButton()))
             self.builder.row(*pages)
-        self.builder.row(InlineKeyboardButton(text='↩️ Назад', callback_data=OrganInfoCall(organ_id=organ_id, tg_id=self.tg_id).pack()))
+        back = OrganCardContextCall(organ_id=organ_id, context_ref=card_ref, tg_id=self.tg_id) if card_ref else OrganInfoCall(organ_id=organ_id, tg_id=self.tg_id)
+        self.builder.row(InlineKeyboardButton(text='↩️ Назад', callback_data=back.pack()))
         return self.builder.as_markup()       
 
     def kick(self, purpose: AnswerMemberInfo, is_back: bool = False):
@@ -307,8 +325,9 @@ class OrganIKB(BotIKB):
         self.builder.button(text='↩️ Назад', callback_data=OrganMemberCall(purpose_tg_id=purpose_tg_id, tg_id=self.tg_id))
         return self.builder.adjust(1).as_markup()
     
-    def organ_back(self, organ_id: int):
-        self.builder.button(text='↩️ Назад', callback_data=OrganInfoCall(organ_id=organ_id, tg_id=self.tg_id))
+    def organ_back(self, organ_id: int, *, card_ref: str | None = None):
+        back = OrganCardContextCall(organ_id=organ_id, context_ref=card_ref, tg_id=self.tg_id) if card_ref else OrganInfoCall(organ_id=organ_id, tg_id=self.tg_id)
+        self.builder.button(text='↩️ Назад', callback_data=back)
         return self.builder.adjust(1).as_markup()
     
     def exit(self, organ_id: int | None = None):

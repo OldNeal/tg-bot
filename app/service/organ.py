@@ -21,6 +21,7 @@ from app.tg.callback.back_values import OrganBackValues
 from app.tg.callback.organ import (
     OrganChronicleEventCall,
     OrganFeatureCall,
+    OrganBackCall,
 )
 from app.tg.deep.base import OrganFeatureDeep
 from app.exception.organ import OrganPermissioError
@@ -76,7 +77,7 @@ class OrganService(SettingListMixin, BaseService):
             ])
         return await self.show_organ_info(data, OrganBackValues.menu)
 
-    async def member(self, purpose_tg_id: int | None = None, *, user_id: int | None = None):
+    async def member(self, purpose_tg_id: int | None = None, *, user_id: int | None = None, from_info: bool = False, from_members: bool = False, back_callback=None):
         await self.fsm.set_state()
         if user_id is None and purpose_tg_id is None:
             purpose_tg_id = self.purpose.id
@@ -85,22 +86,27 @@ class OrganService(SettingListMixin, BaseService):
             AnswerBody(
                 text=self.text.member(data),
                 data=data,
-                reply_markup=self.IKB.member(data),
+                reply_markup=self.IKB.member(data, from_info=from_info, from_members=from_members, back_callback=back_callback),
             )
         ])
 
-    async def info(self, organ_id: int | None = None, purpose_tg_id: int | None = None, is_back: bool = False):
+    async def info(self, organ_id: int | None = None, purpose_tg_id: int | None = None, is_back: bool = False, *, back_callback=None):
         back_where2 = await self.fsm.pop_value('back_where2')
         organ_id = organ_id if not organ_id is None else await self.fsm.get_value('organ_id')
         data = await self.logic.info(organ_id=organ_id,purpose_tg_id=purpose_tg_id)
-        return await self.show_organ_info(data, back_where2 or OrganBackValues.menu)
+        return await self.show_organ_info(data, back_where2 or OrganBackValues.menu, back_callback=back_callback)
 
-    async def show_organ_info(self, data: schemas.AnswerOrganInfo, where: str):
+    async def show_organ_info(self, data: schemas.AnswerOrganInfo, where: str, *, back_callback=None):
+        if not back_callback and where:
+            back_callback = OrganBackCall(where=where, tg_id=self.tg_id)
+        if back_callback and not isinstance(back_callback, str):
+            back_callback = back_callback.pack()
+        card_ref = await self.fsm.remember_navigation(card_back=back_callback) if back_callback else None
         return await self.answer([
             AnswerBody(
                 text=self.text(data).info,
                 data=data,
-                reply_markup=self.IKB.info(data, where=where),
+                reply_markup=self.IKB.info(data, where=where, back_callback=back_callback, card_ref=card_ref),
             )
         ])
 
@@ -160,34 +166,35 @@ class OrganService(SettingListMixin, BaseService):
         await self.fsm.remove_value('search_value')
         return await self.search()
 
-    async def info_members(self, organ_id: int | None = None, page: int | None = None, *, context_ref: str | None = None):
+    async def info_members(self, organ_id: int | None = None, page: int | None = None, *, context_ref: str | None = None, card_ref: str | None = None):
         if context_ref is not None:
             context = await self.fsm.recall_navigation(context_ref)
             if context is None or 'organ_id' not in context:
                 return await self.callback.answer('Список устарел. Откройте его заново.', show_alert=True)
             organ_id = context['organ_id']
+            card_ref = context.get('card_ref')
         page = page if page is not None else await self.fsm.get_value('info_members_page', 0)
         data = await self.logic.info_members(organ_id=organ_id, page=page)
         max_page = data.page.max
         page = data.page.number
         await self.fsm.update_data(organ_id=data.id, info_members_page=page)
-        context_ref = await self.fsm.remember_navigation(organ_id=data.id)
+        context_ref = await self.fsm.remember_navigation(organ_id=data.id, card_ref=card_ref)
         return await self.answer([
             AnswerBody(
                 text=self.text(data).members(page, max_page),
                 data=data,
-                reply_markup=self.IKB.members(data.members, page, max_page, data.id, context_ref=context_ref),
+                reply_markup=self.IKB.members(data.members, page, max_page, data.id, context_ref=context_ref, card_ref=card_ref),
             )
         ])
 
-    async def info_description(self, organ_id: int):
+    async def info_description(self, organ_id: int, *, card_ref: str | None = None):
         data = await self.logic.info_description(organ_id=organ_id)
         await self.fsm.update_data(organ_id=data.id)
         return await self.answer([
             AnswerBody(
                 text=self.text(data).desc,
                 data=data,
-                reply_markup=self.IKB.organ_back(data.id),
+                reply_markup=self.IKB.organ_back(data.id, card_ref=card_ref),
             )
         ])
 

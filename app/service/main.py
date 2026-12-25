@@ -57,13 +57,13 @@ class MainService(SettingListMixin, BaseService):
     async def disable_notifications(self):
         await self.logic.user_settings_redact({'get_notify': False})
 
-    async def info(self, purpose_tg_id: int | None = None, *, user_id: int | None = None):
+    async def info(self, purpose_tg_id: int | None = None, *, user_id: int | None = None, from_member: bool = False, back_callback=None):
         data = await self.logic.info(purpose_tg_id=purpose_tg_id, user_id=user_id)
         return await self.answer([
             AnswerBody(
                 text=self.text(data).info_with_achievements(),
                 data=data,
-                reply_markup=self.IKB.info(data)
+                reply_markup=self.IKB.info(data, from_member=from_member, back_callback=back_callback)
             )
         ])
 

@@ -27,7 +27,12 @@ class BeyonderService(BaseService):
     fsm_class: type[BeyonderFSM] = BeyonderFSM
     fsm: BeyonderFSM
 
-    async def info(self, purpose_tg_id: int | None = None, *, user_id: int | None = None):
+    async def info(self, purpose_tg_id: int | None = None, *, user_id: int | None = None, origin: str | None = None):
+        if origin is not None:
+            await self.fsm.update_data(back_where={
+                'info': BeyonderBackValues.info,
+                'list': BeyonderBackValues.list,
+            }.get(origin))
         data = await self.logic.info(purpose_tg_id=purpose_tg_id, user_id=user_id)
         back_where = await self.fsm.get_value('back_where')
         reply_markup = self.IKB.info_card(data, where=back_where) if data.purpose and data.purpose.telegram else None

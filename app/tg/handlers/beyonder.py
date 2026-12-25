@@ -59,12 +59,12 @@ async def cmd(
     is_reply: bool = False,
     is_admin: bool = False
 ):
-    await service.info(purpose_tg_id)
+    await service.info(purpose_tg_id, origin='direct')
 
 
 @beyonder_router.callback_query(BeyonderInfoByIdCall.filter())
 async def info_by_id(callback: CallbackQuery, callback_data: BeyonderInfoByIdCall, service: BeyonderService):
-    await service.info(user_id=callback_data.user_id)
+    await service.info(user_id=callback_data.user_id, origin=callback_data.origin)
 
 
 @beyonder_router.callback_query(BeyonderInfoCall.filter())

@@ -1,6 +1,6 @@
 from app.logic.base import BaseLogic
 from app.logic.utils import class_decor
-from app.core.schemas import BaseExceptionResponse
+from app.core.schemas import BaseExceptionResponse, HTTPValidationError
 
 
 @class_decor
@@ -13,6 +13,12 @@ class PromoCodeLogic(BaseLogic):
             return data
         return data.exists
 
+    async def buff_catalog(self):
+        result = await self.client.admin_buff_catalog(headers=self.admin_headers())
+        if isinstance(result, (BaseExceptionResponse, HTTPValidationError)):
+            return result
+        return result.root
+
     async def inventory(self, page=0):
         return await self.client.item_inventory(page=page)
 
@@ -22,7 +28,7 @@ class PromoCodeLogic(BaseLogic):
     async def create(self, **values):
         return await self.client.promocode_create(self.schemas.QueryPromoCodeCreate(
             **values,
-        ))
+        ), headers=self.admin_headers())
 
     async def list(self, page=0):
         return await self.client.promocode_list(page=page)

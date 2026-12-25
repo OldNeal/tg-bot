@@ -60,5 +60,13 @@ class MainUserSettingEditCall(MainCall, prefix='mse', full_name='main_user_setti
 class MainInfoByIdCall(MainCall, prefix='mii', full_name='main_info_id'):
     user_id: int
 
+class MainInfoFromMemberCall(MainCall, prefix='mifm', full_name='main_info_from_member'):
+    user_id: int
+
+class MainInfoFromListMemberCall(MainCall, prefix='miflm', full_name='main_info_from_list_member'):
+    user_id: int
+    page: int
+    context_ref: str
+
 class MainUsersContextPageCall(ContextPageCall, prefix='mucp', full_name='main_users_context_page'):
     pass

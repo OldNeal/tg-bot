@@ -22,12 +22,19 @@ from app.tg.callback.organ import (
     OrganExitCall,
     OrganGiveCall,
     OrganInfoCall,
+    OrganInfoFromMemberCall,
+    OrganInfoFromListCall,
+    OrganCardContextCall,
+    OrganCardMembersCall,
+    OrganCardDescCall,
     OrganInfoDescCall,
     OrganInfoMembersCall,
     OrganKickCall,
     OrganLoginCall,
     OrganMemberCall,
     OrganMemberByIdCall,
+    OrganMemberFromInfoCall,
+    OrganMemberFromMembersCall,
     OrganMemberPageCall,
     OrganMembersContextPageCall,
     OrganMyCall,
@@ -115,6 +122,15 @@ async def cmd(
 @organ_router.callback_query(OrganMemberByIdCall.filter())
 async def member_by_id(callback: CallbackQuery, callback_data: OrganMemberByIdCall, service: OrganService):
     await service.member(user_id=callback_data.user_id)
+
+@organ_router.callback_query(OrganMemberFromInfoCall.filter())
+async def member_from_info(callback: CallbackQuery, callback_data: OrganMemberFromInfoCall, service: OrganService):
+    await service.member(user_id=callback_data.user_id, from_info=True)
+
+@organ_router.callback_query(OrganMemberFromMembersCall.filter())
+async def member_from_members(callback: CallbackQuery, callback_data: OrganMemberFromMembersCall, service: OrganService):
+    back = OrganMembersContextPageCall(page=callback_data.page, context_ref=callback_data.context_ref, tg_id=service.tg_id)
+    await service.member(user_id=callback_data.user_id, from_members=True, back_callback=back)
 
 
 @organ_router.callback_query(OrganMemberCall.filter())
@@ -248,6 +264,31 @@ async def call(
         organ_id=callback_data.organ_id,
         purpose_tg_id=callback_data.purpose_tg_id,
     )
+
+@organ_router.callback_query(OrganInfoFromMemberCall.filter())
+async def info_from_member(callback: CallbackQuery, callback_data: OrganInfoFromMemberCall, service: OrganService):
+    back_type = OrganMemberFromInfoCall if callback_data.from_info else OrganMemberByIdCall
+    await service.info(organ_id=callback_data.organ_id, back_callback=back_type(user_id=callback_data.user_id, tg_id=service.tg_id))
+
+@organ_router.callback_query(OrganInfoFromListCall.filter())
+async def info_from_list(callback: CallbackQuery, callback_data: OrganInfoFromListCall, service: OrganService):
+    back = OrganListContextPageCall(page=callback_data.page, context_ref=callback_data.context_ref, tg_id=service.tg_id)
+    await service.info(organ_id=callback_data.organ_id, back_callback=back)
+
+@organ_router.callback_query(OrganCardContextCall.filter())
+async def info_from_context(callback: CallbackQuery, callback_data: OrganCardContextCall, service: OrganService):
+    context = await service.fsm.recall_navigation(callback_data.context_ref)
+    if not context or not context.get('card_back'):
+        return await callback.answer('Карточка устарела. Откройте её заново.', show_alert=True)
+    await service.info(organ_id=callback_data.organ_id, back_callback=context['card_back'])
+
+@organ_router.callback_query(OrganCardMembersCall.filter())
+async def members_from_card(callback: CallbackQuery, callback_data: OrganCardMembersCall, service: OrganService):
+    await service.info_members(organ_id=callback_data.organ_id, card_ref=callback_data.context_ref)
+
+@organ_router.callback_query(OrganCardDescCall.filter())
+async def description_from_card(callback: CallbackQuery, callback_data: OrganCardDescCall, service: OrganService):
+    await service.info_description(organ_id=callback_data.organ_id, card_ref=callback_data.context_ref)
 
 @organ_router.callback_query(OrganDeleteCall.filter(F.accert == True))
 async def delete_organ_confirmed(callback: CallbackQuery, callback_data: OrganDeleteCall, service: OrganService):

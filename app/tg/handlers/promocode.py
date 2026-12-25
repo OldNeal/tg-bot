@@ -165,3 +165,13 @@ async def promo_quantity(message: Message, service: PromoCodeService):
 @promocode_router.callback_query(PromoRewardCall.filter())
 async def reward_call(callback: CallbackQuery, callback_data: PromoRewardCall, service: PromoCodeService):
     await service.reward_action(callback_data.action, callback_data.reward_ref, callback_data.item_id)
+
+
+@promocode_router.callback_query(PromoCodeCall.filter(F.action == 'buffs'))
+async def buffs_call(callback: CallbackQuery, callback_data: PromoCodeCall, service: PromoCodeService):
+    await service.buffs(callback_data.page)
+
+
+@promocode_router.message(PromoCodeState.buff_input, F.chat.type == ChatType.PRIVATE, F.text, ~F.text.startswith('/'))
+async def promo_buff_input(message: Message, service: PromoCodeService):
+    await service.buff_input()

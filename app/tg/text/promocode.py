@@ -46,6 +46,31 @@ class PromoCodeText(BaseText):
         return cls.html(text)
 
     @classmethod
+    def buff_line(cls, buff):
+        def get(key, default=None):
+            return buff.get(key, default) if isinstance(buff, dict) else getattr(buff, key, default)
+        name = cls.html(get('name') or get('definition')).escape()
+        bonus = cls.html(get('bonus') or str(get('magnitude', 1))).escape()
+        duration = cls.format_duration(get('duration_seconds')) if get('duration_seconds') is not None else 'без ограничения срока'
+        uses = f'применений: {get("uses")}' if get('uses') is not None else 'без ограничения применений'
+        return cls.html(f'✨ {name}: {bonus}, {duration}, {uses}')
+
+    @classmethod
+    def buff_catalog(cls, selected, empty=False):
+        text = cls.html('✨ Выберите эффект из каталога. Повторный выбор изменит его параметры.')
+        if empty:
+            text += cls.html.separator() + cls.html('Нет доступных личных эффектов.')
+        if selected:
+            text += cls.html.separator(n=2) + cls.html.separator().join([cls.buff_line(b) for b in selected]).blockquote()
+        return text
+
+    @classmethod
+    def enter_buff(cls, entry):
+        name = cls.html(entry['name']).escape()
+        description = cls.html(entry['description']).escape()
+        return cls.html(f'✨ {name}\n{description}\n\nВведите через пробел величину в целых очках (от 1 до 1000000), срок и число применений. Например: 1 7d 10. Знак - означает отсутствие ограничения: 1 - 10 — без срока, 1 7d - — без ограничения применений, 1 - - — без обоих ограничений. При задании обоих эффект закончится по первому из них.')
+
+    @classmethod
     def enter_quantity(cls, item):
         name = cls.html(item.name).escape()
         return cls.html.separator(n=2).join([
@@ -65,7 +90,7 @@ class PromoCodeText(BaseText):
         return cls.format_duration(seconds)
 
     @classmethod
-    def confirmation(cls, values, rewards):
+    def confirmation(cls, values, rewards, buffs=None):
         selected = {item['item_id']: item for item in rewards}
         activation_limit = values['total_activation_limit']
         reward_names = {
@@ -94,7 +119,12 @@ class PromoCodeText(BaseText):
         total_section = cls.html.separator().join([
             f'📦 Всего нужно на {activation_limit} активаций', totals.blockquote(),
         ])
-        return cls.html.separator(n=2).join([summary, reward_section, total_section])
+        sections = [summary]
+        if values['items']:
+            sections.extend([reward_section, total_section])
+        if buffs:
+            sections.append(cls.html.separator().join(['✨ Эффекты на одну активацию', cls.html.separator().join([cls.buff_line(b) for b in buffs]).blockquote()]))
+        return cls.html.separator(n=2).join(sections)
 
     @classmethod
     def activated(cls, activation):
@@ -106,6 +136,7 @@ class PromoCodeText(BaseText):
                 'custom_emodzi_id': item.custom_emodzi_id,
             }
             lines.append(f'{cls.reward_name(reward)} × {item.quantity}')
+        lines.extend(cls.buff_line(b) for b in getattr(getattr(activation, 'promo_code', None), 'buffs', []))
         rewards = cls.html.separator().join(lines) if lines else cls.html('Наград нет')
         return cls.html.separator(n=2).join([
             '✅ Промокод активирован',
@@ -120,6 +151,7 @@ class PromoCodeText(BaseText):
         code = cls.html(promo.code).escape().code()
         details = cls.html.separator().join([
             f'📦 Предметы: {rewards or "❌"}',
+            '✨ Эффекты: ' + (cls.html.separator(sep=', ').join([cls.buff_line(b) for b in promo.buffs]) or '❌'),
             f'🔢 Активаций: {promo.total_activation_count} / {promo.total_activation_limit or "∞"}',
             f'👤 Лимит на игрока: {promo.user_activation_limit or "∞"}',
             f'⏳ Интервал: {cls.duration(promo.activation_cooldown_seconds)}',

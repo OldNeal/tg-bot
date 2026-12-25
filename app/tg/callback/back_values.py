@@ -12,6 +12,7 @@ class OrganBackValues(BackValues):
 
 class BeyonderBackValues(BackValues):
     list = 'beyonder_list'
+    info = 'beyonder_info'
 
 class WikiBackValues(BackValues):
     paths = 'paths'

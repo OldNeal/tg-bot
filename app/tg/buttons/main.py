@@ -25,7 +25,7 @@ from app.tg.callback.main import (
     MainUsersSearchFieldCall,
     MyStateCall,
 )
-from app.tg.callback.organ import OrganMemberByIdCall
+from app.tg.callback.organ import OrganMemberByIdCall, OrganMemberFromInfoCall
 from app.tg.callback.items import ItemInventoryCall
 from app.tg.callback.llm_chat import LLMChatStartCall
 from app.tg.callback.promocode import PromoCodeCall
@@ -62,22 +62,23 @@ class MainIKB(BotIKB):
             self.builder.row(InlineKeyboardButton(text='💬 Чат', callback_data=ChatInfoCall(tg_id=self.tg_id).pack()))
         return self.builder.as_markup()
 
-    def info(self, data: AnswerProfileInfo):
+    def info(self, data: AnswerProfileInfo, *, from_member: bool = False, back_callback=None):
         purpose = data.purpose
         telegram = purpose.telegram if purpose else None
         info_user = purpose or data.user
         info_telegram = info_user.telegram if info_user else None
         if telegram:
-            if data.member:
+            if data.member and not from_member:
                 self.builder.button(
                     text='🏛 Карточка участника',
-                    callback_data=OrganMemberByIdCall(user_id=purpose.user_id, tg_id=self.tg_id),
+                    callback_data=OrganMemberFromInfoCall(user_id=purpose.user_id, tg_id=self.tg_id),
                 )
             self.builder.button(
                 text='🔮 Карточка потустороннего',
-                callback_data=BeyonderInfoByIdCall(user_id=purpose.user_id, tg_id=self.tg_id),
+                callback_data=BeyonderInfoByIdCall(user_id=purpose.user_id, tg_id=self.tg_id, origin='info'),
             )
         if info_telegram and info_telegram.tg_id == self.tg_id:
+            self.builder.button(text='✨ Эффекты', callback_data=MenuCall(where='buffs', tg_id=self.tg_id))
             self.builder.button(
                 text='🎒 Инвентарь',
                 callback_data=ItemInventoryCall(tg_id=self.tg_id),
@@ -90,6 +91,8 @@ class MainIKB(BotIKB):
                     user_id=data.user.user_id,
                     tg_id=self.tg_id,
                 ))
+        if from_member and purpose:
+            self.builder.button(text='↩️ Назад', callback_data=back_callback or OrganMemberByIdCall(user_id=purpose.user_id, tg_id=self.tg_id))
         return self.builder.adjust(1).as_markup()
 
     def user_info(self, data: AnswerProfileInfo, *, show_discord: bool = False):

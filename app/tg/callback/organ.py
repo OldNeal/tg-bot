@@ -17,6 +17,26 @@ class OrganInfoCall(OrganCall, prefix='oi', full_name='organ_info'):
     organ_id: int | None = None
     purpose_tg_id: int | None = None
 
+class OrganInfoFromMemberCall(OrganCall, prefix='oifm', full_name='organ_info_from_member'):
+    organ_id: int
+    user_id: int
+    from_info: bool = False
+
+class OrganInfoFromListCall(OrganCall, prefix='oifl', full_name='organ_info_from_list'):
+    organ_id: int
+    page: int
+    context_ref: str
+
+class OrganCardContextCall(OrganCall, prefix='oicc', full_name='organ_card_context'):
+    organ_id: int
+    context_ref: str
+
+class OrganCardMembersCall(OrganCardContextCall, prefix='oicm', full_name='organ_card_members'):
+    pass
+
+class OrganCardDescCall(OrganCardContextCall, prefix='oicd', full_name='organ_card_desc'):
+    pass
+
 class OrganMemberPageCall(PageCall, OrganInfoCall, prefix='omp', full_name='organ_member_page'):
     pass
 
@@ -109,6 +129,14 @@ class OrganGiveCall(OrganMemberCall, AccertCancelCall, prefix='og', full_name='o
 
 class OrganMemberByIdCall(OrganCall, prefix='omi', full_name='organ_member_id'):
     user_id: int
+
+class OrganMemberFromInfoCall(OrganCall, prefix='omfi', full_name='organ_member_from_info'):
+    user_id: int
+
+class OrganMemberFromMembersCall(OrganCall, prefix='omfl', full_name='organ_member_from_members'):
+    user_id: int
+    page: int
+    context_ref: str
 
 
 OrganFeatureAction = Literal[

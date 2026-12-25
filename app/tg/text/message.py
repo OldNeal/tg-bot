@@ -1,3 +1,5 @@
+import json
+
 from html import escape
 
 
@@ -13,6 +15,14 @@ class MessageText:
             'loss': '☠️ Вы потеряли контроль из-за безумия.',
         }
         text = f"{titles[action]}\nБезумие: {payload['points']} / {payload['threshold']}"
+        if payload.get('stage'):
+            text += f"\nСтадия: {escape(payload['stage'])}"
+        try:
+            effects = json.loads(payload.get('effects') or '[]')
+        except (ValueError, TypeError):
+            effects = []
+        if isinstance(effects, list):
+            text += ''.join(f'\n• {escape(effect)}' for effect in effects if isinstance(effect, str))
         if action == 'loss':
             text += f"\n{escape(payload['result'])}"
         return text

@@ -84,6 +84,8 @@ class PromoCodeState(StatesGroup):
     confirm = State()
     items = State()
     quantity = State()
+    buffs = State()
+    buff_input = State()
 
 
 class ChatState(StatesGroup):
@@ -95,3 +97,9 @@ class ChatState(StatesGroup):
 class AccountLinkState(StatesGroup):
     discord_id = State()
     code = State()
+
+
+class BuffAdminState(StatesGroup):
+    menu = State()
+    input = State()
+    confirm = State()

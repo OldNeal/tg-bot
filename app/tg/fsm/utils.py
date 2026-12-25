@@ -183,3 +183,7 @@ class ChatFSM(FSMUtils):
 
 class AccountLinkFSM(FSMUtils):
     prefixs = ['account_link']
+
+
+class BuffAdminFSM(FSMUtils):
+    prefixs = ['buff_admin']
