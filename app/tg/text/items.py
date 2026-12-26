@@ -11,8 +11,6 @@ class ItemText(BaseText):
     @classmethod
     def action_quantity(cls, item: ItemInfo, maximum: int, *, is_reply: bool) -> str:
         text = f'{cls._item_name(item)}\nВведите количество для использования, от 1 до {maximum}.'
-        if is_reply:
-            text += '\nОтветьте на это сообщение.'
         return text
 
     @classmethod
@@ -88,8 +86,6 @@ class ItemText(BaseText):
         prompt[0] += progress
         if parameter.description and (not parameter.prompt or has_options):
             prompt.append(TextHTML(parameter.description).escape())
-        if is_reply and not has_options:
-            prompt.append('Ответьте на это сообщение.')
         return '\n'.join(prompt)
 
     @classmethod

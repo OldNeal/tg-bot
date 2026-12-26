@@ -313,12 +313,7 @@ async def item_transfer_user_call(
 
 
 async def is_transfer_input(message: Message, state: FSMContext):
-    if message.chat.type == ChatType.PRIVATE:
-        return True
-    if message.reply_to_message is None:
-        return False
-    chat_id, message_id = await ItemFSM(state).get_message()
-    return chat_id == message.chat.id and message_id == message.reply_to_message.message_id
+    return await ItemFSM(state).is_prompt_reply(message)
 
 
 @items_router.message(ItemState.transfer, F.text, ~F.text.startswith('/'), is_transfer_input)
@@ -361,10 +356,7 @@ async def is_transfer_recipient_input(message: Message, state: FSMContext):
         return False
     field = await fsm.get_value('recipient_field')
     if field in USER_SEARCH_FIELDS:
-        return bool(message.text) and (
-            message.chat.type == ChatType.PRIVATE
-            or (message.reply_to_message is not None and message.reply_to_message.message_id == prompt_id)
-        )
+        return bool(message.text)
     if field == 'message':
         return message.forward_origin is not None or (
             message.reply_to_message is not None and message.reply_to_message.message_id != prompt_id

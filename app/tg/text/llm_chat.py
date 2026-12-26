@@ -15,8 +15,6 @@ class LLMChatText(BaseText):
 
     @staticmethod
     def prompt(*, group: bool = False):
-        if group:
-            return '🤖 Ответьте на это сообщение или обратитесь ко мне по имени, чтобы задать вопрос. Для нового диалога отправьте /ai ещё раз.'
         return '🤖 Напишите сообщение Старому Нилу. Для нового диалога отправьте /ai ещё раз.'
 
     @staticmethod

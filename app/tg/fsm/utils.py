@@ -1,7 +1,6 @@
 from hashlib import sha256
 from json import dumps
 
-from aiogram.enums import ChatType
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 
@@ -96,10 +95,7 @@ class FSMUtils:
 
     async def is_prompt_reply(self, message: Message) -> bool:
         chat_id, prompt_id = await self.get_message()
-        return chat_id == message.chat.id and prompt_id is not None and (
-            message.chat.type == ChatType.PRIVATE
-            or (message.reply_to_message is not None and message.reply_to_message.message_id == prompt_id)
-        )
+        return chat_id == message.chat.id and prompt_id is not None
 
     async def remove_message(self):
         await self.remove_value('chat_id')

@@ -47,8 +47,6 @@ class ShopText(BaseText):
         items = offer.prices[price]
         cost = ', '.join(cls.item(item) for item in items) if items else 'бесплатно'
         text = f'🛒 <b>{escape(offer.item.name)}</b>\n\nЦена за 1 шт.: {cost}\n\nВведите количество от 1 до {maximum}'
-        if is_reply:
-            text += '\nОтветьте на это сообщение'
         return text
 
     @classmethod

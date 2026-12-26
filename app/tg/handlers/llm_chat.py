@@ -81,7 +81,7 @@ async def llm_reply(message: Message, service: LLMChatService):
         await service.respond(message.text, silent_limit=True)
 
 
-@llm_chat_router.message(LLMChatState.waiting, F.chat.type == ChatType.PRIVATE, F.text, ~F.text.startswith('/'), NotBareLLMAddress())
+@llm_chat_router.message(LLMChatState.waiting, F.text, ~F.text.startswith('/'), NotBareLLMAddress())
 @flags.is_message_delete(False)
 @flags.is_send_dowload_sticker(False)
 async def llm_message(message: Message, service: LLMChatService):

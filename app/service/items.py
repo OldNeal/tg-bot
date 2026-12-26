@@ -301,8 +301,6 @@ class ItemService(BaseService):
                 text += '\n\nСколько очков активности потратить? Введите 0 для просмотра прогресса.'
             else:
                 text += '\n\nСколько очков безумия снять?'
-            if self.chat.type != ChatType.PRIVATE:
-                text += '\nОтветьте на это сообщение.'
             [prompt] = await self.answer([AnswerBody(text=text, reply_markup=self._unified_keyboard([(-2, '↩️ К действиям')]))])
             await self.fsm.save_message(prompt.chat.id, prompt.message_id)
             await self.fsm.set_state(ItemState.unified_points)
@@ -696,8 +694,6 @@ class ItemService(BaseService):
                 )
             elif field in USER_SEARCH_FIELDS:
                 text = MainText.users_search_input(field)
-                if self.chat.type != ChatType.PRIVATE:
-                    text += '\nОтветьте на это сообщение.'
             else:
                 raise ItemTransferSelectionError()
             if draft is not None:

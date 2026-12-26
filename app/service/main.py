@@ -142,8 +142,6 @@ class MainService(SettingListMixin, BaseService):
         if field not in self.IKB.search_fields:
             return await self.users_search_fields()
         text = self.text.users_search_input(field)
-        if self.chat.type != ChatType.PRIVATE:
-            text += '\nОтветьте на это сообщение.'
         result = await self.answer([
             AnswerBody(
                 text=text,
