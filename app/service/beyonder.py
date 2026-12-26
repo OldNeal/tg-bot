@@ -1,7 +1,6 @@
 from datetime import datetime, timedelta
 from uuid import uuid4
 
-from aiogram.enums import ChatType
 from aiogram.exceptions import TelegramBadRequest
 
 from app.service.base import BaseService, AnswerBody
@@ -38,15 +37,9 @@ class BeyonderService(BaseService):
         reply_markup = self.IKB.info_card(data, where=back_where) if data.purpose and data.purpose.telegram else None
         if back_where and reply_markup is None:
             reply_markup = self.IKB.back(back_where)
-        private_card = (
-            self.chat.type != ChatType.PRIVATE and data.madness is not None
-            and data.purpose and data.purpose.telegram and data.purpose.telegram.tg_id == self.tg_id
-        )
         return await self.answer([
             AnswerBody(
                 text=self.text(data).info_for(self.tg_id),
-                is_ephemeral=bool(private_card),
-                edit_message=False if private_card else None,
                 data=data,
                 reply_markup=reply_markup
             )
@@ -55,13 +48,9 @@ class BeyonderService(BaseService):
     async def _meditation_step(self, text: str, *, confirm: bool = False, allow_max: bool = False):
         previous = await self.fsm.get_message()
         token = uuid4().hex[:12]
-        group = self.chat.type != ChatType.PRIVATE
         [prompt] = await self.answer([AnswerBody(
             text=text,
             reply_markup=self.IKB.meditation(token=token, confirm=confirm, allow_max=allow_max),
-            is_ephemeral=group,
-            edit_message=False if group else None,
-            is_replace_callback_query_message=True if group and self.callback else None,
         )])
         current = (prompt.chat.id, prompt.message_id)
         await self.fsm.save_message(*current)

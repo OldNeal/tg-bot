@@ -58,7 +58,6 @@ class ActivityService(BaseService):
                     text=self.text.limits(data),
                     data=data,
                     reply_markup=self.IKB.back_to_items(item_id, source, page),
-                    is_ephemeral=True,
                 )
             ])
 
