@@ -1004,6 +1004,7 @@ class InventoryStackInfo(pydantic.BaseModel):
 
 class ItemParameters(pydantic.BaseModel):
     transferable: bool = True
+    player_transfer_allowed: bool = True
     usable: bool = True
     consumable: bool = True
     stackable: bool = True

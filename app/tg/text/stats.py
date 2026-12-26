@@ -18,7 +18,7 @@ LEADERBOARD_TITLES: dict[LeaderboardKind, str] = {
     'message_points': '💬 Очки за сообщения',
     'answer_points': '✅ Очки за ответы',
     'question_author_points': '🪶 Очки за авторство вопросов',
-    'activity_points': '⚡ Текущие очки действия',
+    'activity_points': '💮 Текущие очки действия',
     'total_points': '🏅 Всего очков активности',
     'questions_created': '📝 Созданные вопросы',
     'answers_overall.total': '❔ Всего ответов',

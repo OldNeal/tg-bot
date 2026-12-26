@@ -232,7 +232,7 @@ class ItemService(BaseService):
     ):
         self._validate_item_context(item_id, 'inventory', page)
         item = await self.logic.item_info(item_id, source='inventory')
-        if not item.quantity or not item.parameters.transferable:
+        if not item.quantity or not (item.parameters.transferable and item.parameters.player_transfer_allowed):
             return await self.item_info(item_id, 'inventory', page)
         messages = await self.answer([
             AnswerBody(

@@ -86,7 +86,7 @@ class ItemIKB(BotIKB):
         return self.builder.as_markup()
 
     def transfer_selection(self, data: AnswerInventory):
-        items = [item for item in data.items if item.parameters.transferable]
+        items = [item for item in data.items if (item.parameters.transferable and item.parameters.player_transfer_allowed)]
         return self._item_selection(items, data.page, ItemTransferSelectCall, ItemTransferPageCall)
 
     def use_selection(self, items: list[ItemInfo], page: Page | None):
@@ -232,7 +232,7 @@ class ItemIKB(BotIKB):
         if source == 'inventory':
             if item.parameters.usable and any(stack.quantity > 0 for stack in item.stacks or []):
                 self._use_actions(item.item_id, page, item_actions(item.actions))
-            if item.parameters.transferable and item.quantity and item.quantity > 0:
+            if (item.parameters.transferable and item.parameters.player_transfer_allowed) and item.quantity and item.quantity > 0:
                 self.builder.row(InlineKeyboardButton(
                     text='🎁 Передать',
                     callback_data=ItemTransferCall(item_id=item.item_id, page=page, tg_id=self.tg_id).pack(),
