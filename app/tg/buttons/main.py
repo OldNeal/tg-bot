@@ -10,7 +10,6 @@ from app.tg.callback.chat import ChatInfoCall
 from app.tg.callback.main import (
     MainBackCall,
     MainInfoByIdCall,
-    MainInfoPhotoCall,
     MainUserInfoCall,
     MainUserDiscordCall,
     MainUserDeleteCall,
@@ -31,6 +30,7 @@ from app.tg.callback.organ import OrganMemberByIdCall, OrganMemberFromInfoCall
 from app.tg.callback.items import ItemInventoryCall
 from app.tg.callback.llm_chat import LLMChatStartCall
 from app.tg.callback.promocode import PromoCodeCall
+from app.tg.callback.question import QuestionRandomCall
 from app.tg.text.base import BaseText
 from app.tg.text.emodzi import Emodzi
 from app.validate.core import AnswerProfileInfo, AnswerUserBody
@@ -41,6 +41,12 @@ from app.validate.achievement import AchievementOrigin
 
 class MainIKB(BotIKB):
     search_fields = USER_SEARCH_FIELDS
+
+    def start(self):
+        self.builder.button(text='🧪 Выбрать путь', callback_data=MenuCall(where='path', tg_id=self.tg_id))
+        self.builder.button(text='❔ Ответить на вопрос', callback_data=QuestionRandomCall(tg_id=self.tg_id))
+        self.builder.button(text='🧭 Открыть меню', callback_data=MenuCall(where='main', tg_id=self.tg_id))
+        return self.builder.adjust(1).as_markup()
 
     def menu(self, show_chat: bool = False):
         self.builder.button(text='👤 Аккаунт', callback_data=MenuCall(where='user', tg_id=self.tg_id))
@@ -88,8 +94,6 @@ class MainIKB(BotIKB):
             self.builder.row(button('🏆 Достижения', AchievementPageCall(tg_id=self.tg_id, origin=AchievementOrigin.INFO)))
         elif is_admin and info_user:
             self.builder.row(button('✨ Эффекты', BuffPageCall(tg_id=self.tg_id, user_id=info_user.user_id)))
-        if info_user:
-            self.builder.row(button('🖼 Фото-карточка', MainInfoPhotoCall(user_id=info_user.user_id, tg_id=self.tg_id)))
         self.builder.row(button('👤 Аккаунт', MainUserInfoCall(user_id=data.user.user_id, tg_id=self.tg_id)))
         if from_member and purpose:
             self.builder.row(button('↩️ Назад', back_callback or OrganMemberByIdCall(user_id=purpose.user_id, tg_id=self.tg_id)))

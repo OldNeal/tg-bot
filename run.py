@@ -13,7 +13,6 @@ from app.tg.middlewares import (BotLogMessageMiddleware,
                                 UserUpdateMiddleware,
                                 ButtonUnavailableMiddleware,
                                 CommandUnavailableMiddleware)
-from app.card.client import client as card_client
 from app.logic.base import BaseLogic as logic
 from app.logging.base import botlog
 from app.redis.store import store
@@ -74,7 +73,6 @@ async def stop(bot):
     if scheduler.running:
         scheduler.shutdown(wait=False)
     await dp.storage.close()
-    await card_client.aclose()
     await store.close()
 
 if __name__ == "__main__":

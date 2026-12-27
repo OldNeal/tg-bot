@@ -17,6 +17,15 @@
     "buttons_description": "Возможные клавиатуры формируются методами self.IKB.info. Наличие и состав кнопок зависят от состояния, данных и прав.",
     "example": "/info"
   },
+  "start": {
+    "menu_description": "👋 Начать игру",
+    "scope": "private",
+    "description": "Начать игру в личном чате",
+    "hidden_description": "Показывает приветствие и первые шаги в личном чате с ботом.",
+    "response_description": "Приветствие с подсказкой, как стать потусторонним.",
+    "buttons_description": "Выбрать путь, ответить на случайный вопрос викторины или открыть главное меню.",
+    "example": "/start"
+  },
   "menu": {
     "menu_description": "🧭 Открыть главное меню",
     "scope": "public",

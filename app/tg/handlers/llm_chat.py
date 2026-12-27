@@ -45,6 +45,18 @@ class NotBareLLMAddress(BaseFilter):
         return not found or bool(question)
 
 
+class AwaitingQuestion(BaseFilter):
+    async def __call__(self, message: Message, state: FSMContext):
+        if message.chat.type == ChatType.PRIVATE:
+            return True
+        reply = message.reply_to_message
+        if reply and not (message.is_topic_message and reply.message_id == message.message_thread_id):
+            return False
+        fsm = LLMChatFSM(state)
+        return (await fsm.get_value('awaiting_question', False)
+                and await fsm.get_value('prompt_thread_id') == message.message_thread_id)
+
+
 class ReplyToThisBot(BaseFilter):
     async def __call__(self, message: Message, bot: Bot, state: FSMContext):
         reply = message.reply_to_message
@@ -81,7 +93,7 @@ async def llm_reply(message: Message, service: LLMChatService):
         await service.respond(message.text, silent_limit=True)
 
 
-@llm_chat_router.message(LLMChatState.waiting, F.text, ~F.text.startswith('/'), NotBareLLMAddress())
+@llm_chat_router.message(LLMChatState.waiting, F.text, ~F.text.startswith('/'), NotBareLLMAddress(), AwaitingQuestion())
 @flags.is_message_delete(False)
 @flags.is_send_dowload_sticker(False)
 async def llm_message(message: Message, service: LLMChatService):

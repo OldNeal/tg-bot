@@ -7,6 +7,14 @@ class MainText(BaseText):
         self.data: AnswerProfileInfo = data
 
     @classmethod
+    def start(cls):
+        return (
+            '👋 Добро пожаловать в «Старый Нил»!\n\n'
+            'Чтобы стать потусторонним, выберите путь и выпейте зелье. '
+            'Можно начать и с вопроса викторины.'
+        )
+
+    @classmethod
     def menu(self):
         return '🧭 Главное меню'
 

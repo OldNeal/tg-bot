@@ -34,7 +34,11 @@ class LLMChatService(BaseService):
             reply_markup=self.IKB.controls(),
             is_reply_answer=self.chat.type != ChatType.PRIVATE,
         )])
-        await self.fsm.update_data(message_ids=[prompt.message_id])
+        await self.fsm.update_data(
+            message_ids=[prompt.message_id],
+            awaiting_question=True,
+            prompt_thread_id=self.message.message_thread_id,
+        )
         return [prompt]
 
     async def show_limit(self):
@@ -66,7 +70,7 @@ class LLMChatService(BaseService):
                     and await self.fsm.get_value('generation') == generation)
         thinking = None
         try:
-            await self.fsm.update_data(generation=generation)
+            await self.fsm.update_data(generation=generation, awaiting_question=False)
             await self.fsm.set_state(LLMChatState.generating)
             [thinking] = await self.answer([AnswerBody(
                 text=self.text.waiting(), edit_message=False,

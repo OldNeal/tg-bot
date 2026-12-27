@@ -136,6 +136,11 @@ async def call(
     await service.get_ga()
 
 
+@wiki_router.callback_query(MenuCall.filter(F.where == 'path'))
+async def path_menu_call(callback: CallbackQuery, callback_data: MenuCall, service: WikiService):
+    await service.path()
+
+
 @wiki_router.message(Command('path'))
 @command(
     name='path',

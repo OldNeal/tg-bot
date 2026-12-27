@@ -22,7 +22,6 @@ load_dotenv(Path(__file__).parent / '.env')
 
 class Settings:
     core_url = os.getenv('core_url')
-    card_url = os.getenv('card_url', 'http://127.0.0.1:8010')
 
     bot_token = os.getenv('bot_token')
     dev_bot_token = os.getenv('dev_bot_token', bot_token)

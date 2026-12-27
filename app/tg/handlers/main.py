@@ -20,8 +20,6 @@ from app.tg.callback.account_link import DiscordUnlinkCall
 from app.tg.callback.main import (
     MainInfoCall,
     MainInfoByIdCall,
-    MainInfoPhotoCall,
-    MainInfoTextCall,
     MainInfoFromMemberCall,
     MainInfoFromListMemberCall,
     MainUserInfoCall,
@@ -104,6 +102,11 @@ async def notification_disable(
         reply_markup=NotificationIKB(callback_data.tg_id).notification(read=True, disabled=True),
     )
     await callback.answer('Уведомления отключены. Включить: /settings', show_alert=True)
+
+
+@main_router.message(CommandStart(deep_link=False), F.chat.type == ChatType.PRIVATE)
+async def start(message: Message, service: MainService):
+    await service.start()
 
 
 @main_router.message(Command('menu'))
@@ -347,16 +350,6 @@ async def user_call(callback: CallbackQuery, callback_data: MenuCall, service: M
 @main_router.callback_query(MenuCall.filter(F.where == 'users'))
 async def users_call(callback: CallbackQuery, callback_data: MenuCall, service: MainService):
     await service.users()
-
-@main_router.callback_query(MainInfoTextCall.filter())
-async def info_text(callback: CallbackQuery, callback_data: MainInfoTextCall, service: MainService):
-    await service.info_text(callback_data.user_id)
-
-
-@main_router.callback_query(MainInfoPhotoCall.filter())
-async def info_photo(callback: CallbackQuery, callback_data: MainInfoPhotoCall, service: MainService):
-    await service.info_photo(callback_data.user_id)
-
 
 @main_router.callback_query(MainInfoByIdCall.filter())
 async def info_by_id(callback: CallbackQuery, callback_data: MainInfoByIdCall, service: MainService):
