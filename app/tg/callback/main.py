@@ -57,6 +57,12 @@ class MainUserSettingEditCall(MainCall, prefix='mse', full_name='main_user_setti
     tag: str
 
 
+class MainInfoTextCall(MainCall, prefix='mit', full_name='main_info_text'):
+    user_id: int
+
+class MainInfoPhotoCall(MainCall, prefix='mip', full_name='main_info_photo'):
+    user_id: int
+
 class MainInfoByIdCall(MainCall, prefix='mii', full_name='main_info_id'):
     user_id: int
 
