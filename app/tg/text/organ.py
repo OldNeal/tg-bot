@@ -86,6 +86,12 @@ class OrganText(BaseText):
         )
 
     @classmethod
+    def application_choices(cls, count: int, page: int, max_page: int):
+        if not count:
+            return '📭 Сейчас нет организаций, принимающих заявки'
+        return f'📝 Выберите организацию для подачи заявки {cls.page_text(page, max_page)}'
+
+    @classmethod
     def to_search(self):
         return '✒️ Введите поисковой запрос'
 

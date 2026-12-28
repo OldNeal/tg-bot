@@ -27,6 +27,7 @@ from app.tg.callback.main import (
     MyStateCall,
 )
 from app.tg.callback.organ import OrganMemberByIdCall, OrganMemberFromInfoCall
+from app.tg.callback.recruit import RecruitCall
 from app.tg.callback.items import ItemInventoryCall
 from app.tg.callback.llm_chat import LLMChatStartCall
 from app.tg.callback.promocode import PromoCodeCall
@@ -70,7 +71,10 @@ class MainIKB(BotIKB):
             self.builder.row(InlineKeyboardButton(text='💬 Чат', callback_data=ChatInfoCall(tg_id=self.tg_id).pack()))
         return self.builder.as_markup()
 
-    def info(self, data: AnswerProfileInfo, *, from_member: bool = False, back_callback=None, is_admin: bool = False):
+    def info(
+        self, data: AnswerProfileInfo, *, from_member: bool = False, back_callback=None,
+        is_admin: bool = False, can_invite: bool = False,
+    ):
         purpose = data.purpose
         telegram = purpose.telegram if purpose else None
         info_user = purpose or data.user
@@ -79,12 +83,16 @@ class MainIKB(BotIKB):
             return InlineKeyboardButton(text=text, callback_data=callback.pack())
 
         cards = []
-        if purpose and not from_member and (data.member or purpose.user_id != data.user.user_id):
+        if purpose and not from_member and data.member:
             cards.append(button('🏛 Участник', OrganMemberFromInfoCall(user_id=purpose.user_id, tg_id=self.tg_id)))
         if telegram:
             cards.append(button('🔮 Потусторонний', BeyonderInfoByIdCall(user_id=purpose.user_id, tg_id=self.tg_id, origin='info')))
         if cards:
             self.builder.row(*cards)
+        if can_invite and data.member is None:
+            self.builder.row(button('📨 Пригласить в организацию', RecruitCall(
+                action='invite', scope='p', ref=str(info_user.user_id), tg_id=self.tg_id,
+            )))
 
         if info_telegram and info_telegram.tg_id == self.tg_id:
             self.builder.row(

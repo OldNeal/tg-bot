@@ -19,6 +19,7 @@ class MainState(StatesGroup):
 
 class OrganState(StatesGroup):
     setting_list_input = State()
+    recruit_search = State()
     create = State()
     settings = State()
     titul = State()

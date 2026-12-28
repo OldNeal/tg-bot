@@ -7,7 +7,7 @@ from aiogram.types import Chat, User
 from app.core import client_compat as client, schemas
 from app.logging.base import botlog
 from app.exception.base import CoreError, CoreTimeoutError, PermissionError
-from app.logic.utils import class_decor, core_error_decor, BaseExceptionResponse
+from app.logic.utils import class_decor, core_error_decor, BaseExceptionResponse, _check_core_response
 from app.logic.core_client import ChatContextClient
 from app.redis.store import store
 
@@ -79,6 +79,14 @@ class BaseLogic:
         if 'user_id' in criteria:
             criteria['purpose_user_id'] = criteria.pop('user_id')
         return await self.client.user_search(page=page, per_page=per_page, **criteria)
+
+    async def button_permissions(self) -> schemas.ForButtons:
+        result = await self.client.organ_info()
+        if not (isinstance(result, BaseExceptionResponse) and result.status_code == 458):
+            permissions = _check_core_response(result).for_buttons
+            if permissions is not None:
+                return permissions
+        return schemas.ForButtons(organ_id=None, news_paper_id=None, is_join_organ=None)
 
     async def account_settings(self):
         return await self.client.user_settings_values()

@@ -13,8 +13,8 @@ class OrganLogic(BaseLogic):
             user_id = await self.get_user_id(purpose_tg_id if purpose_tg_id is not None else self.purpose_tg_id)
         return await self.client.organ_member(user_id)
 
-    async def search(self, value: str, page: int | None = None):
-        return await self.client.organ_search(value, page=page)
+    async def search(self, value: str, page: int | None = None, *, applications_only: bool = False):
+        return await self.client.organ_search(value, page=page, applications_only=applications_only)
 
     async def info(self, organ_id: int | None = None, purpose_tg_id: int | None = None):
         user_id = await self.get_user_id(purpose_tg_id if purpose_tg_id is not None else self.purpose_tg_id)
@@ -28,8 +28,11 @@ class OrganLogic(BaseLogic):
         user_id = await self.get_user_id(purpose_tg_id if purpose_tg_id is not None else self.purpose_tg_id)
         return await self.client.organ_info_description(organ_id, user_id)
     
-    async def list(self, page: int | None = None):
-        return await self.client.organ_list(page=page)
+    async def list(self, page: int | None = None, *, applications_only: bool = False):
+        return await self.client.organ_list(page=page, applications_only=applications_only)
+
+    async def recruit_users(self, page: int = 0):
+        return self._checked_response(await self.client.user_list(page=page, without_organ=True))
 
     async def top_members(self):
         return await self.client.organ_top_members()
@@ -194,17 +197,6 @@ class OrganLogic(BaseLogic):
             reason = '\n'.join(error.msg for error in result.detail)
             raise CoreError(reason, status_code=422)
         return result
-
-    async def button_permissions(self) -> schemas.ForButtons:
-        try:
-            result = await self.info(purpose_tg_id=self.tg_id)
-        except CoreError as error:
-            if error.code != 458:
-                raise
-        else:
-            if result.for_buttons is not None:
-                return result.for_buttons
-        return schemas.ForButtons(organ_id=None, news_paper_id=None)
 
     async def quest(self):
         return self._checked_response(await self.client.organ_quest())

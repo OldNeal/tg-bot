@@ -66,11 +66,18 @@ class MainService(SettingListMixin, BaseService):
 
     async def info(self, purpose_tg_id: int | None = None, *, user_id: int | None = None, from_member: bool = False, back_callback=None):
         data = await self.logic.info(purpose_tg_id=purpose_tg_id, user_id=user_id)
+        target = data.purpose or data.user
+        can_invite = False
+        if target.user_id != self.user_id and data.member is None:
+            can_invite = (await self.logic.button_permissions()).is_invite
         return await self.answer([
             AnswerBody(
                 text=self.text(data).info_with_achievements(),
                 data=data,
-                reply_markup=self.IKB.info(data, from_member=from_member, back_callback=back_callback, is_admin=self.is_admin)
+                reply_markup=self.IKB.info(
+                    data, from_member=from_member, back_callback=back_callback,
+                    is_admin=self.is_admin, can_invite=can_invite,
+                )
             )
         ])
 

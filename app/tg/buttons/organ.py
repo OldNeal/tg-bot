@@ -90,7 +90,10 @@ class OrganIKB(BotIKB):
                 self.builder.row(button('📨 Приглашения и заявки', RecruitCall(action='org_menu', tg_id=self.tg_id)))
 
         if permissions and not permissions.is_member and permissions.is_apply:
-            self.builder.row(button('📝 Подать заявку', RecruitCall(action='apply', ref=str(organ_id), tg_id=self.tg_id)))
+            self.builder.row(button('📝 Подать заявку', RecruitCall(
+                action='apply', scope='g', ref=f'{organ_id}.{card_ref}' if card_ref else str(organ_id),
+                tg_id=self.tg_id,
+            )))
 
         if permissions and not permissions.is_member and permissions.is_join_organ:
             self.builder.row(button(

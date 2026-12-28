@@ -2,9 +2,9 @@ from app.command_metadata import COMMAND_METADATA
 from app.tg.callback.setting_list import OrganListCall
 from app.tg.callback.warehouse import WarehouseCall
 from app.tg.callback.recruit import RecruitCall, RecruitDeep
-from app.service.recruit import recruit_dispatch
+from app.service.recruit import recruit_dispatch, recruit_search_input
 from telegram_click_aio.decorator import command
-from aiogram import F, Router
+from aiogram import F, Router, flags
 from aiogram.enums import ChatType
 from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
@@ -1413,6 +1413,14 @@ async def organ_list_context_page(callback: CallbackQuery, callback_data: OrganL
 async def recruit_callback(callback: CallbackQuery, callback_data: RecruitCall, service: OrganService, state: FSMContext):
     async with form_isolation.lock(state.key):
         await recruit_dispatch(service, callback_data)
+
+
+@organ_router.message(OrganState.recruit_search, F.text, ~F.text.startswith('/'))
+@flags.is_message_delete(False)
+async def recruit_search_message(message: Message, service: OrganService, state: FSMContext):
+    async with form_isolation.lock(state.key):
+        if await service.fsm.is_prompt_reply(message):
+            await recruit_search_input(service)
 
 
 @organ_router.message(CommandStart(deep_link=True), F.chat.type == ChatType.PRIVATE, RecruitDeep.filter())
