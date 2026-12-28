@@ -4,6 +4,7 @@ from app.tg.callback.setting_list import PaperListCall
 import json
 import json5
 from typing import Literal
+from aiogram.enums import ChatMemberStatus, ChatType
 
 from app.logic.news_paper import NewsPaperLogic
 from app.exception.base import JSONEnterError
@@ -598,6 +599,22 @@ class NewsPaperService(SettingListMixin, BaseService):
         if news_paper_id is None:
             return await self.select_news_paper('notify')
         data = await self.logic.notify(news_paper_id)
+        eligible_readers = [reader for reader in data.readers if reader.user.telegram]
+        if self.chat.type in (ChatType.GROUP, ChatType.SUPERGROUP):
+            members = []
+            for reader in eligible_readers:
+                member = await self.bot.get_chat_member(self.chat.id, reader.user.telegram.tg_id)
+                if member.status in (ChatMemberStatus.LEFT, ChatMemberStatus.KICKED):
+                    continue
+                if member.status == ChatMemberStatus.RESTRICTED and not member.is_member:
+                    continue
+                members.append(reader)
+            eligible_readers = members
+            if not eligible_readers:
+                return await self.answer([AnswerBody(
+                    text='🔔 Среди читателей газеты нет участников этой группы.',
+                    reply_message_id=reply_message_id,
+                )])
         return await self.answer([
             AnswerBody(
                 text=self.text.notify({
@@ -606,7 +623,7 @@ class NewsPaperService(SettingListMixin, BaseService):
                     if reader.user.telegram
                 }),
                 reply_message_id=reply_message_id
-            ) for readers in self.to_pages(data.readers)
+            ) for readers in self.to_pages(eligible_readers)
         ])
     
     async def to_notify(self, news_paper_id: int):

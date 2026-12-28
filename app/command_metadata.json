@@ -18,7 +18,7 @@
     "example": "/info"
   },
   "start": {
-    "menu_description": "👋 Начать игру",
+    "menu_description": "👋 Начать",
     "scope": "private",
     "description": "Начать игру в личном чате",
     "hidden_description": "Показывает приветствие и первые шаги в личном чате с ботом.",
