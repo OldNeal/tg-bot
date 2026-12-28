@@ -75,6 +75,12 @@ class OrganSettingParametrBooleanCall(OrganCall, prefix='ospb', full_name='organ
 class OrganSettingEditCall(OrganCall, prefix='ose', full_name='organ_setting_edit'):
     tag: str
 
+
+class OrganQuestWarehouseCall(OrganCall, prefix='oqw', full_name='organ_quest_warehouse'):
+    warehouse_id: int = 0
+    page: int = 0
+    select: bool = False
+
 class OrganSettingRedactCall(OrganCall, prefix='osr', full_name='organ_setting_redact'):
     pass
 
@@ -141,7 +147,7 @@ class OrganMemberFromMembersCall(OrganCall, prefix='omfl', full_name='organ_memb
 
 OrganFeatureAction = Literal[
     'chronicle', 'event_filter', 'announcements', 'announce', 'announce_send',
-    'chron_restore',
+    'chron_restore', 'quest', 'quest_ranking', 'warehouses',
 ]
 
 

@@ -8,7 +8,7 @@ from app.service.stats import StatsService
 from app.service.utils import DEFAULT_BOT_ERROR_HANDLER
 from app.tg.args import Optionals
 from app.tg.callback.base import MenuCall
-from app.tg.callback.stats import StatsBackCall, BackCall, StatsLeaderboardCall, StatsPageCall, StatsPathsCall, StatsSearchPageCall
+from app.tg.callback.stats import StatsBackCall, BackCall, StatsLeaderboardCall, StatsPageCall, StatsPathsCall, StatsSearchPageCall, StatsQuestRankingCall
 from app.tg.callback.back_values import StatsBackValues
 from app.tg.fsm.state import StatsState
 from app.tg.middlewares import ServiceMiddleware
@@ -26,6 +26,11 @@ async def main_menu_call(callback: CallbackQuery, callback_data: MenuCall, servi
 @stats_router.callback_query(StatsLeaderboardCall.filter())
 async def leaderboard_call(callback: CallbackQuery, callback_data: StatsLeaderboardCall, service: StatsService):
     await service.leaderboard(callback_data.kind)
+
+
+@stats_router.callback_query(StatsQuestRankingCall.filter())
+async def quest_ranking_call(callback: CallbackQuery, callback_data: StatsQuestRankingCall, service: StatsService):
+    await service.quest_ranking(callback_data.weeks_ago)
 
 
 @stats_router.message(Command('stats'))

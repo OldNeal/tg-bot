@@ -5,6 +5,8 @@ from zoneinfo import ZoneInfo
 
 from app.core.schemas import (
     AnswerOrganChronicle,
+    AnswerOrganQuest,
+    AnswerOrganQuestRanking,
     AnswerUserBody,
     OrganEvent,
 )
@@ -15,6 +17,38 @@ from app.tg.settings import is_setting_available, selected_setting_group, values
 class OrganText(BaseText):
     def __init__(self, data: AnswerOrganInfo | AnswerOrganInfoDescription | AnswerOrganInfoMembers):
         self.data = data
+
+    @classmethod
+    def quest(cls, data: AnswerOrganQuest) -> str:
+        quest = data.quest
+        target = quest.target * quest.participants if quest.kind == 'team' else quest.target
+        item = escape(data.reward_item.name)
+        warehouse = f'№{data.warehouse_id}' if data.warehouse_id else 'будет создан при получении награды'
+        lines = [
+            f'📜 Задание: {escape(quest.name)}',
+            f'⏳ До {quest.week_end:%d.%m.%Y} 00:00 МСК',
+            f'📊 Прогресс: {data.progress} / {target}',
+            f'✅ Выполнено за неделю: {data.completions}',
+            f'🏅 Получено: {data.points} {item}',
+            f'🎁 Награда за выполнение: {quest.reward} {item}',
+            f'📦 Склад: {warehouse}',
+        ]
+        return cls.html('🎯 Квест недели').bold() + cls.html.joined(lines).blockquote()
+
+    @classmethod
+    def quest_ranking(cls, data: AnswerOrganQuestRanking | None) -> str:
+        title = cls.html('🏆 Рейтинг организаций').bold()
+        if data is None:
+            return f'{title}\n\nЗа эту неделю квеста нет.'
+        period = f'📅 С {data.quest.week_start:%d.%m.%Y} до {data.quest.week_end:%d.%m.%Y} 00:00 МСК'
+        details = f'🎯 {escape(data.quest.name)}\n{period}'
+        if not data.results:
+            return f'{title}\n\n{details}\n\n📭 Результатов пока нет'
+        lines = [
+            f'{index}. <b>{escape(row.organ_name)}</b> — {row.points} 🏅 · ✅ {row.completions}'
+            for index, row in enumerate(data.results[:10], 1)
+        ]
+        return f'{title}\n\n{details}\n\n{cls.html.joined(lines).blockquote(expandable=True)}'
 
     @classmethod
     def chronicle(cls, data: AnswerOrganChronicle, event_type: str | None) -> str:

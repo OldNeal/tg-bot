@@ -19,5 +19,9 @@ class StatsLeaderboardCall(BaseCall, prefix='slb', full_name='stats_leaderboard'
     kind: LeaderboardKind | None = None
 
 
+class StatsQuestRankingCall(BaseCall, prefix='sqr', full_name='stats_quest_ranking'):
+    weeks_ago: int = 0
+
+
 class StatsSearchPageCall(SearchPageCall, prefix='sps', full_name='stats_search_page'):
     pass

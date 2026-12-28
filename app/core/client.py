@@ -9,6 +9,26 @@ client = clientele_api.APIClient(config=config.Config())
 ai_client = clientele_api.APIClient(config=config.Config(timeout=300.0))
 
 
+_quest_errors = {
+    code: schemas.BaseExceptionResponse
+    for code in (403, 404, 419, 420, 427, 432, 437, 458, 475, 500)
+}
+_quest_errors[422] = schemas.HTTPValidationError
+
+
+@client.get('/organ/quest', response_map={200: schemas.AnswerOrganQuest, **_quest_errors})
+async def organ_quest(result: schemas.AnswerOrganQuest | schemas.BaseExceptionResponse | schemas.HTTPValidationError):
+    return result
+
+
+@client.get('/organ/quest/ranking', response_map={200: schemas.AnswerOrganQuestRanking, **_quest_errors})
+async def organ_quest_ranking(
+    result: schemas.AnswerOrganQuestRanking | schemas.BaseExceptionResponse | schemas.HTTPValidationError | None,
+    weeks_ago: int = 0, page: int = 0, per_page: int = 10,
+):
+    return result
+
+
 _action_errors = {
     code: schemas.BaseExceptionResponse
     for code in (400, 403, 404, 409, 422, 430, 432, 437, 438, 439, 453, 456, 472, 481, 500)
@@ -73,6 +93,16 @@ async def buff_list(
     page: int | None = None,
     per_page: int | None = None,
 ) -> schemas.BuffPage | schemas.BaseExceptionResponse | schemas.HTTPValidationError:
+    return result
+
+
+@client.get('/organ/buffs', response_map={200: schemas.BuffPage, **_action_errors})
+async def organ_buff_list(
+    result: schemas.BuffPage | schemas.BaseExceptionResponse,
+    history: bool | None = None,
+    page: int | None = None,
+    per_page: int | None = None,
+) -> schemas.BuffPage | schemas.BaseExceptionResponse:
     return result
 
 

@@ -1,7 +1,7 @@
 from aiogram.types import CopyTextButton, InlineKeyboardButton, InlineKeyboardMarkup, DisabledButton
 
 from app.tg.buttons.base import BotIKB, MenuCall, CancelCall
-from app.tg.callback.stats import StatsBackCall, StatsLeaderboardCall, StatsSearchPageCall, StatsPathsCall
+from app.tg.callback.stats import StatsBackCall, StatsLeaderboardCall, StatsSearchPageCall, StatsPathsCall, StatsQuestRankingCall
 from app.tg.callback.beyonder import BeyonderListPageCall
 from app.tg.callback.back_values import StatsBackValues
 from app.tg.text.stats import LEADERBOARD_TITLES
@@ -20,12 +20,27 @@ class StatsIKB(BotIKB):
     def leaderboards(self):
         for kind, title in LEADERBOARD_TITLES.items():
             self.builder.button(text=title, callback_data=StatsLeaderboardCall(kind=kind, tg_id=self.tg_id))
+        self.builder.button(text='🎯 Квесты организаций', callback_data=StatsQuestRankingCall(tg_id=self.tg_id))
         self.builder.adjust(2)
         self.builder.row(InlineKeyboardButton(text='↩️ К статистике', callback_data=StatsBackCall(where=StatsBackValues.all, tg_id=self.tg_id).pack()))
         return self.builder.as_markup()
 
     def leaderboard(self):
         self.builder.button(text='↩️ К рейтингам', callback_data=StatsLeaderboardCall(tg_id=self.tg_id))
+        return self.builder.as_markup()
+
+    def quest_ranking(self, weeks_ago: int, max_weeks_ago: int):
+        navigation = []
+        if weeks_ago < max_weeks_ago:
+            navigation.append(InlineKeyboardButton(text='⬅️ Предыдущая неделя', callback_data=StatsQuestRankingCall(
+                tg_id=self.tg_id, weeks_ago=weeks_ago + 1).pack()))
+        if weeks_ago > 0:
+            navigation.append(InlineKeyboardButton(text='➡️ Следующая неделя', callback_data=StatsQuestRankingCall(
+                tg_id=self.tg_id, weeks_ago=weeks_ago - 1).pack()))
+        if navigation:
+            self.builder.row(*navigation)
+        self.builder.row(InlineKeyboardButton(
+            text='↩️ К рейтингам', callback_data=StatsLeaderboardCall(tg_id=self.tg_id).pack()))
         return self.builder.as_markup()
         
     def paths(self, paths: list[AnswerPathInfo], max_page: int, page: int, search_ref: str, where: str | None = None):

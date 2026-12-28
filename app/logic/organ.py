@@ -43,6 +43,96 @@ class OrganLogic(BaseLogic):
     async def login(self, organ_id: int | None = None):
         return await self.client.organ_login(organ_id)
 
+    async def warehouses(self):
+        return await self.client.warehouse_list()
+
+    async def warehouse_items(self, warehouse_id: int, page: int):
+        if not warehouse_id:
+            return await self.client.item_inventory(page=page, per_page=8)
+        return await self.client.warehouse_contents(warehouse_id=warehouse_id, page=page, per_page=8)
+
+    async def inventory_item(self, item_id: int):
+        return await self.client.item_inventory_info(id=item_id)
+
+    async def warehouse_create(self, name: str):
+        return await self.client.warehouse_create(data=schemas.WarehouseName(name=name))
+
+    async def warehouse_rename(self, warehouse_id: int, name: str):
+        return await self.client.warehouse_rename(warehouse_id=warehouse_id, data=schemas.WarehouseName(name=name))
+
+    async def warehouse_delete(self, warehouse_id: int):
+        return await self.client.warehouse_delete(warehouse_id=warehouse_id)
+
+    async def warehouse_transfer(self, transfer: schemas.WarehouseTransfer):
+        return await self.client.warehouse_transfer(data=transfer)
+
+    async def warehouse_settings(self, warehouse_id: int):
+        return await self.client.warehouse_settings_values(warehouse_id=warehouse_id)
+
+    async def warehouse_settings_detail(self, warehouse_id: int):
+        return await self.client.warehouse_settings(warehouse_id=warehouse_id)
+
+    async def warehouse_edit(self, warehouse_id: int, values: dict):
+        return await self.client.warehouse_settings_redact(
+            warehouse_id=warehouse_id, data=schemas.QueryOrganSetting(parametrs=values),
+        )
+
+    async def warehouse_reset(self, warehouse_id: int):
+        default = schemas.WarehouseSettingDefault(parametr=None, group=None, is_all=True)
+        return await self.client.warehouse_settings_default(
+            warehouse_id=warehouse_id, data=schemas.QueryWarehouseSettingDefault(to_default=default),
+        )
+
+    async def warehouse_access(self, warehouse_id: int, user_id: int):
+        return await self.client.warehouse_access_get(warehouse_id=warehouse_id, member_user_id=user_id)
+
+    async def warehouse_access_edit(self, warehouse_id: int, user_id: int, values: dict):
+        return await self.client.warehouse_access_replace(
+            warehouse_id=warehouse_id, member_user_id=user_id, data=schemas.WarehouseAccessOverride(**values),
+        )
+
+    async def invitation_get(self, invitation_id: str):
+        return await self.client.organ_invitation_get(invitation_id=invitation_id)
+
+    async def application_get(self, application_id: str):
+        return await self.client.organ_application_get(application_id=application_id)
+
+    async def invitation_list(self, scope: str, page: int = 0):
+        return self._checked_response(await self.client.organ_invitation_list(
+            scope=scope, page=page, per_page=8,
+        ))
+
+    async def invitation_create(self, user_id: int):
+        return self._checked_response(await self.client.organ_invitation_create(
+            purpose_user_id=user_id,
+        ))
+
+    async def invitation_action(self, invitation_id: str, action: str):
+        methods = {
+            'accept': self.client.organ_invitation_accept,
+            'decline': self.client.organ_invitation_decline,
+            'revoke': self.client.organ_invitation_revoke,
+        }
+        return self._checked_response(await methods[action](invitation_id=invitation_id))
+
+    async def application_list(self, scope: str, page: int = 0):
+        return self._checked_response(await self.client.organ_application_list(
+            scope=scope, page=page, per_page=8,
+        ))
+
+    async def application_create(self, organ_id: int):
+        return self._checked_response(await self.client.organ_application_create(
+            organ_id=organ_id,
+        ))
+
+    async def application_action(self, application_id: str, action: str):
+        methods = {
+            'accept': self.client.organ_application_accept,
+            'decline': self.client.organ_application_decline,
+            'revoke': self.client.organ_application_revoke,
+        }
+        return self._checked_response(await methods[action](application_id=application_id))
+
     async def exit(self):
         return await self.client.organ_exit()
     
@@ -115,6 +205,14 @@ class OrganLogic(BaseLogic):
             if result.for_buttons is not None:
                 return result.for_buttons
         return schemas.ForButtons(organ_id=None, news_paper_id=None)
+
+    async def quest(self):
+        return self._checked_response(await self.client.organ_quest())
+
+    async def quest_ranking(self, weeks_ago: int, page: int):
+        return self._checked_response(await self.client.organ_quest_ranking(
+            weeks_ago=weeks_ago, page=page, per_page=10,
+        ))
 
     async def chronicle(
         self, *, organ_id: int | None, page: int, per_page: int, event_type: str | None,

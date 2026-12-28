@@ -61,6 +61,7 @@ class ItemActionArgument(BaseModel):
 
 class ItemActionMetadata(BaseModel):
     button_text: str = Field(min_length=1)
+    allow_multiple: bool = True
     button_emoji: str | None = None
     description: str | None = None
     arguments: dict[str, ItemActionArgument] = Field(default_factory=dict)
@@ -81,6 +82,12 @@ class ItemActionDraft(BaseModel):
     quantity: int = Field(default=1, ge=1)
     values: dict[str, JsonValue] = Field(default_factory=dict)
     skipped: list[str] = Field(default_factory=list)
+
+    @model_validator(mode='after')
+    def validate_quantity(self):
+        if not self.metadata.allow_multiple and self.quantity != 1:
+            raise ValueError('This action only allows one item')
+        return self
 
     @model_validator(mode='before')
     @classmethod

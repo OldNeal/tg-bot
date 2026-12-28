@@ -18,3 +18,14 @@ class BuffCardCall(BaseCall, prefix='bufc', full_name='buff_card'):
     page: int = 0
     token: str
     user_id: int = 0
+
+
+class OrganBuffPageCall(BaseCall, prefix='obp', full_name='organ_buff_page'):
+    context_ref: str
+    page: int = 0
+
+
+class OrganBuffCardCall(BaseCall, prefix='obc', full_name='organ_buff_card'):
+    context_ref: str
+    page: int = 0
+    token: str

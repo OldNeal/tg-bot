@@ -6,6 +6,10 @@ from app.tg.buttons.stats import StatsIKB
 from app.tg.callback.back_values import StatsBackValues
 from app.tg.fsm.state import StatsState
 from app.tg.fsm.utils import StatsFSM
+from app.tg.text.organ import OrganText
+from app.service.organ import QUEST_HISTORY_START
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 class StatsService(BaseService):
     logic_class: type[StatsLogic] = StatsLogic
@@ -35,6 +39,16 @@ class StatsService(BaseService):
         data = await self.logic.leaderboard(kind)
         return await self.answer([AnswerBody(
             text=self.text.leaderboard(kind, data), data=data, reply_markup=self.IKB.leaderboard(),
+        )])
+
+    async def quest_ranking(self, weeks_ago: int = 0):
+        today = datetime.now(ZoneInfo('Europe/Moscow')).date()
+        week_start = today - timedelta(days=today.weekday())
+        maximum = min(5200, max(0, (week_start - QUEST_HISTORY_START).days // 7))
+        weeks_ago = min(max(weeks_ago, 0), maximum)
+        data = await self.logic.quest_ranking(weeks_ago)
+        return await self.answer([AnswerBody(
+            text=OrganText.quest_ranking(data), reply_markup=self.IKB.quest_ranking(weeks_ago, maximum),
         )])
 
     async def paths(self, value: str | None = None, page: int | None = None, *, search_ref: str | None = None):

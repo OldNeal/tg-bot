@@ -4,6 +4,9 @@ from app.logic.utils import class_decor
 
 @class_decor
 class StatsLogic(BaseLogic):
+    async def quest_ranking(self, weeks_ago: int):
+        return await self.client.organ_quest_ranking(weeks_ago=weeks_ago, page=0, per_page=10)
+
     async def all(self):
         return await self.client.stats_all()
 

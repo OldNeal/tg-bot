@@ -1,5 +1,8 @@
 from app.command_metadata import COMMAND_METADATA
 from app.tg.callback.setting_list import OrganListCall
+from app.tg.callback.warehouse import WarehouseCall
+from app.tg.callback.recruit import RecruitCall, RecruitDeep
+from app.service.recruit import recruit_dispatch
 from telegram_click_aio.decorator import command
 from aiogram import F, Router
 from aiogram.enums import ChatType
@@ -47,6 +50,7 @@ from app.tg.callback.organ import (
     OrganSettingRedactCall,
     OrganSettingSubparameterCall,
     OrganSettingEditCall,
+    OrganQuestWarehouseCall,
     OrganSettingModeCall,
     OrganSettingGroupCall,
     OrganSettingGroupDefaultCall,
@@ -744,6 +748,11 @@ async def setting_edit_call(
     await service.edit_setting(callback_data.tag)
 
 
+@organ_router.callback_query(OrganQuestWarehouseCall.filter())
+async def quest_warehouse_call(callback: CallbackQuery, callback_data: OrganQuestWarehouseCall, service: OrganService):
+    await service.quest_warehouse(callback_data.page, callback_data.warehouse_id if callback_data.select else None)
+
+
 @organ_router.callback_query(OrganSettingSubparameterCall.filter())
 async def setting_subparameter_call(
     callback: CallbackQuery,
@@ -1308,7 +1317,15 @@ async def call(
 
 
 form_isolation = storage.create_isolation() if isinstance(storage, RedisStorage) else SimpleEventIsolation()
-PRIVATE_ENTRIES = {'chronicle', 'announcements'}
+PRIVATE_ENTRIES = {'chronicle', 'announcements', 'quest', 'warehouses'}
+
+
+@organ_router.callback_query(WarehouseCall.filter())
+async def warehouse(callback: CallbackQuery, callback_data: WarehouseCall, service: OrganService, state: FSMContext):
+    if await service.require_private():
+        return
+    async with form_isolation.lock(state.key):
+        await service.warehouse(callback_data)
 
 
 @organ_router.callback_query(OrganFeatureCall.filter())
@@ -1331,6 +1348,12 @@ async def dispatch_feature(callback_data: OrganFeatureCall, service: OrganServic
         await service.clear_input()
 
     match action:
+        case 'warehouses':
+            await service.warehouse(WarehouseCall(tg_id=service.tg_id, organ_id=object_id, action='list'))
+        case 'quest':
+            await service.quest(callback_data)
+        case 'quest_ranking':
+            await service.quest_ranking(callback_data)
         case 'chronicle':
             await service.chronicle(callback_data)
         case 'chron_restore':
@@ -1393,3 +1416,16 @@ async def organ_members_context_page(callback: CallbackQuery, callback_data: Org
 @organ_router.callback_query(OrganListContextPageCall.filter())
 async def organ_list_context_page(callback: CallbackQuery, callback_data: OrganListContextPageCall, service: OrganService):
     await service.list_context_page(callback_data.page, callback_data.context_ref)
+
+
+@organ_router.callback_query(RecruitCall.filter())
+async def recruit_callback(callback: CallbackQuery, callback_data: RecruitCall, service: OrganService, state: FSMContext):
+    async with form_isolation.lock(state.key):
+        await recruit_dispatch(service, callback_data)
+
+
+@organ_router.message(CommandStart(deep_link=True), F.chat.type == ChatType.PRIVATE, RecruitDeep.filter())
+async def recruit_private(message: Message, service: OrganService, state: FSMContext, action: str, ref: str):
+    if action in ('menu', 'org_menu', 'apply', 'invite'):
+        async with form_isolation.lock(state.key):
+            await recruit_dispatch(service, RecruitCall(tg_id=message.from_user.id, action=action, ref=ref))

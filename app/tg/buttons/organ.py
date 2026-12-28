@@ -1,6 +1,7 @@
+from app.tg.callback.recruit import RecruitCall
 from aiogram.types import CopyTextButton, InlineKeyboardButton, InlineKeyboardMarkup, DisabledButton
 
-from app.core.schemas import AnswerOrganChronicle
+from app.core.schemas import AnswerOrganChronicle, AnswerOrganQuestRanking
 from app.tg.buttons.base import BotIKB, MenuCall, CancelCall
 from app.tg.callback.base import BaseCall
 from app.tg.callback.organ import (OrganBackCall, 
@@ -42,6 +43,7 @@ from app.tg.callback.organ import (OrganBackCall,
                                         OrganDeleteCall,
                                         OrganFeatureAction,
                                         OrganFeatureCall)
+from app.tg.callback.buffs import OrganBuffPageCall
 from app.tg.callback.back_values import OrganBackValues
 from app.tg.callback.main import MainInfoByIdCall, MainInfoFromMemberCall, MainInfoFromListMemberCall
 from app.tg.deep.base import MenuDeep, OrganFeatureDeep
@@ -61,7 +63,7 @@ class OrganIKB(BotIKB):
     def ogr_name(self, name: str, ogr: int = 30):
         return f'{name[:ogr+1]}...' if len(name) > ogr else f'{name}'
 
-    def info(self, data: AnswerOrganInfo, where: str | None = None, *, back_callback: str | None = None, card_ref: str | None = None) -> InlineKeyboardMarkup:
+    def info(self, data: AnswerOrganInfo, where: str | None = None, *, back_callback: str | None = None, card_ref: str | None = None, buff_ref: str | None = None) -> InlineKeyboardMarkup:
         organ_id = data.organ.id
         permissions = data.for_buttons
         is_own_organ = permissions is not None and permissions.is_member and organ_id == permissions.organ_id
@@ -78,12 +80,20 @@ class OrganIKB(BotIKB):
         if permissions and is_own_organ:
             sections = [
                 section('📜 Летопись', 'chronicle'),
+                section('🎯 Квест недели', 'quest'),
+                section('📦 Склады', 'warehouses'),
+                button('✨ Эффекты', OrganBuffPageCall(context_ref=buff_ref or '', tg_id=self.tg_id)),
             ]
             if permissions.is_send_announcement:
                 sections.append(section('📣 Объявления', 'announcements'))
             self.builder.row(*sections, width=2)
+            if permissions.is_organ_invitation_list or permissions.is_review_application:
+                self.builder.row(button('📨 Приглашения и заявки', RecruitCall(action='org_menu', tg_id=self.tg_id)))
 
-        if permissions and not permissions.is_member:
+        if permissions and not permissions.is_member and permissions.is_apply:
+            self.builder.row(button('📝 Подать заявку', RecruitCall(action='apply', ref=str(organ_id), tg_id=self.tg_id)))
+
+        if permissions and not permissions.is_member and permissions.is_join_organ:
             self.builder.row(button(
                 '🚪 Вступить в организацию',
                 OrganLoginCall(organ_id=organ_id, tg_id=self.tg_id),
@@ -146,7 +156,7 @@ class OrganIKB(BotIKB):
 
     def member(self, data: AnswerMemberInfo, *, from_info: bool = False, from_members: bool = False, back_callback: BaseCall | None = None):
         row = []
-        telegram = data.purpose.telegram
+        telegram = data.purpose.telegram if data.purpose else None
         if telegram and data.member and data.for_buttons and data.member.organ_id == data.for_buttons.organ_id:
             if data.for_buttons.is_redact_rank and telegram.tg_id != self.tg_id:
                 self.builder.button(text='➕ Повысить', callback_data=OrganRankRedactCall(operation='up', purpose_tg_id=telegram.tg_id, tg_id=self.tg_id))
@@ -158,6 +168,10 @@ class OrganIKB(BotIKB):
                 self.builder.button(text='👑 Передать организацию', callback_data=OrganGiveCall(purpose_tg_id=telegram.tg_id, tg_id=self.tg_id))
             if data.for_buttons.is_kick and telegram.tg_id != self.tg_id:
                 self.builder.button(text='🚪 Выгнать', callback_data=OrganKickCall(purpose_tg_id=telegram.tg_id, tg_id=self.tg_id))
+        if (data.for_buttons and data.for_buttons.is_invite and not data.member and data.purpose
+                and data.purpose.user_id != data.user.user_id):
+            self.builder.button(text='📨 Пригласить в организацию', callback_data=RecruitCall(action='invite', ref=str(data.purpose.user_id), tg_id=self.tg_id))
+            row.append(1)
         if telegram and not from_info:
             profile_callback = MainInfoFromMemberCall(user_id=data.purpose.user_id, tg_id=self.tg_id)
             if from_members and isinstance(back_callback, OrganMembersContextPageCall):
@@ -340,6 +354,7 @@ class OrganIKB(BotIKB):
 
     def menu(self):
         self.builder.button(text='🃏 Моя организация', callback_data=OrganMyCall(tg_id=self.tg_id))
+        self.builder.button(text='📨 Приглашения и заявки', callback_data=RecruitCall(action='menu', tg_id=self.tg_id))
         self.builder.button(text='🔎 Найти организацию', callback_data=OrganBackCall(where=OrganBackValues.search, tg_id=self.tg_id))
         self.builder.button(text='📜 Все организации', callback_data=OrganBackCall(where=OrganBackValues.list, tg_id=self.tg_id))
         self.builder.button(text='🏆 Топ организаций', callback_data=OrganBackCall(where=OrganBackValues.top, tg_id=self.tg_id))
@@ -393,6 +408,19 @@ class OrganIKB(BotIKB):
 
     def feature_private(self, entry: OrganFeatureDeep | None) -> None:
         self.builder.button(text='Открыть в личке', url=(entry or MenuDeep()).url())
+
+    def quest(self, organ_id: int):
+        self.feature_button('🏆 Рейтинг', 'quest_ranking', organ_id)
+        self.feature_organ_back(organ_id)
+        return self.builder.adjust(1).as_markup()
+
+    def quest_ranking(self, data: AnswerOrganQuestRanking | None, organ_id: int, weeks_ago: int, max_weeks_ago: int):
+        if weeks_ago < max_weeks_ago:
+            self.feature_button('⬅️ Предыдущая неделя', 'quest_ranking', organ_id, 0, weeks_ago + 1)
+        if weeks_ago > 0:
+            self.feature_button('➡️ Следующая неделя', 'quest_ranking', organ_id, 0, weeks_ago - 1)
+        self.feature_button('↩️ К квесту', 'quest', organ_id)
+        return self.builder.as_markup()
 
     def chronicle(self, data: AnswerOrganChronicle, event_filter: int, *, show_restore: bool = False):
         organ_id, page = data.organ_id, data.page

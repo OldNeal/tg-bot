@@ -431,7 +431,7 @@ class ItemService(BaseService):
             raise ItemUseUnavailableError()
         [tag] = matches
         draft = ItemActionDraft(id=uuid4().hex, action=tag, stack_id=stacks[0].id, metadata=actions[tag])
-        maximum = min(MAX_ITEM_VALUE, max(stack.quantity for stack in stacks))
+        maximum = min(MAX_ITEM_VALUE, max(stack.quantity for stack in stacks)) if draft.metadata.allow_multiple else 1
         if maximum > 1:
             [prompt] = await self.answer([AnswerBody(
                 text=self.text.action_quantity(item, maximum, is_reply=self.chat.type != ChatType.PRIVATE),
@@ -460,7 +460,7 @@ class ItemService(BaseService):
         stacks = [stack for stack in item.stacks or [] if stack.quantity > 0]
         if not stacks:
             raise ItemUseUnavailableError()
-        maximum = min(MAX_ITEM_VALUE, max(stack.quantity for stack in stacks))
+        maximum = min(MAX_ITEM_VALUE, max(stack.quantity for stack in stacks)) if draft.metadata.allow_multiple else 1
         quantity = parse_item_quantity(self.message.text or '', maximum)
         stack = next(stack for stack in stacks if stack.quantity >= quantity)
         updated = draft.model_copy(update={'id': uuid4().hex, 'stack_id': stack.id, 'quantity': quantity})
@@ -590,6 +590,8 @@ class ItemService(BaseService):
                     return
                 if await self.fsm.get_state() != ItemState.action_confirm.state:
                     return
+                if not draft.metadata.allow_multiple and draft.quantity != 1:
+                    raise ItemUseUnavailableError()
                 arguments = {
                     key: value for key, value in draft.values.items()
                     if draft.metadata.arguments[key].location == 'arguments'

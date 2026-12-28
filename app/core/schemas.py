@@ -3,6 +3,7 @@ from __future__ import annotations
 import inspect
 import typing
 import decimal
+import datetime
 import enum
 
 import pydantic
@@ -16,6 +17,7 @@ class PingResponse(pydantic.BaseModel):
 class BuffSource(pydantic.BaseModel):
     scope: typing.Literal['personal', 'organization', 'chat', 'global', 'system']
     source: str
+    source_description: str | None = None
     bonus: str
     expires_at: str | None
     remaining_uses: int | None
@@ -1102,6 +1104,39 @@ class OrganInfo(pydantic.BaseModel):
     custom_emodzi_id: typing.Optional[str | None] = None
     member_counts: int = 0
     created_at: str
+
+
+class OrganQuestWeek(pydantic.BaseModel):
+    week_start: datetime.date
+    week_end: datetime.date
+    code: str
+    name: str
+    kind: typing.Literal['answers', 'team', 'activity']
+    target: int
+    participants: int
+    reward: int
+
+
+class OrganQuestResult(pydantic.BaseModel):
+    organ_id: int
+    organ_name: str
+    points: int
+    completions: int
+    progress: int
+
+
+class AnswerOrganQuest(OrganQuestResult):
+    quest: OrganQuestWeek
+    contributions: dict[int, int]
+    warehouse_id: int | None
+    reward_item: ItemInfo
+
+
+class AnswerOrganQuestRanking(pydantic.BaseModel):
+    quest: OrganQuestWeek
+    results: list[OrganQuestResult]
+    page: Page
+    count: int
 
 
 class OrganInvitation(pydantic.BaseModel):

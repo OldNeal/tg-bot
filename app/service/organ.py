@@ -1,8 +1,11 @@
 from app.service.setting_list import SettingListMixin
+from app.service.warehouse import WarehouseMixin
 from app.validate.setting_list import is_list_setting
 from app.tg.callback.setting_list import OrganListCall
 import json, json5
 from secrets import randbelow
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from aiogram.enums import ChatType
 from aiogram.exceptions import TelegramAPIError
@@ -22,7 +25,10 @@ from app.tg.callback.organ import (
     OrganChronicleEventCall,
     OrganFeatureCall,
     OrganBackCall,
+    OrganQuestWarehouseCall,
+    OrganSettingCall,
 )
+from aiogram.types import InlineKeyboardButton
 from app.tg.deep.base import OrganFeatureDeep
 from app.exception.organ import OrganPermissioError
 from app.exception.base import CoreError, JSONEnterError
@@ -30,9 +36,10 @@ from app.tg.settings import coerce_setting_input, is_setting_available, selected
 
 PAGE_SIZE = 8
 EVENT_TYPES = tuple(organ_text.EVENTS)
+QUEST_HISTORY_START = date(2027, 1, 4)
 
 
-class OrganService(SettingListMixin, BaseService):
+class OrganService(WarehouseMixin, SettingListMixin, BaseService):
     list_callback = OrganListCall
     list_state = OrganState.setting_list_input.state
 
@@ -102,11 +109,12 @@ class OrganService(SettingListMixin, BaseService):
         if back_callback and not isinstance(back_callback, str):
             back_callback = back_callback.pack()
         card_ref = await self.fsm.remember_navigation(card_back=back_callback) if back_callback else None
+        buff_ref = await self.fsm.remember_navigation(organ_id=data.organ.id, card_ref=card_ref)
         return await self.answer([
             AnswerBody(
                 text=self.text(data).info,
                 data=data,
-                reply_markup=self.IKB.info(data, where=where, back_callback=back_callback, card_ref=card_ref),
+                reply_markup=self.IKB.info(data, where=where, back_callback=back_callback, card_ref=card_ref, buff_ref=buff_ref),
             )
         ])
 
@@ -513,6 +521,8 @@ class OrganService(SettingListMixin, BaseService):
         ), None)
         if parameter is None or parameter.is_hidden or not parameter.is_redact:
             return await self.get_settings(is_json=False)
+        if tag == 'quest_warehouse_id':
+            return await self.quest_warehouse()
         if parameter.subparameters:
             return await self.setting_subparameters(tag)
         if is_list_setting(parameter):
@@ -537,6 +547,43 @@ class OrganService(SettingListMixin, BaseService):
             text=f'✒️ Введите новое значение для «{parameter.name}»',
             reply_markup=self.IKB.settings_text_prompt(tag, not parameter.is_default_value),
         )])
+
+    async def quest_warehouse(self, page: int = 0, warehouse_id: int | None = None):
+        data = await self.logic.settings_detail()
+        parameter = next((p for group in data.settings.groups for p in group.parametrs
+                          if p.tag == 'quest_warehouse_id' and p.is_redact and not p.is_hidden), None)
+        if parameter is None:
+            return await self.get_settings(is_json=False)
+        warehouses = list(await self.logic.warehouses())
+        if warehouse_id is not None:
+            if warehouse_id and not any(w.id == warehouse_id for w in warehouses):
+                raise CoreError('Склад недоступен. Откройте список заново.')
+            await self.logic.settings_redact({'quest_warehouse_id': warehouse_id or None})
+            return await self.get_settings(is_json=False, group_tag=parameter.group)
+        total = max(1, (len(warehouses) + 7) // 8)
+        page = min(max(page, 0), total - 1)
+        for warehouse in warehouses[page * 8:(page + 1) * 8]:
+            marker = '✅ ' if parameter.value == warehouse.id else ''
+            call = OrganQuestWarehouseCall(tg_id=self.tg_id, warehouse_id=warehouse.id, select=True)
+            self.IKB.builder.row(InlineKeyboardButton(
+                text=f'{marker}📦 {warehouse.name} · №{warehouse.id}'[:64], callback_data=call.pack(),
+            ))
+        navigation = []
+        for label, number in [('⬅️', page - 1), ('➡️', page + 1)]:
+            if 0 <= number < total:
+                call = OrganQuestWarehouseCall(tg_id=self.tg_id, page=number)
+                navigation.append(InlineKeyboardButton(text=label, callback_data=call.pack()))
+        if navigation:
+            self.IKB.builder.row(*navigation)
+        default = OrganQuestWarehouseCall(tg_id=self.tg_id, select=True)
+        self.IKB.builder.row(InlineKeyboardButton(
+            text=f'{"✅ " if parameter.value is None else ""}⚙️ По умолчанию', callback_data=default.pack(),
+        ))
+        self.IKB.builder.row(InlineKeyboardButton(
+            text='↩️ К настройкам', callback_data=OrganSettingCall(tg_id=self.tg_id).pack(),
+        ))
+        text = '📦 Выберите склад для наград за квесты' if warehouses else '📦 Доступных складов пока нет'
+        return await self.answer([AnswerBody(text=text, reply_markup=self.IKB.builder.as_markup())])
 
     async def redact_setting_text(self):
         tag = await self.fsm.get_value('setting_tag')
@@ -782,6 +829,28 @@ class OrganService(SettingListMixin, BaseService):
         permissions = await self.logic.button_permissions()
         return permissions.is_give and permissions.organ_id == organ_id
 
+    async def quest(self, call: OrganFeatureCall):
+        data = await self.logic.quest()
+        if data.organ_id != call.object_id:
+            raise CoreError('Организация изменилась. Откройте карточку заново.')
+        return await self.answer([AnswerBody(
+            text=self.text.quest(data), reply_markup=self.IKB.quest(data.organ_id),
+        )])
+
+    async def quest_ranking(self, call: OrganFeatureCall):
+        permissions = await self.logic.button_permissions()
+        if not permissions.is_member or permissions.organ_id != call.object_id:
+            raise CoreError('Организация изменилась. Откройте карточку заново.')
+        today = datetime.now(ZoneInfo('Europe/Moscow')).date()
+        week_start = today - timedelta(days=today.weekday())
+        max_weeks_ago = min(5200, max(0, (week_start - QUEST_HISTORY_START).days // 7))
+        weeks_ago = min(call.event_filter, max_weeks_ago)
+        data = await self.logic.quest_ranking(weeks_ago, 0)
+        return await self.answer([AnswerBody(
+            text=self.text.quest_ranking(data),
+            reply_markup=self.IKB.quest_ranking(data, call.object_id, weeks_ago, max_weeks_ago),
+        )])
+
     async def chronicle(self, call: OrganFeatureCall, *, show_restore: bool = True):
         event_type = EVENT_TYPES[call.event_filter - 1] if 0 < call.event_filter <= len(EVENT_TYPES) else None
         data = await self.logic.chronicle(
@@ -898,6 +967,8 @@ class OrganService(SettingListMixin, BaseService):
         )
 
     async def enter(self, raw: str):
+        if await self.feature_fsm.get_value('action') == 'warehouse':
+            return await self.warehouse_input(raw)
         if await self.feature_fsm.get_value('action') != 'announce':
             await self.clear_input()
             raise CoreError('Откройте раздел и начните заново.')

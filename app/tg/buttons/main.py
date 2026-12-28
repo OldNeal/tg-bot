@@ -79,9 +79,9 @@ class MainIKB(BotIKB):
             return InlineKeyboardButton(text=text, callback_data=callback.pack())
 
         cards = []
+        if purpose and not from_member and (data.member or purpose.user_id != data.user.user_id):
+            cards.append(button('🏛 Участник', OrganMemberFromInfoCall(user_id=purpose.user_id, tg_id=self.tg_id)))
         if telegram:
-            if data.member and not from_member:
-                cards.append(button('🏛 Участник', OrganMemberFromInfoCall(user_id=purpose.user_id, tg_id=self.tg_id)))
             cards.append(button('🔮 Потусторонний', BeyonderInfoByIdCall(user_id=purpose.user_id, tg_id=self.tg_id, origin='info')))
         if cards:
             self.builder.row(*cards)
