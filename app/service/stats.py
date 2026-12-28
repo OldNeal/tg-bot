@@ -104,3 +104,23 @@ class StatsService(BaseService):
     async def back_paths(self):
         await self.fsm.remove_value('value')
         return await self.paths()
+
+    async def sequences(self):
+        return await self.answer([AnswerBody(text=self.text.sequences(), reply_markup=self.IKB.sequences())])
+
+    async def sequence_beyonders(self, sequence: int | None = None, page: int | None = None):
+        if sequence is None:
+            sequence = await self.fsm.get_value('sequence')
+            if sequence is None:
+                return await self.sequences()
+        if not -1 <= sequence <= 9:
+            return await self.sequences()
+        if page is None:
+            page = await self.fsm.get_value('sequence_page', 0)
+        data = await self.logic.sequence_beyonders(sequence, max(0, page))
+        page, max_page = data.page.number, data.page.max
+        await self.fsm.update_data(sequence=sequence, sequence_page=page)
+        return await self.answer([AnswerBody(
+            text=self.text.sequence_beyonders(sequence, data.count, page, max_page), data=data,
+            reply_markup=self.IKB.sequence_beyonders(data.beyonders, sequence, page, max_page),
+        )])

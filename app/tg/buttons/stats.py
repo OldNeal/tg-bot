@@ -1,10 +1,11 @@
 from aiogram.types import CopyTextButton, InlineKeyboardButton, InlineKeyboardMarkup, DisabledButton
 
 from app.tg.buttons.base import BotIKB, MenuCall, CancelCall
-from app.tg.callback.stats import StatsBackCall, StatsLeaderboardCall, StatsSearchPageCall, StatsPathsCall, StatsQuestRankingCall
-from app.tg.callback.beyonder import BeyonderListPageCall
+from app.tg.callback.stats import StatsBackCall, StatsLeaderboardCall, StatsSearchPageCall, StatsPathsCall, StatsQuestRankingCall, StatsSequencesCall, StatsSequencePageCall
+from app.tg.callback.beyonder import BeyonderListPageCall, BeyonderInfoByIdCall
 from app.tg.callback.back_values import StatsBackValues
 from app.tg.text.stats import LEADERBOARD_TITLES
+from app.tg.text.base import BaseText
 from app.validate.core import AnswerPathInfo
 
 class StatsIKB(BotIKB):    
@@ -13,6 +14,7 @@ class StatsIKB(BotIKB):
 
     def all(self):
         self.builder.button(text='🔍 Статистика путей', callback_data=StatsPathsCall(tg_id=self.tg_id))
+        self.builder.button(text='🧪 По последовательности', callback_data=StatsSequencesCall(tg_id=self.tg_id))
         self.builder.button(text='🏆 Рейтинги', callback_data=StatsLeaderboardCall(tg_id=self.tg_id))
         self.builder.button(text='↩️ В главное меню', callback_data=MenuCall(where='main', tg_id=self.tg_id))
         return self.builder.adjust(1).as_markup()
@@ -71,4 +73,35 @@ class StatsIKB(BotIKB):
         self.builder.row(InlineKeyboardButton(text='🔍 Поискать ещё раз', callback_data=StatsPathsCall(tg_id=self.tg_id).pack()))
         if where:
             self.builder.row(InlineKeyboardButton(text='↩️ Назад', callback_data=StatsBackCall(where=where, tg_id=self.tg_id).pack()))
+        return self.builder.as_markup()
+
+    def sequences(self):
+        for sequence in range(-1, 10):
+            label = '🏵 ВД' if sequence == -1 else f'С{sequence}'
+            self.builder.button(text=label, callback_data=StatsSequencePageCall(sequence=sequence, page=0, tg_id=self.tg_id))
+        self.builder.adjust(2)
+        self.builder.row(InlineKeyboardButton(text='↩️ К статистике', callback_data=StatsBackCall(where=StatsBackValues.all, tg_id=self.tg_id).pack()))
+        return self.builder.as_markup()
+
+    def sequence_beyonders(self, beyonders, sequence: int, page: int, max_page: int):
+        for data in beyonders:
+            if not data.purpose:
+                continue
+            name = BaseText.answer_user_name(data.purpose)
+            path = (data.beyonder.seq_name if sequence == -1 else data.beyonder.path_name) if data.beyonder else None
+            suffix = f' — {path[:30]}' if path else ''
+            label = f'{name[:64 - len(suffix)]}{suffix}'
+            self.builder.button(
+                text=label,
+                callback_data=BeyonderInfoByIdCall(user_id=data.purpose.user_id, tg_id=self.tg_id, origin='stats_sequence'),
+            )
+        self.builder.adjust(1)
+        navigation = []
+        if page > 0:
+            navigation.append(InlineKeyboardButton(text='⬅️', callback_data=StatsSequencePageCall(sequence=sequence, page=page-1, tg_id=self.tg_id).pack()))
+        if page + 1 < max_page:
+            navigation.append(InlineKeyboardButton(text='➡️', callback_data=StatsSequencePageCall(sequence=sequence, page=page+1, tg_id=self.tg_id).pack()))
+        if navigation:
+            self.builder.row(*navigation)
+        self.builder.row(InlineKeyboardButton(text='↩️ К последовательностям', callback_data=StatsSequencesCall(tg_id=self.tg_id).pack()))
         return self.builder.as_markup()

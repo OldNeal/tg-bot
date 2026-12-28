@@ -100,6 +100,7 @@ class QuestionText(BaseText):
                 if data.remaining > 0
                 else '😢 Исчерпан лимит ответов на вопросы'
             ),
+            f'🏆 Награда за правильный ответ: {data.correct_answer_reward} очков активности.',
             '⛅ Лимиты сбрасываются каждый день',
         ]).blockquote()
 

@@ -354,6 +354,12 @@ class AnswerBeyonderList(pydantic.BaseModel):
     count: int = 0
 
 
+class AnswerSequenceBeyonders(pydantic.BaseModel):
+    beyonders: list["AnswerBeyonderInfo"]
+    count: int
+    page: "Page"
+
+
 class AnswerBeyonderSistemInfo(pydantic.BaseModel):
     get_activity_points_limit: int
     sequences: list["SequenceInfo"]
@@ -695,6 +701,7 @@ class AnswerQuestionLimit(pydantic.BaseModel):
     limit: int = 0
     remaining: int = 0
     ttl: int = 0
+    correct_answer_reward: int = 0
 
 
 class SimilarQuestion(pydantic.BaseModel):

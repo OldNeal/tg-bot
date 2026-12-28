@@ -11,6 +11,7 @@ class OrganBackValues(BackValues):
     top = 'organ_top'
 
 class BeyonderBackValues(BackValues):
+    stats_sequence = 'stats_sequence'
     list = 'beyonder_list'
     info = 'beyonder_info'
 

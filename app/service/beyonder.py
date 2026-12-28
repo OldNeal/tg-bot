@@ -31,6 +31,7 @@ class BeyonderService(BaseService):
             await self.fsm.update_data(back_where={
                 'info': BeyonderBackValues.info,
                 'list': BeyonderBackValues.list,
+                'stats_sequence': BeyonderBackValues.stats_sequence,
             }.get(origin))
         data = await self.logic.info(purpose_tg_id=purpose_tg_id, user_id=user_id)
         back_where = await self.fsm.get_value('back_where')

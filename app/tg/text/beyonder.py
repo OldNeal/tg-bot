@@ -181,7 +181,7 @@ class BeyonderText(BaseText):
                     beyonder.append('📖 Метод действия изучен полностью')
 
         madness = self.data.madness
-        if user.tg_id == tg_id and madness is not None:
+        if user and user.tg_id == tg_id and madness is not None:
             threshold = madness.threshold if madness.threshold is not None else '—'
             beyonder.append(f'🌀 Безумие: {madness.points} / {threshold}')
             beyonder.extend(self.madness_details(madness))
@@ -192,10 +192,13 @@ class BeyonderText(BaseText):
                 if until > datetime.now(timezone.utc):
                     beyonder.append(f'🛡 Защита до: {until.astimezone(timezone.utc).strftime("%d.%m.%Y %H:%M UTC")}')
 
-        return self.user_mention(self.data.purpose) + self.html(self.html.joined([
-            f'🏷 ID: {user.tg_id} ({self.data.purpose.user_id})',
-            f'🔗 Имя пользователя: {self.html(user.username or '❌').escape().openmessage(user.tg_id)}'
-            ] + beyonder)).blockquote()
+        identity = [f'🏷 ID: {self.data.purpose.user_id}']
+        if user:
+            identity = [
+                f'🏷 ID: {user.tg_id} ({self.data.purpose.user_id})',
+                f'🔗 Имя пользователя: {self.html(user.username or '❌').escape().openmessage(user.tg_id)}',
+            ]
+        return self.user_mention(self.data.purpose) + self.html(self.html.joined(identity + beyonder)).blockquote()
     
     @property
     def info(self):

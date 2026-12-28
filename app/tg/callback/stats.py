@@ -25,3 +25,11 @@ class StatsQuestRankingCall(BaseCall, prefix='sqr', full_name='stats_quest_ranki
 
 class StatsSearchPageCall(SearchPageCall, prefix='sps', full_name='stats_search_page'):
     pass
+
+
+class StatsSequencesCall(BaseCall, prefix='ssq', full_name='stats_sequences'):
+    pass
+
+
+class StatsSequencePageCall(PageCall, prefix='ssqp', full_name='stats_sequence_page'):
+    sequence: int

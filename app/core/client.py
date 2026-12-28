@@ -1761,3 +1761,13 @@ async def main_endpoint(result: schemas.AnswerMain | schemas.BaseExceptionRespon
 @client.get('/beyonder/upseq/preview', response_map={200: schemas.PromotionPreview, 403: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 430: schemas.BaseExceptionResponse, 432: schemas.BaseExceptionResponse, 433: schemas.BaseExceptionResponse, 434: schemas.BaseExceptionResponse, 439: schemas.BaseExceptionResponse, 453: schemas.BaseExceptionResponse, 454: schemas.BaseExceptionResponse, 455: schemas.BaseExceptionResponse, 456: schemas.BaseExceptionResponse, 457: schemas.BaseExceptionResponse, 471: schemas.BaseExceptionResponse, 472: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
 async def beyonder_promotion_preview(result: schemas.PromotionPreview | schemas.BaseExceptionResponse | schemas.HTTPValidationError, path_name: str | None = None, seq: int | None = None):
     return result
+
+
+@client.get("/stats/beyonders/{sequence}", response_map={200: schemas.AnswerSequenceBeyonders, 400: schemas.BaseExceptionResponse, 403: schemas.BaseExceptionResponse, 475: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
+async def stats_sequence_beyonders(
+    result: schemas.AnswerSequenceBeyonders | schemas.BaseExceptionResponse,
+    sequence: int,
+    page: int = 0,
+    per_page: int = 5,
+) -> schemas.AnswerSequenceBeyonders | schemas.BaseExceptionResponse:
+    return result

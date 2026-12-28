@@ -114,3 +114,14 @@ class StatsText(BaseText):
         sections = [title, cls.html.joined(details),
                     cls.html.joined(entries).blockquote() if entries else 'Пока нет данных для рейтинга.']
         return cls.html.joined(sections, sep='\n\n')
+
+    @classmethod
+    def sequences(cls):
+        return '🧪 Выберите последовательность'
+
+    @classmethod
+    def sequence_beyonders(cls, sequence: int, count: int, page: int, max_page: int):
+        title = '🏵 Великие Древние' if sequence == -1 else f'🧪 Последовательность {sequence}'
+        header = f'{title} {cls.page_text(page, max_page)}'.strip()
+        summary = f'Потусторонних: {count}' if count else 'Потусторонних на этой последовательности пока нет.'
+        return header + cls.html(summary).blockquote()

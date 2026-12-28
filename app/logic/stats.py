@@ -15,3 +15,6 @@ class StatsLogic(BaseLogic):
 
     async def search_path(self, value: str, page: int | None = None):
         return await self.client.search_path(value, page=page)
+
+    async def sequence_beyonders(self, sequence: int, page: int = 0):
+        return await self.client.stats_sequence_beyonders(sequence=sequence, page=page, per_page=5)

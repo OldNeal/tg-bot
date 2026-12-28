@@ -66,7 +66,7 @@ class BeyonderIKB(BotIKB):
             navigation = [button('↩️ Назад', main_card)]
         else:
             navigation = [button('🪪 Главная карточка', main_card)]
-            if where == BeyonderBackValues.list:
+            if where in (BeyonderBackValues.list, BeyonderBackValues.stats_sequence):
                 navigation.append(button('↩️ К списку', BeyonderBackCall(where=where, tg_id=self.tg_id)))
         self.builder.row(*navigation)
         return self.builder.as_markup()

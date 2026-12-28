@@ -8,8 +8,9 @@ from app.service.stats import StatsService
 from app.service.utils import DEFAULT_BOT_ERROR_HANDLER
 from app.tg.args import Optionals
 from app.tg.callback.base import MenuCall
-from app.tg.callback.stats import StatsBackCall, BackCall, StatsLeaderboardCall, StatsPageCall, StatsPathsCall, StatsSearchPageCall, StatsQuestRankingCall
-from app.tg.callback.back_values import StatsBackValues
+from app.tg.callback.stats import StatsBackCall, BackCall, StatsLeaderboardCall, StatsPageCall, StatsPathsCall, StatsSearchPageCall, StatsQuestRankingCall, StatsSequencesCall, StatsSequencePageCall
+from app.tg.callback.back_values import StatsBackValues, BeyonderBackValues
+from app.tg.callback.beyonder import BeyonderBackCall
 from app.tg.fsm.state import StatsState
 from app.tg.middlewares import ServiceMiddleware
 
@@ -106,3 +107,18 @@ async def text_state(
 @stats_router.callback_query(StatsSearchPageCall.filter())
 async def paths_page_call(callback: CallbackQuery, callback_data: StatsSearchPageCall, service: StatsService):
     await service.paths(page=callback_data.page, search_ref=callback_data.search_ref)
+
+
+@stats_router.callback_query(StatsSequencesCall.filter())
+async def sequences_call(callback: CallbackQuery, service: StatsService):
+    await service.sequences()
+
+
+@stats_router.callback_query(StatsSequencePageCall.filter())
+async def sequence_page_call(callback: CallbackQuery, callback_data: StatsSequencePageCall, service: StatsService):
+    await service.sequence_beyonders(callback_data.sequence, callback_data.page)
+
+
+@stats_router.callback_query(BeyonderBackCall.filter(F.where == BeyonderBackValues.stats_sequence))
+async def sequence_back_call(callback: CallbackQuery, service: StatsService):
+    await service.sequence_beyonders()
