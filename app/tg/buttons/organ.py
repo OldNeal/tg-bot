@@ -46,7 +46,6 @@ from app.tg.callback.organ import (OrganBackCall,
 from app.tg.callback.buffs import OrganBuffPageCall
 from app.tg.callback.back_values import OrganBackValues
 from app.tg.callback.main import MainInfoByIdCall, MainInfoFromMemberCall, MainInfoFromListMemberCall
-from app.tg.deep.base import MenuDeep, OrganFeatureDeep
 from app.validate.core import OrganSettingValidate, AnswerMemberInfo, OrganInfo, AnswerOrganInfo
 from app.tg.settings import is_setting_available, selected_setting_group, values_by_tag
 
@@ -405,9 +404,6 @@ class OrganIKB(BotIKB):
             text='↩️ К организации',
             callback_data=OrganInfoCall(tg_id=self.tg_id, organ_id=organ_id),
         )
-
-    def feature_private(self, entry: OrganFeatureDeep | None) -> None:
-        self.builder.button(text='Открыть в личке', url=(entry or MenuDeep()).url())
 
     def quest(self, organ_id: int):
         self.feature_button('🏆 Рейтинг', 'quest_ranking', organ_id)

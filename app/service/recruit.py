@@ -7,7 +7,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from app.service.base import AnswerBody
 from app.tg.callback.base import MenuCall
 from app.tg.callback.organ import OrganInfoCall
-from app.tg.callback.recruit import RecruitCall, RecruitDeep
+from app.tg.callback.recruit import RecruitCall
 from app.tg.text.organ import chronicle_date
 
 
@@ -39,9 +39,6 @@ async def show(service, text, rows):
 
 
 async def recruit_dispatch(service, call):
-    entry = RecruitDeep(action=call.action, ref=call.ref) if call.action in ('menu', 'org_menu', 'invite', 'apply') else None
-    if await service.require_private(entry):
-        return
     await service.clear_input()
     action, scope, ref, page = call.action, call.scope, call.ref, call.page
     if action == 'menu':

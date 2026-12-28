@@ -1317,13 +1317,11 @@ async def call(
 
 
 form_isolation = storage.create_isolation() if isinstance(storage, RedisStorage) else SimpleEventIsolation()
-PRIVATE_ENTRIES = {'chronicle', 'announcements', 'quest', 'warehouses'}
+FEATURE_ENTRIES = {'chronicle', 'announcements', 'quest', 'warehouses'}
 
 
 @organ_router.callback_query(WarehouseCall.filter())
 async def warehouse(callback: CallbackQuery, callback_data: WarehouseCall, service: OrganService, state: FSMContext):
-    if await service.require_private():
-        return
     async with form_isolation.lock(state.key):
         await service.warehouse(callback_data)
 
@@ -1332,11 +1330,6 @@ async def warehouse(callback: CallbackQuery, callback_data: WarehouseCall, servi
 async def feature(
     callback: CallbackQuery, callback_data: OrganFeatureCall, service: OrganService, state: FSMContext,
 ):
-    entry = None
-    if callback_data.action in PRIVATE_ENTRIES:
-        entry = OrganFeatureDeep(action=callback_data.action, object_id=callback_data.object_id)
-    if await service.require_private(entry):
-        return
     async with form_isolation.lock(state.key):
         await dispatch_feature(callback_data, service)
 
@@ -1374,7 +1367,7 @@ async def dispatch_feature(callback_data: OrganFeatureCall, service: OrganServic
 async def open_private(
     message: Message, service: OrganService, state: FSMContext, action: OrganFeatureAction, object_id: int,
 ):
-    if action in PRIVATE_ENTRIES:
+    if action in FEATURE_ENTRIES:
         async with form_isolation.lock(state.key):
             await dispatch_feature(OrganFeatureCall(
                 tg_id=message.from_user.id, action=action, object_id=object_id,
@@ -1386,14 +1379,12 @@ async def chronicle_event(
     callback: CallbackQuery, callback_data: OrganChronicleEventCall,
     service: OrganService, state: FSMContext,
 ):
-    if await service.require_private():
-        return
     async with form_isolation.lock(state.key):
         await service.clear_input()
         await service.chronicle_event(callback_data)
 
 
-@organ_router.message(OrganFeaturesState.input, F.chat.type == ChatType.PRIVATE, F.text, ~F.text.startswith('/'))
+@organ_router.message(OrganFeaturesState.input, F.text, ~F.text.startswith('/'))
 async def enter(message: Message, service: OrganService, state: FSMContext):
     async with form_isolation.lock(state.key):
         if await state.get_state() == OrganFeaturesState.input.state:

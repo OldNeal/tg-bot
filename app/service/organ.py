@@ -7,9 +7,8 @@ from secrets import randbelow
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from aiogram.enums import ChatType
 from aiogram.exceptions import TelegramAPIError
-from aiogram.types import Message
+from aiogram.types import InlineKeyboardButton, Message
 
 from app.core import schemas
 
@@ -28,8 +27,6 @@ from app.tg.callback.organ import (
     OrganQuestWarehouseCall,
     OrganSettingCall,
 )
-from aiogram.types import InlineKeyboardButton
-from app.tg.deep.base import OrganFeatureDeep
 from app.exception.organ import OrganPermissioError
 from app.exception.base import CoreError, JSONEnterError
 from app.tg.settings import coerce_setting_input, is_setting_available, selected_setting_group, values_by_tag
@@ -809,16 +806,10 @@ class OrganService(WarehouseMixin, SettingListMixin, BaseService):
     def feature_fsm(self) -> OrganFeaturesFSM:
         return OrganFeaturesFSM(self.state)
 
-    async def screen(self, text: str, *, edit_message: bool | None = None, columns: int = 1):
+    async def screen(self, text: str, *, columns: int = 1):
         return await self.answer([AnswerBody(
-            text=text, reply_markup=self.IKB.builder.adjust(columns).as_markup(), edit_message=edit_message,
+            text=text, reply_markup=self.IKB.builder.adjust(columns).as_markup(),
         )])
-
-    async def require_private(self, entry: OrganFeatureDeep | None = None):
-        if self.chat.type == ChatType.PRIVATE:
-            return []
-        self.IKB.feature_private(entry)
-        return await self.screen('Этот раздел открывается в личном чате с ботом.', edit_message=False)
 
     async def clear_input(self):
         if await self.feature_fsm.get_state() in (OrganFeaturesState.input.state, OrganFeaturesState.confirm.state):
