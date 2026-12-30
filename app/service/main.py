@@ -1,7 +1,9 @@
 from app.service.setting_list import SettingListMixin
 from app.validate.setting_list import is_list_setting
 from app.tg.callback.setting_list import UserListCall
+from app.tg.callback.main import MainInfoPhotoCall, MainInfoTextCall
 from aiogram.enums import ChatType
+from aiogram.types import BufferedInputFile, InputMediaPhoto, InputRichMessage, InputRichBlockPhoto
 
 from aiogram.filters import CommandObject
 import json5
@@ -10,6 +12,7 @@ from time import perf_counter
 
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 
+from app.card import CardRenderError, render_info
 from app.exception.base import PermissionError
 from app.service.base import BaseService, AnswerBody
 from app.logic.main import MainLogic
@@ -80,6 +83,51 @@ class MainService(SettingListMixin, BaseService):
                 )
             )
         ])
+
+    async def info_photo(self, user_id: int):
+        profile = await self.logic.info(user_id=user_id)
+        try:
+            png = await render_info(profile, bot=self.bot)
+        except CardRenderError:
+            self.botlog.logger.exception('Не удалось создать фото-карточку', tg_id=self.tg_id)
+            return await self.callback.answer('Не удалось создать фото-карточку. Попробуйте ещё раз.', show_alert=True)
+
+        photo = InputMediaPhoto(media=BufferedInputFile(png, filename='profile.png'))
+        try:
+            await self.bot.edit_message_text(
+                chat_id=self.chat.id,
+                message_id=self.message.message_id,
+                rich_message=InputRichMessage(blocks=[InputRichBlockPhoto(photo=photo)]),
+                parse_mode=None,
+                reply_markup=self.info_toggle_keyboard(to_photo=False, user_id=user_id),
+            )
+        except TelegramAPIError:
+            self.botlog.logger.exception('Не удалось показать фото-карточку', tg_id=self.tg_id)
+            return await self.callback.answer('Не удалось показать фото-карточку. Попробуйте ещё раз.', show_alert=True)
+        await self.callback.answer()
+
+    def info_toggle_keyboard(self, *, to_photo: bool, user_id: int):
+        markup = self.message.reply_markup
+        rows = [list(row) for row in markup.inline_keyboard]
+        previous = MainInfoTextCall if to_photo else MainInfoPhotoCall
+        callback = MainInfoPhotoCall if to_photo else MainInfoTextCall
+        old_data = previous(tg_id=self.tg_id, user_id=user_id).pack()
+        for row in rows:
+            for index, button in enumerate(row):
+                if button.callback_data == old_data:
+                    row[index] = button.model_copy(update={
+                        'text': '🖼 Фото-карточка' if to_photo else '📄 Текстовая карточка',
+                        'callback_data': callback(tg_id=self.tg_id, user_id=user_id).pack(),
+                    })
+        return markup.model_copy(update={'inline_keyboard': rows})
+
+    async def info_text(self, user_id: int):
+        profile = await self.logic.info(user_id=user_id)
+        return await self.answer([AnswerBody(
+            text=self.text(profile).info_with_achievements(),
+            data=profile,
+            reply_markup=self.info_toggle_keyboard(to_photo=True, user_id=user_id),
+        )])
 
     async def ping(self):
         async def telegram_ping():

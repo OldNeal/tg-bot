@@ -20,6 +20,8 @@ from app.tg.callback.account_link import DiscordUnlinkCall
 from app.tg.callback.main import (
     MainInfoCall,
     MainInfoByIdCall,
+    MainInfoPhotoCall,
+    MainInfoTextCall,
     MainInfoFromMemberCall,
     MainInfoFromListMemberCall,
     MainUserInfoCall,
@@ -350,6 +352,16 @@ async def user_call(callback: CallbackQuery, callback_data: MenuCall, service: M
 @main_router.callback_query(MenuCall.filter(F.where == 'users'))
 async def users_call(callback: CallbackQuery, callback_data: MenuCall, service: MainService):
     await service.users()
+
+@main_router.callback_query(MainInfoTextCall.filter())
+async def info_text(callback: CallbackQuery, callback_data: MainInfoTextCall, service: MainService):
+    await service.info_text(callback_data.user_id)
+
+
+@main_router.callback_query(MainInfoPhotoCall.filter())
+async def info_photo(callback: CallbackQuery, callback_data: MainInfoPhotoCall, service: MainService):
+    await service.info_photo(callback_data.user_id)
+
 
 @main_router.callback_query(MainInfoByIdCall.filter())
 async def info_by_id(callback: CallbackQuery, callback_data: MainInfoByIdCall, service: MainService):
